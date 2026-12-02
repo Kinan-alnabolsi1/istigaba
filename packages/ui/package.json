@@ -12,12 +12,14 @@
   },
   "dependencies": {
     "@istigaba/config": "workspace:*",
-    "@istigaba/i18n": "workspace:*"
+    "@istigaba/i18n": "workspace:*",
+    "lucide-react-native": "1.73.0"
   },
   "peerDependencies": {
     "nativewind": "catalog:mobile",
     "react": "catalog:",
-    "react-native": "catalog:mobile"
+    "react-native": "catalog:mobile",
+    "react-native-svg": "^15.0.0"
   },
   "devDependencies": {
     "@types/react": "catalog:",
@@ -26,6 +28,7 @@
     "react-native": "catalog:mobile",
     "react-native-css-interop": "catalog:mobile",
     "react-native-reanimated": "4.5.1",
+    "react-native-svg": "15.15.4",
     "tailwindcss": "catalog:mobile",
     "typescript": "catalog:"
   }
