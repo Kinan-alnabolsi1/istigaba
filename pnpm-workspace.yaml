@@ -46,6 +46,8 @@ catalogs:
     '@tailwindcss/vite': 4.3.5
     react-router: 8.5.3
     recharts: 3.11.1
+    # S1 design fix (owner-approved 2026-12-03): newest release at least two weeks old.
+    lucide-react: 1.75.0
   # Mobile (Expo SDK 57 + NativeWind v4 + Tailwind CSS 3), decision B4
   mobile:
     nativewind: 4.2.7

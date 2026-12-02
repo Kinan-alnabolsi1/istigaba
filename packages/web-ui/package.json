@@ -30,6 +30,7 @@
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "i18next": "catalog:",
+    "lucide-react": "catalog:web",
     "radix-ui": "1.8.1",
     "react-hook-form": "catalog:",
     "react-i18next": "catalog:",
