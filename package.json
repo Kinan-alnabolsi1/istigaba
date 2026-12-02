@@ -10,9 +10,13 @@
   "scripts": {
     "dev:web-ops": "pnpm --filter web-ops dev",
     "dev:web-admin": "pnpm --filter web-admin dev",
+    "dev:web-ops:mock": "pnpm --filter web-ops dev:mock",
+    "dev:web-admin:mock": "pnpm --filter web-admin dev:mock",
     "dev:api": "cd apps/api && php artisan serve --host=127.0.0.1 --port=8000",
+    "dev:api:lan": "cd apps/api && php artisan serve --host=0.0.0.0 --port=8000",
     "dev:ai": "node scripts/ai.mjs uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload",
     "mock:api": "prism mock docs/api/openapi.yaml --host 127.0.0.1 --port 4010 --errors",
+    "mock:api:lan": "prism mock docs/api/openapi.yaml --host 0.0.0.0 --port 4010 --errors",
     "test": "vitest run --root . --config vitest.config.ts && pnpm -r --if-present test",
     "test:api": "composer --working-dir=apps/api test",
     "test:ai": "node scripts/ai.mjs pytest",
@@ -30,7 +34,9 @@
     "db:setup": "bash scripts/db/setup-local.sh",
     "schema:drift": "node scripts/schema-drift/check.mjs",
     "traceability": "node scripts/traceability/check.mjs",
-    "doctor": "bash scripts/doctor.sh"
+    "doctor": "bash scripts/doctor.sh",
+    "sync:status": "node scripts/track-sync/cli.mjs status",
+    "sync:mark": "node scripts/track-sync/cli.mjs mark"
   },
   "devDependencies": {
     "@dbml/core": "13.0.0",

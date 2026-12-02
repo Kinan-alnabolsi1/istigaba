@@ -14,6 +14,27 @@
       "runtimeArgs": ["dev:web-admin"],
       "port": 5174,
       "url": "http://localhost:5174"
+    },
+    {
+      "name": "web-ops (Prism mock)",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["dev:web-ops:mock"],
+      "port": 5173,
+      "url": "http://localhost:5173"
+    },
+    {
+      "name": "web-admin (Prism mock)",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["dev:web-admin:mock"],
+      "port": 5174,
+      "url": "http://localhost:5174"
+    },
+    {
+      "name": "prism-mock",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["mock:api"],
+      "port": 4010,
+      "url": "http://127.0.0.1:4010"
     }
   ]
 }
