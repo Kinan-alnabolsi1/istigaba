@@ -178,5 +178,12 @@ export const ar = {
     errors: {
       rateLimitedRetry: 'طلبات كثيرة. حاول مجدداً بعد {{seconds}} ثانية.',
     },
+    dev: {
+      apiTargetBadge: 'واجهة API: {{target}}',
+      apiTargets: {
+        mock: 'محاكاة Prism',
+        api: 'الخادم الحقيقي',
+      },
+    },
   },
 } as const;

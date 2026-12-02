@@ -182,5 +182,12 @@ export const en = {
     errors: {
       rateLimitedRetry: 'Too many requests. Try again in {{seconds}} seconds.',
     },
+    dev: {
+      apiTargetBadge: 'API: {{target}}',
+      apiTargets: {
+        mock: 'Prism mock',
+        api: 'Real API',
+      },
+    },
   },
 } as const satisfies LocaleShape;
