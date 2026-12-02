@@ -1,0 +1,31 @@
+{
+  "name": "@istigaba/mobile-auth",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Token and session flow shared by mobile-citizen and mobile-field (access token in memory, refresh token in injected secure storage, rotation, role gate, auth hooks).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@istigaba/api-client": "workspace:*",
+    "@istigaba/api-types": "workspace:*",
+    "@istigaba/i18n": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "zod": "catalog:",
+    "zustand": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

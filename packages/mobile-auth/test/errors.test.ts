@@ -1,0 +1,112 @@
+import { ApiError } from '@istigaba/api-client';
+import { describe, expect, it } from 'vitest';
+import { RoleNotAllowedError, toFormErrors } from '../src';
+import { httpError, networkError } from './fakes';
+
+const tooMany = (code: string, retryAfterSeconds?: number) =>
+  new ApiError({
+    status: 429,
+    code,
+    message: code,
+    request_id: 'r',
+    ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+  });
+
+describe('toFormErrors (official S1 codes, docs/plans/S1.md)', () => {
+  it('FR-001 maps 422 validation errors onto form fields', () => {
+    const error = new ApiError({
+      status: 422,
+      code: 'validation_failed',
+      message: 'Invalid',
+      request_id: 'r',
+      errors: { email: ['Email is invalid.', 'second'], phone: ['Phone is invalid.'] },
+    });
+
+    const result = toFormErrors(error, 'register');
+
+    expect(result.fields).toEqual({
+      email: { text: 'Email is invalid.' },
+      phone: { text: 'Phone is invalid.' },
+    });
+    expect(result.form).toEqual({ key: 'errors:validation_failed' });
+  });
+
+  it('FR-002 maps 401 invalid_credentials and 403 account_deactivated on login', () => {
+    expect(toFormErrors(httpError(401, 'invalid_credentials'), 'login').form).toEqual({
+      key: 'errors:invalid_credentials',
+    });
+    expect(toFormErrors(httpError(403, 'account_deactivated'), 'login').form).toEqual({
+      key: 'errors:account_deactivated',
+    });
+  });
+
+  it('FR-002 still reads an unknown login failure as invalid credentials', () => {
+    expect(toFormErrors(httpError(401, 'something_new'), 'login').form).toEqual({
+      key: 'errors:invalid_credentials',
+    });
+  });
+
+  it('NFR-011 shows the lockout in minutes from Retry-After', () => {
+    expect(toFormErrors(tooMany('account_locked', 840), 'login').form).toEqual({
+      key: 'auth:lockedMinutes',
+      params: { count: 14 },
+    });
+    expect(toFormErrors(tooMany('account_locked', 20), 'login').form).toEqual({
+      key: 'auth:lockedMinutes',
+      params: { count: 1 },
+    });
+    expect(toFormErrors(tooMany('account_locked'), 'login').form).toEqual({
+      key: 'errors:account_locked',
+    });
+  });
+
+  it('NFR-011 shows the rate-limit delay from Retry-After', () => {
+    expect(toFormErrors(tooMany('rate_limited', 30), 'login').form).toEqual({
+      key: 'mobile:errors.rateLimitedRetry',
+      params: { seconds: 30 },
+    });
+    expect(toFormErrors(tooMany('rate_limited'), 'other').form).toEqual({
+      key: 'errors:rate_limited',
+    });
+  });
+
+  it('FR-002 maps a network failure to the offline message', () => {
+    expect(toFormErrors(networkError(), 'login').form).toEqual({ key: 'errors:network_error' });
+  });
+
+  it('FR-004 maps the role gate error to wrong_app_role', () => {
+    expect(toFormErrors(new RoleNotAllowedError('Dispatcher'), 'login').form).toEqual({
+      key: 'errors:wrong_app_role',
+    });
+  });
+
+  it('FR-001 puts 409 email_taken and phone_taken on their own field', () => {
+    expect(toFormErrors(httpError(409, 'email_taken'), 'register')).toEqual({
+      fields: { email: { key: 'errors:email_taken' } },
+      form: { key: 'errors:email_taken' },
+    });
+    expect(toFormErrors(httpError(409, 'phone_taken'), 'profile')).toEqual({
+      fields: { phone: { key: 'errors:phone_taken' } },
+      form: { key: 'errors:phone_taken' },
+    });
+  });
+
+  it('NFR-006 puts invalid_current_password on the current password field', () => {
+    expect(toFormErrors(httpError(422, 'invalid_current_password'), 'password')).toEqual({
+      fields: { current_password: { key: 'errors:invalid_current_password' } },
+      form: { key: 'errors:invalid_current_password' },
+    });
+  });
+
+  it('NFR-006 falls back to the generic message for unknown codes and non-API errors', () => {
+    expect(toFormErrors(httpError(403, 'forbidden'), 'other').form).toEqual({
+      key: 'errors:forbidden',
+    });
+    expect(toFormErrors(httpError(500, 'something_new'), 'other').form).toEqual({
+      key: 'errors:unknown_error',
+    });
+    expect(toFormErrors(new Error('boom'), 'other').form).toEqual({
+      key: 'errors:unknown_error',
+    });
+  });
+});
