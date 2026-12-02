@@ -1,0 +1,73 @@
+# Track A → Track B sync workflow
+
+How mobile (Track B) picks up API, contract and shared-package changes from Track A without anyone reading
+every diff by hand. Ownership rules are in root `CLAUDE.md` §12. This document covers the mechanics.
+
+## Pieces
+
+| Piece | File | Owner | What it does |
+|---|---|---|---|
+| Contract | `docs/api/openapi.yaml` → `packages/api-types` | A | Single source of truth. `pnpm api-types:check` (CI) fails when the generated types are stale |
+| Error-code catalog | `packages/api-client/src/error-codes.ts` | A | Typed `ApiErrorCode` for exhaustive `Record<ApiErrorCode, …>` mappings. `scripts/error-codes/lib.test.mjs` fails when it drifts from the docs or the backend |
+| Error messages | `packages/i18n` `errors` namespace | A | Arabic + English for every `ApiErrorCode`. `packages/web-ui/test/error-codes.test.ts` fails on a missing one |
+| Field rules | `packages/config/src/validation.ts` | A | Phone/password/name/email constraints. `packages/config/test/validation.test.ts` pins them to `openapi.yaml` |
+| Handoff notes | `docs/api/CONTRACT_NOTES_TRACK_B.md` | A | One "Contract Notes for Track B" section per slice, with Contract / Backend / Tested status per operation |
+| Change detection | `scripts/track-sync/` + `.claude/settings.json` (SessionStart hook) | A | Tells a Track B Claude Code session that relevant Track A commits arrived. Never edits code |
+| Integration | `.claude/commands/sync-track-a.md` (`/sync-track-a`) | A writes, B runs | Analyses the changes and updates **Track B files only** |
+| Environments | `docs/engineering/API_ENVIRONMENTS.md` | A | Prism mock vs real Laravel API |
+
+## Track A: every time a contract or shared package changes
+
+1. Contract change (needs explicit approval):
+   - edit `openapi.yaml`;
+   - run `pnpm api-types:generate`;
+   - commit both together, in their own commit (CLAUDE.md §1, §8).
+2. New or changed error code:
+   - document it in `openapi.yaml` (example or "`<status> \`code\``" prose) or `STATE_TRANSITIONS.md`;
+   - add it to `error-codes.ts`;
+   - add `errors.<code>` in `ar.ts` and `en.ts`;
+   - add it to `apps/api/lang/{ar,en}/errors.php` when the backend emits it.
+
+   `pnpm test` and `pnpm typecheck` fail until all of these agree.
+3. Changed field constraint:
+   - update `openapi.yaml` (approval) and `packages/config/src/validation.ts`;
+   - the config test fails until they match.
+4. Every slice (or contract-affecting commit): append or update its "Contract Notes for Track B" section.
+   - Fill the status columns from facts: routes in `apps/api`, Pest tests and the last green run. Never mark Backend or Tested from the contract alone.
+   - List breaking changes explicitly.
+5. Gates (CLAUDE.md §7):
+
+   ```bash
+   pnpm lint && pnpm typecheck && pnpm test && pnpm openapi:lint && pnpm api-types:check
+   ```
+
+   Then commit with explicit paths, `git pull --rebase origin main` and push. Tell Track B when a shared package or the contract changed (CLAUDE.md §12.5).
+
+## Track B: after every pull
+
+1. Run `git pull --rebase origin main`, then `pnpm install --frozen-lockfile` if `pnpm-lock.yaml` changed.
+2. Start (or restart) Claude Code. If relevant Track A commits arrived since the last sync, the SessionStart hook prints:
+
+   > Track A sync: N new commit(s) since abc1234 touch Track A files that can affect mobile: contract (1), i18n (2). Run /sync-track-a to analyse them. Nothing was changed automatically.
+
+3. Run `/sync-track-a`. Right after a pull, `/sync-track-a --since ORIG_HEAD` reviews exactly what that pull brought in.
+4. Review the report and the diff, then commit with explicit paths yourself. The command never commits, pushes or switches the API target.
+
+`pnpm sync:status` prints the same change summary without Claude. `pnpm sync:mark [ref]` records a baseline by hand.
+
+## Change detection: how it works and its limits
+
+- **State.** One local file, `<git common dir>/istigaba-track-sync.json`, holds `lastSynced` (set by `/sync-track-a` after green checks, or by `pnpm sync:mark`) and `lastNotifiedHead`.
+  - The file sits inside `.git/`, so it is never committed.
+  - It is shared by all worktrees of the clone.
+- **Which track.** The hook acts only when `ISTIGABA_TRACK=B` is set, or `CLAUDE.local.md` contains `Active developer track on this machine: **Track B**`. On Track A, or when the track is unknown, it prints nothing.
+- **What counts as relevant:** `scripts/track-sync/lib.mjs` `WATCHED`. That covers `docs/api/`, `packages/{api-types,api-client,config,i18n}/`, `docs/plans/` (except `*-mobile.md`), `docs/engineering/`, `docs/progress.md`, `docs/srs.md`, the ERD, root `CLAUDE.md`, tooling, the lockfile and CI. Track B's own paths never count.
+- **Notifies at most once per HEAD.** It stays silent when nothing relevant changed since the baseline. It asks for a first sync when no baseline exists, and for a new one when the baseline left the history.
+- **When it runs.** Claude Code has no "after git pull" event. The hook runs when a session starts, resumes, clears or compacts.
+  - A pull made in a terminal during a running session is detected at the next session start.
+  - You can run `/sync-track-a` at any time without waiting for the notice.
+- **What it does not do.** The hook only reads git and prints a notice. It cannot understand or integrate code. All analysis and edits happen in `/sync-track-a`, under its ownership rules, and are reviewed by the developer.
+- **Prerequisites.**
+  - Node on `PATH`. The hook command uses `$CLAUDE_PROJECT_DIR`, so Claude Code must run hooks through Git Bash (the project default on Windows).
+  - The hook comes from the shared `.claude/settings.json`, which Claude Code applies only after the developer trusts the project folder.
+  - A hook error is swallowed and never blocks a session.

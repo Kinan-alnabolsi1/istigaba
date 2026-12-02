@@ -1,0 +1,193 @@
+# Contract Notes for Track B
+
+Living handoff from Track A (API, contract, shared packages) to Track B (mobile apps). Track A appends one
+**"&lt;slice&gt; — Contract Notes for Track B"** section per slice, in the same commit series that ships the slice,
+and updates the status columns when a later commit changes them. Track B's `/sync-track-a` command reads this
+file after every pull (see `docs/engineering/TRACK_SYNC.md`).
+
+`openapi.yaml` stays the contract. This file only says what is **implemented** and what mobile has to know.
+If the two disagree, the contract wins. Report the gap to Track A and do not code around it.
+
+## Status legend
+
+Every operation in a slice table carries four separate facts:
+
+| Column | Meaning | Who can claim it |
+|---|---|---|
+| Contract | The operation exists in `docs/api/openapi.yaml` (Prism can mock it) | Track A, from the file |
+| Backend | A route exists in `apps/api` (`app/Modules/*/routes.php`) | Track A, from the code |
+| Tested | Pest feature tests cover it and the last recorded run (`docs/progress.md`) was green | Track A, from the run log |
+| Reachable | A running Laravel instance answers on a URL your device can reach | **Only you, in your environment.** Pushing code deploys nothing. See `docs/engineering/API_ENVIRONMENTS.md` |
+
+## Shared exports Track B should use
+
+Import these and do not keep copies in mobile code. They are owned by Track A, and Track B requests any change.
+
+**`@istigaba/api-client`**
+- `createApiClient(options)`, `ApiClient`, `ApiClientOptions`, `RequestOptions`, `Language`, `DEFAULT_NO_REFRESH_PATHS`.
+- `ApiError` (`status`, `code`, `message`, `request_id`, `errors?`, `retryAfterSeconds?`), `isApiError`, `toApiError`.
+- `API_ERROR_CODES`, `ApiErrorCode`, `isApiErrorCode`, and the source lists `CONTRACT_ERROR_CODES`, `STATE_TRANSITION_ERROR_CODES`, `CLIENT_ERROR_CODES`.
+- Type helpers: `HttpMethod`, `MethodsOf`, `Operation`, `PathParams`, `QueryParams`, `RequestBody`, `SuccessBody` (`void` for 204), `UploadProgressEvent`.
+
+**`@istigaba/api-types`**: `paths`, `components`, `operations`, `Schema<'Name'>`, `Schemas`, `OperationId`, `ApiPath`. This package is generated, so never edit it.
+
+**`@istigaba/config`**
+- Tokens.
+- `THEME_STORAGE_KEY`, `LANGUAGE_STORAGE_KEY`.
+- Field rules (identity) from `src/validation.ts`, each checked against `openapi.yaml` by `test/validation.test.ts`:
+  - `PHONE_E164_PATTERN`, `PHONE_MAX_LENGTH` (30);
+  - `PASSWORD_MIN_LENGTH` (8, D-06);
+  - `FULL_NAME_MAX_LENGTH` (150);
+  - `EMAIL_MAX_LENGTH` (255);
+  - `isE164Phone(value)`.
+
+**`@istigaba/i18n`**
+- The `errors` namespace has an Arabic and an English message for **every** `ApiErrorCode`, and `isKnownErrorCode` reports whether a code has one.
+- `packages/web-ui/test/error-codes.test.ts` fails CI when a code has no message in either language.
+- Mobile code shows `t(\`errors:${code}\`)` and never defines its own error strings.
+
+```ts
+// Exhaustive handling: tsc fails here when Track A adds a code to the catalog.
+import { type ApiErrorCode, isApiError, isApiErrorCode } from '@istigaba/api-client';
+
+type ErrorAction = 'show' | 'sign_in' | 'retry_later' | 'fix_fields';
+const ACTION = {
+  unauthenticated: 'sign_in',
+  validation_failed: 'fix_fields',
+  rate_limited: 'retry_later',
+  // ...every other ApiErrorCode
+} satisfies Record<ApiErrorCode, ErrorAction>;
+
+function actionFor(e: unknown): ErrorAction {
+  return isApiError(e) && isApiErrorCode(e.code) ? ACTION[e.code] : 'show'; // unknown server code → generic
+}
+```
+
+```ts
+// Validation built from the shared rules (Zod lives in the app, the values in @istigaba/config).
+import { FULL_NAME_MAX_LENGTH, PASSWORD_MIN_LENGTH, isE164Phone } from '@istigaba/config';
+import { z } from 'zod';
+
+const register = z.object({
+  full_name: z.string().trim().min(1).max(FULL_NAME_MAX_LENGTH),
+  phone: z.string().trim().refine(isE164Phone, 'validation:phone'),
+  password: z.string().min(PASSWORD_MIN_LENGTH, 'validation:passwordMin'),
+});
+```
+
+## Error code catalog
+
+The contract types `Error.code` as a free string, so `packages/api-client/src/error-codes.ts` is the typed list.
+`scripts/error-codes/lib.test.mjs` fails `pnpm test` when that list and the docs (`openapi.yaml`,
+`STATE_TRANSITIONS.md`) or the backend's `apps/api/lang/*/errors.php` drift apart.
+
+| Code | Status | Documented in | Backend emits it today |
+|---|---|---|---|
+| `malformed_request` | 400 | openapi | yes |
+| `unauthenticated` | 401 | openapi | yes |
+| `forbidden` | 403 | openapi | yes |
+| `not_found` | 404 | openapi | yes |
+| `invalid_state_transition` | 409 | openapi | yes (generic 409) |
+| `validation_failed` | 422 | openapi | yes |
+| `rate_limited` | 429 | openapi | yes |
+| `internal_error` | 500 | openapi | yes |
+| `ai_component_unavailable` | 503 | openapi | no (S8) |
+| `invalid_credentials` | 401 | openapi | yes (S1) |
+| `account_deactivated` | 403 | openapi | yes (S1) |
+| `account_locked` | 429 | openapi | yes (S1) |
+| `email_taken`, `phone_taken` | 409 | openapi | yes (S1) |
+| `invalid_current_password` | 422 | openapi | yes (S1) |
+| `location_consent_required` | 409 | openapi | yes (S1) |
+| `anonymous_sos_not_allowed` | 422 | openapi | no (S5) |
+| `sos_type_not_allowed` | 422 | openapi | no (S3) |
+| `report_type_required` | 422 | openapi | no (S8) |
+| `report_closed` | 409 | openapi | no (S9) |
+| `report_not_anonymous` | 409 | openapi | no (S4) |
+| `protected_report_type` | 409 | openapi | no (S2) |
+| `active_assignment_exists` | 409 | openapi, STATE_TRANSITIONS | no (S7) |
+| `same_unit`, `concurrent_assignment`, `assignment_not_active`, `report_already_closed` | 409 | STATE_TRANSITIONS only | no (S7) |
+| `network_error`, `unknown_error` | 0 / any | client-generated | n/a |
+
+The "Backend emits it today" column comes from `apps/api/lang/en/errors.php` and the exception classes. The slice in brackets is where the code is planned, per `docs/plans/SLICES.md`.
+
+---
+
+## S1 Identity — Contract Notes for Track B
+
+Source: `docs/plans/S1.md` (approved 2026-11-27), `apps/api/app/Modules/Identity/routes.php`, `apps/api/tests/Feature/Identity/*`.
+Last recorded green run: `composer test` 220/220 on 2026-11-27, and GitHub Actions run 46025221169 (`31a8248`).
+
+| operationId | Method + path | Auth / role / permission | Contract | Backend | Tested | Reachable |
+|---|---|---|---|---|---|---|
+| `registerCitizen` | POST `/auth/register` | public | yes | yes | yes (`RegisterTest`) | your env |
+| `login` | POST `/auth/login` | public | yes | yes | yes (`LoginTest`, `LockoutTest`) | your env |
+| `refreshToken` | POST `/auth/refresh` | public | yes | yes | yes (`RefreshTest`) | your env |
+| `logout` | POST `/auth/logout` | Bearer, any role | yes | yes | yes (`LogoutTest`) | your env |
+| `getCurrentUser` | GET `/me` | Bearer, any role | yes | yes | yes (`MeTest`) | your env |
+| `updateMyProfile` | PATCH `/me` | Bearer, any role | yes | yes | yes (`ProfileTest`) | your env |
+| `changeMyPassword` | POST `/me/password` | Bearer, any role | yes | yes | yes (`PasswordTest`) | your env |
+| `updateMyLocationConsent` | PUT `/me/location-consent` | Bearer, any role | yes | yes | yes (`LocationTest`) | your env |
+| `updateMyLocation` | PUT `/me/location` | Bearer, any role | yes | yes | yes (`LocationTest`) | your env |
+| `listRoles`, `listPermissions`, `replaceRolePermissions` | `/admin/...` | System Administrator + `role.manage` | yes | yes | yes (`RolesTest`) | not for mobile |
+
+Mobile-relevant operations that are **contract only** (Prism, no backend yet):
+- `GET /report-types` and `GET /settings/public` (S2). The SOS countdown length comes from the second one.
+- Everything under `/me/reports`, `/me/ai-drafts`, `/me/notifications` and `/field/*`.
+
+**Behaviour (implemented and tested):**
+1. **Register** returns 201 `CurrentUser` with **no tokens**, so call `login` next.
+   - Errors: 409 `email_taken` (checked first) or `phone_taken`; 422 with field errors; 429 at 5/hour/IP.
+   - Unknown body fields are rejected with 422.
+2. **Login** returns 200 `TokenPair`. Any role can log in, so the app must check the role from `GET /me`.
+   - 401 `invalid_credentials`: the body is identical for an unknown email and a wrong password.
+   - 403 `account_deactivated`: sent only when the password was correct.
+   - 429 `account_locked`: after 5 failures in 15 min, counted per email and per IP. Even the correct password is refused while locked.
+   - 429 `rate_limited`: at 10/min/IP.
+   - Both 429s carry `Retry-After`. Use `ApiError.retryAfterSeconds`.
+3. **Refresh** rotates the token on every call. Store the new refresh token in `expo-secure-store` before using the new access token.
+   - Never replay a refresh token. Reuse revokes **every** session of that user.
+   - 401 means signed out.
+   - Limited to 30/min/IP.
+   - Access token TTL is 15 min; refresh token TTL is 30 days.
+4. **Logout** sends `{refresh_token}` and returns 204, even for an unknown or already revoked token.
+   - The access token is rejected immediately (`jti` denylist).
+   - It requires a Bearer token.
+5. **Role mismatch** (e.g. a Dispatcher in mobile-field): call `POST /auth/logout`, then clear local tokens. Showing `errors:wrong_app_role` (client-only i18n key) is the web convention.
+6. **`GET /me`** returns the role and its permission codes. A Field Unit Representative also gets their unit.
+   - It never returns a password hash, a token or a precise location.
+   - A user deactivated mid-session gets 401 `unauthenticated` on the next call and on refresh.
+7. **Profile (`PATCH /me`)**: an empty body gives 422, and `phone: null` clears the phone.
+   - 409 `email_taken` / `phone_taken` when the value belongs to another account.
+   - Audited.
+8. **Password (`POST /me/password`)** returns a **new `TokenPair`**: replace both tokens. Every other session is revoked.
+   - A wrong current password gives 422 `invalid_current_password`.
+   - Wrong current passwords also count toward the account lockout (S1 Q4), so expect 429 `account_locked` as well as `rate_limited`, both with `Retry-After`. The contract documents both examples for this operation (since 2026-12-02).
+9. **Location consent / location**:
+   - Revoking consent clears the stored location and its timestamp (D-15).
+   - `PUT /me/location` without consent gives 409 `location_consent_required`.
+   - It is limited to 10/min/user. The 429 is enforced, but the contract does not yet list it for this operation (open decision Q8).
+   - Send it in the foreground only, every 60 s.
+10. **Field rules** come from `@istigaba/config`: E.164 phone, password ≥ 8, `full_name` ≤ 150, `email` ≤ 255.
+
+**Not in S1:**
+- Pagination, filtering and sorting: S1 has no paginated list.
+- WebSocket events: realtime starts in S6.
+- SOS / `Idempotency-Key`: S5.
+
+**Breaking changes for mobile:** none in S1 signatures.
+
+**Ready for integration testing:** yes, against a Laravel instance you can reach, with migrations, seeders, `JWT_SECRET` and a seeded account. See `docs/engineering/API_ENVIRONMENTS.md`.
+
+### Track sync tooling (2026-12-02), additive
+
+- `ApiErrorCode` grew from 18 to 29 codes: the 11 documented codes it lacked (see the catalog). Any mobile `Record<ApiErrorCode, …>` must add them. That compile error is the intended signal.
+- New exports:
+  - `API_ERROR_CODES`, `isApiErrorCode` and the three source lists (`@istigaba/api-client`);
+  - the field rules and `isE164Phone` (`@istigaba/config`, also at `@istigaba/config/validation`).
+- New i18n `errors` keys, one per added code, in Arabic and English. No existing key changed.
+- No endpoint, request or response-schema change.
+
+### Contract documentation fix (2026-12-02), non-breaking
+
+- `changeMyPassword` (`POST /me/password`) 429 now documents both bodies: `rate_limited` (first example, Prism's default) and `account_locked` (`Prefer: example=account_locked`), plus `Retry-After`. This documents existing, tested S1 behaviour (Q4, `PasswordTest`). The backend did not change.
+- In `packages/api-types` the 429 entry is now an inline response with the same `Error` body and a `Retry-After` header. Code that reads `ApiError.code` / `retryAfterSeconds` needs no change.

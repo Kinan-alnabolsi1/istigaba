@@ -129,3 +129,40 @@
 | 2026-11-27 | Browser vs real API (web-ops on :5183, web-admin on :5174) | Wrong password → localized 401, no refresh; Citizen in web-ops / Dispatcher in web-admin → rejected and `logout` 204; login → name in header; reload → exactly one refresh; profile 409 on field; password change → new pair; sign out → old refresh token 401; ar/RTL + en/LTR, Light + Dark; storage: `istigaba-theme`/`istigaba-lang` in localStorage, only `istigaba-refresh` in sessionStorage |
 | 2026-11-27 | GitHub Actions run 46019755161 (`0c44255`) | All 4 jobs green |
 | 2026-11-27 | GitHub Actions run 46025221169 (`31a8248`) | All 4 jobs green |
+
+---
+
+# Track A → Track B sync workflow (tooling) — 2026-12-02
+
+**Status: implemented in worktree branch `claude/track-a-sync-workflow-5bf965`, not committed** (plan `docs/plans/track-sync.md`, owner decisions D1–D4).
+
+## Done
+
+- `@istigaba/api-client`: `API_ERROR_CODES` / `ApiErrorCode` / `isApiErrorCode` (29 codes: 23 from `openapi.yaml`, 4 only in `STATE_TRANSITIONS.md`, 2 client). Drift test `scripts/error-codes/lib.test.mjs` against both docs and `apps/api/lang/*/errors.php`.
+- `@istigaba/i18n`: ar/en messages for the 11 added codes; `packages/web-ui/test/error-codes.test.ts` fails typecheck/test on any untranslated code.
+- `@istigaba/config`: `PHONE_E164_PATTERN`, `PHONE_MAX_LENGTH`, `PASSWORD_MIN_LENGTH`, `FULL_NAME_MAX_LENGTH`, `EMAIL_MAX_LENGTH`, `isE164Phone`, pinned to `openapi.yaml` by test; `web-ui` auth schemas use them.
+- `docs/api/CONTRACT_NOTES_TRACK_B.md` (S1 section with per-operation status), `docs/engineering/TRACK_SYNC.md`, `docs/engineering/API_ENVIRONMENTS.md`.
+- `/sync-track-a` (`.claude/commands/sync-track-a.md`), SessionStart hook (`.claude/settings.json` → `scripts/track-sync/cli.mjs hook`, Track B only), `pnpm sync:status`, `pnpm sync:mark`.
+- `pnpm mock:api:lan`, `pnpm dev:api:lan`, `pnpm dev:web-ops:mock`, `pnpm dev:web-admin:mock` (Vite `--mode mock`, `VITE_MOCK_API_BASE_URL`).
+
+## Next
+
+- Commit in the four commits listed in the plan, push, tell Track B (handoff prompt in the session).
+
+## Open decisions
+
+- Resolved (owner, 2026-12-02): i18n `validation.passwordMin` keeps the literal "8" in ar/en. Switch to interpolation only if the rule ever becomes configurable.
+- Resolved (owner, 2026-12-02): `openapi.yaml` `/me/password` 429 now documents `account_locked` beside `rate_limited`. This was already confirmed by S1 Q4, `ChangeMyPasswordAction` and `PasswordTest` (contract-validated). `packages/api-types` was regenerated in the same commit.
+
+## Verification log
+
+| Date | Command | Result |
+|---|---|---|
+| 2026-12-02 | `pnpm lint`, `pnpm typecheck` | Clean (10 workspaces) |
+| 2026-12-02 | `pnpm test` | root 57, api-client 30, config 14, i18n 7, web-ui 59, web-ops 14, web-admin 14, mobile 5+5 |
+| 2026-12-02 | Bite checks | catalog missing / invented code → drift test red; untranslated code → web-ui tsc red; en key removed → i18n red; password min 10 → config red; restored |
+| 2026-12-02 | `pnpm openapi:lint`, `pnpm api-types:check`, `pnpm traceability` | Valid (18 known warnings); current; pass |
+| 2026-12-02 | `vite build --mode mock` vs default (web-ops, real URL in env) | mock: bundle + CSP use :4010 only; default: :8000 only |
+| 2026-12-02 | Browser: `pnpm mock:api` + `dev:web-admin:mock` | Terminal "API target: Prism mock http://127.0.0.1:4010"; login → /me → logout all to :4010 |
+| 2026-12-02 | `composer test` (apps/api, after the `/me/password` 429 contract change) | 220/220 passed, 2454 assertions (PasswordTest asserts `account_locked` against the contract) |
+| 2026-12-02 | `cli.mjs` in a scratch clone | Track unknown/A silent; Track B no-baseline notice once per HEAD; change notice groups areas; status/mark round-trip |
