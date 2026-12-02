@@ -74,6 +74,9 @@ overrides:
   decode-uri-component: 0.5.1
   # react-native 0.86.3's CLI plugin peer; auto-installed peers otherwise pick 0.88.x.
   '@react-native/metro-config': 0.86.3
+  # GHSA-ghv9-86vm-4v8m (critical, command injection on Windows), via react-native dev tooling
+  # (@react-native/debugger-shell) and other CLIs. Only the vulnerable 7.0.x range is lifted.
+  'cross-spawn@>=7.0.0 <7.1.0': 7.1.2
 
 audit:
   level: high
