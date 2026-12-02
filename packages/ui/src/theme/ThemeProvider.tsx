@@ -1,5 +1,8 @@
 // NativeWind v4 theme provider (DESIGN_TOKENS.md §9.5, decision B4). Same API as the v5 variant
 // in §9.4, so screens do not change when NativeWind 5 becomes final.
+//
+// The root also sets the layout `direction` from the UI language. I18nManager only changes after a
+// native reload (and never in Expo Go), so relying on it left Arabic screens laid out left-to-right.
 import {
   colorsFor,
   cssVars,
@@ -48,7 +51,11 @@ export function ThemeProvider({
 
   return (
     <ThemeContext.Provider value={{ scheme, app, lang }}>
-      <View testID="istigaba-theme-root" style={themes[scheme]} className="flex-1 bg-background">
+      <View
+        testID="istigaba-theme-root"
+        style={[themes[scheme], { direction: lang === 'ar' ? 'rtl' : 'ltr' }]}
+        className="flex-1 bg-background"
+      >
         {children}
       </View>
     </ThemeContext.Provider>
