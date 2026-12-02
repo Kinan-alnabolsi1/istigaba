@@ -1,0 +1,374 @@
+# Progress — Track B (mobile)
+
+Append-only log for `apps/mobile-citizen`, `apps/mobile-field`, `packages/ui`, `packages/mobile-auth` (root `CLAUDE.md` §12). Newest entry last.
+
+## 2026-11-27 — S1 Identity (mobile), plan `docs/plans/S1-mobile.md`
+
+### Done
+
+- `pnpm-workspace.yaml`: `@hookform/resolvers` pinned in the default catalog at **5.9.2** (approved exception). Newest 5.x, out over a month, peer `zod ^3.25 || ^4`, `react-hook-form ^7.55`. Not 7.x, which shipped 9 patches in 3 weeks. `react-hook-form`, `zod` and `@hookform/resolvers` added to both apps from the catalog.
+- `packages/i18n`: one appended `mobile` namespace (`tabs`, `auth`, `profile`, `validation`, `errors`) in `ar.ts` and `en.ts`. Insertions only; no existing key touched.
+- `packages/mobile-auth` (new):
+  - Session controller:
+    - access token in memory and refresh token in injected secure storage;
+    - single-flight rotation that stores the new pair before resolving;
+    - idempotent `expire()`;
+    - role gate;
+    - launch bootstrap with an `offline` state instead of a silent logout.
+  - Typed `authApi` over `@istigaba/api-client`.
+  - Zod schema factories with an injected translator.
+  - `toFormErrors` (contract gaps handled in one place).
+  - `createMobileAuth` with TanStack Query hooks.
+- `eslint.config.js`: one new block for `packages/mobile-auth/src` (no axios, secure-store, AsyncStorage, fetch or browser storage). No existing rule changed. A probe import of `axios` was rejected.
+- `packages/ui`: `Button`, `TextField` (error as text plus a thicker border, secure toggle), `FormMessage`, `ChoiceGroup`, `SwitchRow`.
+- `apps/mobile-citizen`:
+  - `AuthGate`: splash held until the session check ends; `Stack.Protected` guards.
+  - Login, register, profile (with location-consent toggle, theme and language), edit profile (changed fields only), change password, logout with confirmation.
+  - Only `Citizen` accounts are accepted.
+- `apps/mobile-field`:
+  - The same structure.
+  - No registration (admin-created accounts note, D-07) and no location consent.
+  - The profile shows the unit.
+  - Only `Field Unit Representative` accounts are accepted.
+- Both apps: `.env.example` documents the Prism base URL (`http://10.0.2.2:4010`).
+
+### Verification
+
+| Command | Result |
+|---|---|
+| `pnpm lint` (ESLint + Prettier) | Clean |
+| `pnpm typecheck` | All 11 workspaces clean |
+| `pnpm test` | Green. mobile-auth 29 passed (+4 Prism smoke skipped without `PRISM_URL`); mobile-citizen 26/26; mobile-field 17/17; i18n 5/5; Track A suites unchanged and green |
+| `PRISM_URL=http://127.0.0.1:4010 pnpm --filter @istigaba/mobile-auth test` (with `pnpm mock:api` running) | 33/33: login, me, register, refresh, password, consent and logout match the contract |
+| `pnpm traceability` | Passes |
+| `pnpm --filter mobile-citizen export` / `mobile-field export` | Both Android Hermes bundles exported (~5.2 MB each) |
+
+Not verified: a manual run on a device or emulator (needs an EAS development build) and the real Track A backend (not merged yet).
+
+### Next
+
+- Run both apps on an Android EAS dev build against Prism, then against Track A's S1 backend when it lands.
+- Ask Track A to add FR-001..004 to `docs/traceability/implemented.json` once the slice is complete on both tracks.
+- S2 has no mobile scope. The next mobile work is S3 (citizen manual report, `services/location`).
+
+### Blockers
+
+- None for code.
+
+### Open decisions (for Track A)
+
+- The 7 API contract gaps in `docs/plans/S1-mobile.md`, "API contract gaps":
+  - login failure, lockout and deactivated account have no status or code;
+  - refresh 401 is not listed in `responses`;
+  - register 409 has no field-specific code;
+  - phone has no format;
+  - no server-side audience restriction.
+
+  Mobile handles each defensively in `packages/mobile-auth/src/errors.ts`.
+
+### Deviations from the plan (minor)
+
+- `@hookform/resolvers` is 5.9.2, the newest stable 5.x. The plan said "newest 5.x", and 7.x exists but is not yet stable.
+- Both apps' Jest `testTimeout` is 30 s: the first screen render of a suite is slow on cold Windows runs.
+- The S0 `HomePlaceholder` keeps its theme and language switchers. They are also on the profile screen, and the placeholder is replaced in S3.
+- The location-consent test is tagged `FR-027`, the requirement the contract maps `updateMyLocationConsent` to.
+- Jest prints "a worker process has failed to exit gracefully" after the screen suites (TanStack Query timers). Tests are unaffected; to be tidied later.
+
+## 2026-11-30 — S1 mobile aligned with Track A's final S1 contract
+
+### Done
+
+- Rebased the uncommitted work onto Track A's S1 push (`eec3b29`):
+  - Kept Track A's `pnpm-workspace.yaml`, including their catalog pin `@hookform/resolvers` **7.0.6**, which replaces the 5.9.2 line from 2026-11-27.
+  - Took `pnpm-lock.yaml` from `main` and regenerated it with `pnpm install`.
+- Reverted an unrequested Expo SDK 58 upgrade found in the working tree (owner decision; the rule is "Expo stays on SDK 57"). It touched the app `package.json` files, the catalog (`react` 19.3, `react-native` 0.88.1, `typescript` 6) and the app `app.json` plugins. Installed versions are back to expo 57.0.34, RN 0.86.3, TS 5.9.3, jest 29.7.
+- `toFormErrors` now uses the official codes via `isApiError` from `@istigaba/api-client`:
+  - `invalid_credentials`, `account_deactivated`;
+  - `account_locked` → `auth:lockedMinutes` (minutes from `Retry-After`), `rate_limited`;
+  - `email_taken` / `phone_taken` on their own field;
+  - `invalid_current_password` on `current_password`;
+  - role gate → `errors:wrong_app_role`.
+- Schemas: phone is E.164 (`^\+[1-9][0-9]{7,14}$`), required at register and optional in the profile. Messages come from the shared `validation` and `password` namespaces.
+- `packages/i18n` `mobile` block: removed the strings duplicated by Track A's shared namespaces (contract note 10). `noChanges` moved to `mobile.profile`. Still insertions only relative to `main`.
+- `docs/plans/S1-mobile.md`: all 7 contract gaps marked resolved, with the mobile change for each.
+
+### Verification
+
+| Command | Result |
+|---|---|
+| `pnpm lint`, `pnpm typecheck` | Clean |
+| `pnpm test` | Green: mobile-auth 33 (+4 skipped), mobile-citizen 28/28, mobile-field 17/17, i18n 7/7, all Track A suites green |
+| `PRISM_URL=http://127.0.0.1:4010 pnpm --filter @istigaba/mobile-auth test` | 37/37 against the updated contract |
+| `pnpm traceability` | Passes |
+
+### Next
+
+- Commit (owner to confirm), then run both apps on an Android EAS dev build against Track A's real S1 backend.
+
+## 2026-11-30 — S1 mobile verified against Track A's real backend
+
+### Done
+
+- `packages/mobile-auth/test/api.integration.test.ts`: opt-in end-to-end test against the real Laravel S1 API, run with `API_URL=http://127.0.0.1:8000/api/v1`. It is skipped in normal runs and CI. It covers:
+  - `401 invalid_credentials` and register, then login;
+  - `409 email_taken`;
+  - `/me` (Citizen, no permission codes);
+  - `PATCH /me`, location consent grant and revoke (stored location cleared);
+  - refresh rotation and bootstrap after a restart;
+  - `422 invalid_current_password`, and change password (new pair; only the new password signs in);
+  - the field app's role gate (session revoked on the server);
+  - logout (access token denied at once, refresh token revoked).
+- Local setup only (git-ignored files):
+  - `apps/api/.env` got the S1 keys from `.env.example` (JWT secret via `php artisan jwt:secret`, random local admin password);
+  - `db:seed` ran on the dev database (4 roles, 20 permissions, first admin);
+  - `apps/mobile-*/.env` were created from `.env.example` (emulator URL `http://10.0.2.2:8000/api/v1`).
+
+### Verification
+
+| Command | Result |
+|---|---|
+| `API_URL=http://127.0.0.1:8000/api/v1 pnpm --filter @istigaba/mobile-auth exec vitest run test/api.integration.test.ts` | 12/12 against `php artisan serve`; the server log shows the real calls |
+| `pnpm --filter @istigaba/mobile-auth test` | 33 passed, 16 skipped (Prism and real-API suites are opt-in) |
+
+### Not covered
+
+- Login lockout (it would lock the account for 15 minutes).
+- `409 phone_taken` on profile edit.
+- A run of the app UI on a device (needs an EAS development build).
+
+## 2026-11-30 — S1 mobile screens verified against the real backend
+
+### Done
+
+- Added `apps/mobile-citizen/test/real-api.ui.test.tsx` and `apps/mobile-field/test/real-api.ui.test.tsx`. They drive the real screens (RNTL) against Laravel with no API mocks, and are opt-in via `REAL_API_URL` (skipped in normal runs and CI).
+- In the React Native Jest environment, `fetch` is mocked and axios resolves to its browser (fetch) build. These two files therefore map `axios` to its Node build, so requests reach the server. App code is unchanged.
+- Local test data in the dev DB: one field unit, "S1 Test Unit", and one field representative, `ui-field@example.com`. The password is random per run and never printed.
+
+### Verification
+
+| Run | Result |
+|---|---|
+| Citizen screens (register, profile, consent, edit, wrong/correct password change, logout, wrong/correct login, duplicate email) | 8/8 |
+| Field screens (admin rejected with `wrong_app_role`, field rep login, profile with unit, logout) | 4/4 |
+| Laravel log | 28 real `/api/v1` calls from the screen tests |
+| Normal app runs | citizen 28 passed + 8 skipped; field 17 passed + 4 skipped |
+
+### Not covered
+
+- Rendering on a real device or emulator. The machine has an Android SDK and a `Pixel_8` AVD, but a local native build (`expo run:android`) downloads Gradle dependencies, so it waits for the owner's go-ahead.
+
+## 2026-12-01 — S1 mobile run on the Android emulator (Expo Go) against the real backend
+
+### Done
+
+- Ran both apps on the `Pixel_8` AVD (Android 17) in Expo Go 57.0.9 (`expo start --go --offline`), against `php artisan serve` (Herd PHP 8.4) at `http://10.0.2.2:8000/api/v1`. Driven with `adb` taps and screenshots.
+- UI fixes found on the device (both apps):
+  - `app/(tabs)/_layout.tsx`:
+    - tabs are text-only, because no icon set is installed and the empty icon slot rendered a missing-glyph box;
+    - the tab bar uses the `tabbar`, `tabbar-active`, `tabbar-inactive` and `border` tokens, so it is no longer white in dark mode.
+  - `src/components/HomePlaceholder.tsx`: wrapped in a top `SafeAreaView`; the title no longer overlaps the status bar.
+  - `AuthGate` Stack: `headerStyle`, `headerTintColor` and `contentStyle` come from tokens, so the native header follows dark mode.
+  - `Screen`: a new `header` prop drops the top inset under a native header. It is used by the edit-profile and change-password screens, which had double top padding.
+  - `ProfileInfo`: the phone value gets a left-to-right mark, so "+963…" no longer renders as "963…+" in RTL.
+
+### Verification (emulator, real backend)
+
+| Flow | Result |
+|---|---|
+| Citizen register (empty-form validation, then success → login → `/me`) | Pass |
+| Citizen profile, location consent on (`PUT /me/location-consent`) | Pass |
+| Dark mode, Arabic labels, session restored after an app restart | Pass |
+| Edit profile (rename saved; "no changes" message when nothing changed) | Pass |
+| Change password (server `invalid_current_password` on field + form, then success) | Pass |
+| Logout with confirmation (`POST /auth/logout`) | Pass |
+| Login with the old password (`invalid_credentials`), then with the new one | Pass |
+| Field app login screen (admin-created accounts note, no register link) | Pass |
+| Field app rejects a Citizen (`wrong_app_role`; login → `/me` → logout on the server) | Pass |
+| Field rep login, profile with unit, no consent row, dark mode, logout | Pass |
+| `typecheck`, ESLint, Prettier; Jest citizen 28 + 8 skipped, field 17 + 4 skipped | Clean / green |
+
+### Open (needs an EAS development build to confirm)
+
+- RTL in Expo Go is unreliable. `applyDirection` calls `forceRTL` and `reloadAppAsync` when the language changes, and the layout flipped to RTL only for screens mounted after the reload. Every cold start in Expo Go came back LTR, and the app re-asserts the direction only on a language change, not at launch. Expo Go is not a supported target (`apps/*/CLAUDE.md`), so this must be rechecked on a dev build before any change.
+- Some wrap-content Arabic labels lose their last word in Expo Go: "إظهار كلمة المرور" and the button "تغيير كلمة المرور" render as "… كلمة". The accessibility tree holds the full text, and English is unaffected.
+  - Tried and reverted: `textBreakStrategy="simple"`, and setting `letterSpacing` only when tracking is defined. Neither helped.
+  - Suspected cause: Expo Go scopes custom font names, so measurement uses a narrower fallback Arabic font. To be confirmed on a dev build.
+- The field unit type shows the raw server value ("إسعاف") in the English UI. If the API returns an enum code, it needs a localized label; check against the contract.
+- The "no changes" notice on edit profile uses the danger tone; an info tone may suit it better (minor).
+
+### Not covered
+
+- Lockout (would lock the account for 15 minutes) and `409 phone_taken` on profile edit, as before.
+
+## 2026-12-01 — S1 field app restyled to the field-unit UI/UX design
+
+### Done
+
+- Source: the owner's "Estijaba — UI UX-field-unit" PDF, pages 1 and 12 (login, ar/en) and 11 and 22 (Account, ar/en). The other pages are later slices (missions, unit, notifications).
+- The "System Administrator" PDF covers `apps/web-admin` (Track A), so it was not applied here.
+- Dependencies (owner-approved): `lucide-react-native` 1.73.0 (the design and DESIGN_TOKENS.md use Lucide) and `react-native-svg` 15.15.4 (the Expo SDK 57 version). They are pinned in `packages/ui` and the two app manifests; the workspace catalog was not touched.
+- `packages/ui`:
+  - `icons.ts` re-exports the Lucide icons in use.
+  - New primitives: `SegmentedControl` (optional `stretch`), `SettingsCard` / `SettingsRow` (icon, title, subtitle, trailing or footer, direction-aware chevron, stable row keys), `Avatar`, `Badge`.
+  - `Button`: optional leading `icon` and an `outline-destructive` variant.
+- `apps/mobile-field`:
+  - Login: language switch (عربي / EN), logo tile, wordmark, "Field Units app" badge, title, form, and an info note with the design's wording.
+  - Account:
+    - navy `AppBar` (field-header tokens; light status bar while focused);
+    - identity card (avatar, name, role, email);
+    - settings list: unit (type · "set by the System Administrator"), language, theme, edit details, change password;
+    - outlined logout button at the bottom.
+  - Tab bar: Lucide icons with the 3 px active indicator.
+- Deviations from the design (kept on purpose):
+  - The theme row is not in the design; CLAUDE.md §9 requires a system/light/dark switch.
+  - The "edit details" row covers FR-002 (`PATCH /me`).
+  - The show/hide password toggle stays.
+  - The phone number is no longer on the Account card; it can still be changed on the edit screen.
+- `packages/i18n` (`mobile.*` only): `auth.fieldAppBadge`; `profile.unitAssignedByAdmin`, `languageHint`, `themeHint`, `editHint`, `passwordHint`, `languageShort.{ar,en}`; `auth.adminCreatedAccounts` reworded to the design text.
+- Jest (both apps): `lucide-react-native` is mapped to its CommonJS build, because jest-expo does not transform the `.mjs` entry.
+- The citizen app is unchanged (no citizen design was provided).
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `pnpm lint`, typecheck (ui, i18n, both apps) | Clean |
+| Jest field | 19 passed + 4 skipped (new: login badge and language switch, theme switch from Account) |
+| Jest citizen | 28 passed + 8 skipped |
+| i18n parity | 7/7 |
+| Emulator (Expo Go, real backend) | Login ar/en and Account in light and dark match the PDF; field rep login works; status bar is correct on Account and Home |
+
+### Open
+
+- Visual check on an EAS dev build (RTL mirroring; Expo Go keeps the layout LTR, as noted earlier).
+- The tab bar has Home and Account only until the Missions, Unit and Notifications tabs arrive in later slices.
+
+## 2026-12-01 — S1 citizen app aligned with the field design language
+
+### Done
+
+- Owner request: apply the field-unit design language to the citizen app (no citizen PDF exists).
+- `apps/mobile-citizen`:
+  - `AuthHeader` (login and register): language switch, logo tile, wordmark, a "تطبيق المواطن" badge (existing `apps:citizen` key, User icon), title and subtitle.
+  - Account:
+    - `AppBar`. It is neutral (card colour plus a bottom border), because the tokens define a navy header for the field app only (`field-header`).
+    - Identity card: avatar, name, role, email, and the phone with a left-to-right mark.
+    - Settings list: location consent (MapPin icon and a switch, `testID` `location-consent`; its error now shows inside the row), language, theme, edit details, change password.
+    - Outlined logout button with an icon.
+  - Tab bar: the same Lucide icons and active indicator as the field app.
+  - New `src/components/LanguageToggle.tsx` and `AppBar.tsx`. These are app-local copies, because apps may not import from each other.
+- `packages/ui`: `MapPin` added to `icons.ts`.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `pnpm lint`, typecheck (ui, i18n, mobile-auth, both apps) | Clean |
+| Jest citizen | 30 passed + 8 skipped (new: login badge and language switch; theme switch from Account; phone with LRM) |
+| Emulator (Expo Go, real backend) | Session restored on launch; Account in dark and light; consent turned off (`PUT /me/location-consent`); logout; login and register screens in the new style |
+
+### Open
+
+- On newly opened screens in Expo Go, some Arabic wrap-content labels still lose their last word (badge "تطبيق المواطن" → "تطبيق", "إظهار كلمة المرور"). The same labels render in full on the login screen. This is the issue already recorded above; it needs a dev build to confirm.
+
+## 2026-12-01 — S1 mobile design fixes (owner feedback)
+
+### Done
+
+- `packages/ui` `Text`:
+  - Native line height is floored at 1.5 × size (Arabic) and 1.3 × size (English). The `single` leading of `button-mobile` clipped the bottom of Arabic glyphs on every button. Latin display numerals keep their design leading. Tokens in `packages/config` are unchanged.
+  - Defaults to `textBreakStrategy="simple"`. Android's default breaker under-measured custom fonts in wrap-content containers and dropped the last word (badge "تطبيق المواطن" → "تطبيق").
+- `packages/ui` `TextField`: the show/hide password toggle is now an `Eye`/`EyeOff` icon. The localized show/hide strings remain its `accessibilityLabel` (ar and en). `Eye` and `EyeOff` were added to `icons.ts`.
+- Test: the citizen `ui-primitives` test asserts the toggle has no visible text and that its label switches to "hide".
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Typecheck (ui, both apps), ESLint | Clean |
+| Jest citizen | 30 passed + 8 skipped |
+| Jest field | 19 passed + 4 skipped |
+| Device | Not re-checked this session |
+
+### Open
+
+- Official logo: no logo asset exists in the repo (the app icon is still the Expo default). Waiting for the owner to provide the file; then it replaces the `Activity` tile in both `AuthHeader`s.
+
+## 2026-12-01 — S1 mobile design fixes, round 2 (owner feedback on the emulator)
+
+### Done
+
+- Official logo: the owner supplied the artwork. `packages/ui/assets/logo-mark.png` is the shield, pin and pulse mark cropped from it. New `packages/ui` `Logo` primitive (bordered rounded tile, decorative for assistive tech). It replaces the `Activity` tile in both `AuthHeader`s (login and register). The Arabic wordmark and the app badge stay as localized text (i18n). The app icon and splash are still the Expo defaults.
+- RTL: `ThemeProvider` now sets the root layout `direction` from the UI language (`rtl` for Arabic). Before, only `I18nManager` decided the direction, and it never applies in Expo Go (every cold start came back LTR). `SettingsRow` picks its chevron from the language, not `I18nManager.isRTL`.
+- Types: `packages/ui/src/assets.d.ts` declares `*.png`. Both app tsconfigs include it.
+- Verified from the emulator screenshot that the earlier fixes (eye icon, line-height floor, badge) were NOT in the running citizen bundle: the Metro servers on 8081 and 8082 were not picking up edits made while they ran. They must be restarted with `--clear`.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Typecheck (ui, both apps), ESLint, Prettier | Clean |
+| Jest citizen / field | 30 + 8 skipped / 19 + 4 skipped |
+| `expo export --platform android` (citizen, clean cache) | Builds; includes `logo-mark.png` |
+| Emulator | Not re-checked after these edits: restarting the owner's Metro servers was not allowed from this session |
+
+### Open
+
+- Re-check on the emulator after restarting both Metro servers with `--clear`: logo tile, RTL mirroring, full badge text, button text not clipped, eye icon.
+- If words are still clipped or dropped after the restart, the cause is Expo Go's font scoping (see the earlier note), and it needs a dev build.
+
+## 2026-12-01 — S1 mobile design fixes, round 3 (verified on the emulator)
+
+### Root cause of "the changes never show"
+
+- The Metro servers (8081 citizen, 8082 field) were started with `CI=1` ("Metro is running in CI mode, reloads are disabled"), so they never saw edits made while they ran. The 8081 server was restarted without `CI` and with `--go --offline --clear`. The 8082 (field) server has not been restarted yet.
+- Run Metro from a normal shell, never with `CI=1`.
+
+### Done
+
+- App icon and splash for both apps, generated from the official logo:
+  - `icon.png` (opaque white), Android adaptive foreground (transparent, safe zone), white background, monochrome silhouette.
+  - `splash-icon.png` (light, white background) and `splash-icon-dark.png` (white tile on navy).
+  - `app.json` (both apps): adaptive icon background `#FFFFFF`; splash background `#FFFFFF`, `imageWidth` 220, and a `dark` variant (`#0F2A47`).
+  - Expo Go ignores these assets. They show only in a dev or EAS build.
+- `packages/ui` `Badge`: the label is `numberOfLines={1}`. On the register screen the label wrapped to a second line and was clipped ("تطبيق المواطن" showed as "تطبيق").
+
+### Verification (emulator, Expo Go, citizen app, real bundle)
+
+| Check | Result |
+|---|---|
+| Login and register in Arabic | Logo tile, RTL layout, full "تطبيق المواطن", eye icon, buttons not clipped (including the tanween and shadda in the labels) |
+| Register, back, register again | Badge text stays complete |
+| English | LTR, "Citizen App" complete, eye icon on the right |
+| Typecheck (ui, both apps), ESLint, Prettier | Clean |
+| Jest citizen / field | 30 + 8 skipped / 19 + 4 skipped |
+
+### Open
+
+- Restart the field Metro (8082) the same way, then check its login in the emulator.
+- Check the new icon and splash on a dev build.
+
+### Field app run (2026-12-01, later)
+
+- Both Metro servers (8081, 8082) were stopped. The field server was started from a normal shell on 8082 with `--go --offline --clear` (no `CI`) and the field app was opened in Expo Go on the emulator via `adb`. The served bundle contains the logo, the explicit RTL direction and the eye icon.
+- Field Account screen checked in Arabic: RTL mirroring, left-pointing chevrons, full labels, logout button not clipped. The field login screen was not visited, because that needs a logout of the restored session.
+- The citizen server on 8081 is stopped.
+
+### Both apps in Expo Go (2026-12-01, evening)
+
+- Laravel is up on 8000 (`/health` ok, `POST /api/v1/auth/login` answers 401 `invalid_credentials` for bad credentials).
+- Both Metro servers run from a normal shell with `--go --offline --clear` and no `CI`: citizen on 8081, field on 8082. Both bundles contain the logo, RTL direction and eye icon.
+- Both apps were opened once in Expo Go through `adb`, so both are in "Recent history". The field login (dark mode, new logo) was seen. The citizen app was left in Arabic. Opening a second project while one was loading left Expo Go on its spinner, so open them one at a time (force-stop Expo Go if it hangs).
+- The Expo Go history also holds one older entry that never loads (a dead server URL). It can be removed with CLEAR.
+
+## 2026-12-02 — Account header unified across both apps
+
+- Owner request: the citizen Account app bar was white in light mode while the field one is navy. Both now use the same navy bar (`field-header` and `field-header-foreground` tokens), with the light status bar and the 1 px `field-header-border` edge (transparent in light, visible in dark).
+- `apps/mobile-citizen/src/components/AppBar.tsx` is now byte-identical to the field copy (apps cannot import each other, so keep both in sync). The earlier "neutral bar" deviation is gone: the tokens are available to both apps through `useTokens`.
+- Other Account parts already matched (same tab layout, `AuthGate` headers, settings list and logout button); only the content differs by role (location consent for citizens, unit row for field reps).
+- Verified on the emulator: citizen Account in light mode shows the navy bar with a white title. Typecheck, ESLint, Prettier clean. The field copy changed only by the border line.
+- Jest: the citizen `profile.test.tsx` mock of `expo-router` gained `useFocusEffect` (the shared AppBar uses it), as the field test already had. Citizen 30 + 8 skipped, field 19 + 4 skipped.
+
+### 2026-12-02 — AppBar unification reverted (owner request)
+
+- The AppBar unification above was undone. The citizen app bar is neutral again (card colour plus a bottom border, no navy), the field app bar is navy as before (no extra border line), and the citizen `profile.test.tsx` `expo-router` mock is back to `useRouter` only.
