@@ -11,12 +11,22 @@ const transformed = [
   '@react-navigation/.*',
   'nativewind',
   'react-native-css-interop',
+  'lucide-react-native',
   '@istigaba/.*',
 ].join('|');
+
+// lucide-react-native resolves to an .mjs file under the react-native condition, which jest-expo
+// does not transform; Jest uses its CommonJS build instead.
+const lucide = require.resolve('lucide-react-native', {
+  paths: [require('path').join(__dirname, '../../packages/ui')],
+});
 
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo',
   setupFiles: ['./test/setup.ts'],
+  // The first render of a screen suite (fonts, NativeWind, i18n) is slow on cold Windows runs.
+  testTimeout: 30000,
+  moduleNameMapper: { '^lucide-react-native$': lucide },
   transformIgnorePatterns: [`node_modules/(?!(\\.pnpm/[^/]+/node_modules/)?(${transformed}))`],
 };
