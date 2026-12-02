@@ -2485,7 +2485,29 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationFailed"
         "429":
-          $ref: "#/components/responses/TooManyRequests"
+          description: |
+            429 - Either the request rate limit was exceeded (`rate_limited`, NFR-011) or the account is locked
+            (`account_locked`). Wrong current passwords count toward the same per-account lockout as sign-in
+            (5 failures within 15 minutes lock the account for 15 minutes). A correct current password does not
+            lift an active lock.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                rate_limited:
+                  value:
+                    code: rate_limited
+                    message: Too many requests.
+                    request_id: req_01
+                account_locked:
+                  value:
+                    code: account_locked
+                    message: Too many failed sign-in attempts. Try again later.
+                    request_id: req_01
         "500":
           $ref: "#/components/responses/InternalError"
   /me/reports:

@@ -4193,7 +4193,21 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
-            429: components["responses"]["TooManyRequests"];
+            /**
+             * @description 429 - Either the request rate limit was exceeded (`rate_limited`, NFR-011) or the account is locked
+             *     (`account_locked`). Wrong current passwords count toward the same per-account lockout as sign-in
+             *     (5 failures within 15 minutes lock the account for 15 minutes). A correct current password does not
+             *     lift an active lock.
+             */
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             500: components["responses"]["InternalError"];
         };
     };
