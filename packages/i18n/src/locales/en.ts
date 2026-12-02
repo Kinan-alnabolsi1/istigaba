@@ -190,4 +190,49 @@ export const en = {
       },
     },
   },
+  // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).
+  web: {
+    brand: {
+      name: 'Estijaba',
+      mark: 'Estijaba logo',
+    },
+    ops: {
+      title: 'Operations Room',
+      description:
+        'Review reports, set priorities, dispatch field units and follow the response from one screen.',
+      accessNote: 'Access is limited to authorised operations room dispatchers.',
+      loginTitle: 'Log in',
+      loginSubtitle: 'Use the dispatcher account created by the System Administrator.',
+      secureNote:
+        'Secure, time-limited session. Assignments, edits and closures are recorded in the audit log.',
+      role: 'Dispatcher',
+    },
+    admin: {
+      title: 'System Administration',
+      description:
+        'Manage users, roles, permissions and system settings, and review the audit log.',
+      accessNote:
+        'Restricted access. Sign-in attempts and all administrative actions are recorded.',
+      loginTitle: 'Administrator log in',
+      loginSubtitle: 'For users with the System Administrator role only.',
+      role: 'System Administrator',
+    },
+    auth: {
+      submit: 'Log in',
+      showPassword: 'Show password',
+      hidePassword: 'Hide password',
+    },
+    language: {
+      arShort: 'عربي',
+      enShort: 'EN',
+    },
+    shell: {
+      mainNav: 'Main navigation',
+      home: 'Home',
+      homeSubtitle: 'Screens arrive in the next slices.',
+      profileSubtitle: 'Your contact and sign-in details.',
+      passwordSubtitle: 'Requires your current password.',
+      openProfile: 'Open profile',
+    },
+  },
 } as const satisfies LocaleShape;

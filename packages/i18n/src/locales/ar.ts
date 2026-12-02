@@ -186,4 +186,47 @@ export const ar = {
       },
     },
   },
+  // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).
+  // Keys above that the mobile apps read are never changed for web needs; web copy lives here.
+  web: {
+    brand: {
+      name: 'استجابة',
+      mark: 'شعار استجابة',
+    },
+    ops: {
+      title: 'غرفة العمليات',
+      description:
+        'مراجعة البلاغات، تحديد الأولويات، توجيه الوحدات الميدانية ومتابعة الاستجابة من شاشة واحدة.',
+      accessNote: 'الدخول مقتصر على مشغلي غرفة العمليات المصرّح لهم.',
+      loginTitle: 'تسجيل الدخول',
+      loginSubtitle: 'استخدم حساب المشغل الذي أنشأه مدير النظام.',
+      secureNote: 'جلسة آمنة محدودة المدة. تُسجَّل عمليات الإسناد والتعديل والإغلاق في سجل التدقيق.',
+      role: 'مشغل غرفة العمليات',
+    },
+    admin: {
+      title: 'إدارة النظام',
+      description: 'إدارة المستخدمين والأدوار والصلاحيات وإعدادات النظام، ومراجعة سجل التدقيق.',
+      accessNote: 'دخول مقيّد. تُسجَّل محاولات الدخول والإجراءات الإدارية كافة.',
+      loginTitle: 'تسجيل دخول المدير',
+      loginSubtitle: 'للمصرّح لهم بدور مدير النظام فقط.',
+      role: 'مدير النظام',
+    },
+    auth: {
+      submit: 'تسجيل الدخول',
+      showPassword: 'إظهار كلمة المرور',
+      hidePassword: 'إخفاء كلمة المرور',
+    },
+    language: {
+      arShort: 'عربي',
+      enShort: 'EN',
+    },
+    shell: {
+      mainNav: 'التنقل الرئيسي',
+      home: 'الرئيسية',
+      homeSubtitle: 'تُضاف الشاشات في الشرائح القادمة.',
+      profileSubtitle: 'بياناتك للتواصل وتسجيل الدخول.',
+      passwordSubtitle: 'يتطلب كلمة المرور الحالية.',
+      openProfile: 'فتح الملف الشخصي',
+    },
+  },
 } as const;

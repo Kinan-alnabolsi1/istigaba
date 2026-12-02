@@ -71,6 +71,21 @@ describe('NFR-022 i18n resources', () => {
     for (const code of s1Codes) expect(isKnownErrorCode(code)).toBe(true);
   });
 
+  it('NFR-022 the web namespace holds the design copy for both consoles', () => {
+    for (const lang of ['ar', 'en'] as const) {
+      const web = (resources[lang] as unknown as { web: Record<string, Record<string, unknown>> })
+        .web;
+      expect(web, lang).toBeTypeOf('object');
+      for (const app of ['ops', 'admin'])
+        for (const key of ['title', 'description', 'accessNote', 'loginTitle', 'loginSubtitle'])
+          expect(web[app]?.[key], `${lang}.web.${app}.${key}`).toBeTypeOf('string');
+      for (const key of ['submit', 'showPassword', 'hidePassword'])
+        expect(web.auth?.[key], `${lang}.web.auth.${key}`).toBeTypeOf('string');
+      expect(web.language?.arShort).toBe('عربي');
+      expect(web.language?.enShort).toBe('EN');
+    }
+  });
+
   it('NFR-022 FR-002 the S1 web namespaces exist in both languages', () => {
     for (const lang of ['ar', 'en'] as const) {
       const r = resources[lang] as Record<string, unknown>;
