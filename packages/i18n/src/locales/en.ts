@@ -46,6 +46,18 @@ export const en = {
     invalid_current_password: 'The current password is incorrect.',
     location_consent_required: 'Please allow location sharing first.',
     wrong_app_role: 'This account cannot be used in this application.',
+    anonymous_sos_not_allowed: 'An SOS report cannot be sent anonymously.',
+    sos_type_not_allowed: 'The SOS type cannot be chosen for a manual report.',
+    report_type_required: 'Please choose a report type.',
+    report_closed: 'This report is closed. New messages cannot be sent.',
+    report_not_anonymous: 'This report is not anonymous.',
+    protected_report_type: 'The SOS type cannot be renamed or moved to another category.',
+    active_assignment_exists: 'This report is already assigned to a field unit.',
+    same_unit: 'The report is already assigned to this unit.',
+    concurrent_assignment:
+      'The report was assigned by another user at the same moment. Please refresh and try again.',
+    assignment_not_active: 'This mission is no longer active.',
+    report_already_closed: 'This report is already closed.',
   },
   auth: {
     signInTitle: 'Sign in',

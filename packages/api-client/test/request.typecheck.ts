@@ -45,3 +45,22 @@ export const s1Codes: ApiErrorCode[] = [
 ];
 // @ts-expect-error not a known error code
 export const typo: ApiErrorCode = 'invalid_credential';
+
+// ── Exhaustive error mappings (track sync) ─────────────────────────────────
+import { API_ERROR_CODES, isApiErrorCode } from '../src';
+
+type Handling = 'retry' | 'sign_in' | 'show';
+const handling = Object.fromEntries(API_ERROR_CODES.map((c) => [c, 'show'])) as Record<
+  ApiErrorCode,
+  Handling
+>;
+// A complete mapping satisfies Record<ApiErrorCode, …>.
+export const complete = { ...handling } satisfies Record<ApiErrorCode, Handling>;
+// A mapping that misses a catalogued code is a type error.
+const incomplete: Omit<Record<ApiErrorCode, Handling>, 'report_closed'> = handling;
+// @ts-expect-error report_closed is not handled
+export const missing: Record<ApiErrorCode, Handling> = incomplete;
+// The guard narrows a plain string code.
+export function narrow(code: string): ApiErrorCode | null {
+  return isApiErrorCode(code) ? code : null;
+}

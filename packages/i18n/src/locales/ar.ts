@@ -43,6 +43,18 @@ export const ar = {
     invalid_current_password: 'كلمة المرور الحالية غير صحيحة.',
     location_consent_required: 'يجب السماح بمشاركة الموقع أولاً.',
     wrong_app_role: 'لا يمكن استخدام هذا الحساب في هذه الواجهة.',
+    anonymous_sos_not_allowed: 'لا يمكن إرسال بلاغ SOS بهوية مخفية.',
+    sos_type_not_allowed: 'لا يمكن اختيار نوع SOS في البلاغ اليدوي.',
+    report_type_required: 'يرجى اختيار نوع البلاغ.',
+    report_closed: 'هذا البلاغ مغلق، ولا يمكن إرسال رسائل جديدة.',
+    report_not_anonymous: 'هذا البلاغ ليس بهوية مخفية.',
+    protected_report_type: 'لا يمكن إعادة تسمية نوع SOS أو نقله إلى تصنيف آخر.',
+    active_assignment_exists: 'هذا البلاغ مُسنَد بالفعل إلى وحدة ميدانية.',
+    same_unit: 'البلاغ مُسنَد بالفعل إلى هذه الوحدة.',
+    concurrent_assignment:
+      'أُسنِد البلاغ في اللحظة نفسها من مستخدم آخر. يرجى التحديث والمحاولة مجدداً.',
+    assignment_not_active: 'هذه المهمة لم تعد نشطة.',
+    report_already_closed: 'هذا البلاغ مغلق مسبقاً.',
   },
   auth: {
     signInTitle: 'تسجيل الدخول',

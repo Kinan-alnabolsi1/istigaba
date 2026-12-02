@@ -1,7 +1,14 @@
 export { createApiClient, DEFAULT_NO_REFRESH_PATHS } from './client';
 export type { ApiClient, ApiClientOptions, Language, RequestOptions } from './client';
 export { ApiError, isApiError, toApiError } from './errors';
-export type { ApiErrorCode } from './errors';
+export {
+  API_ERROR_CODES,
+  CLIENT_ERROR_CODES,
+  CONTRACT_ERROR_CODES,
+  STATE_TRANSITION_ERROR_CODES,
+  isApiErrorCode,
+} from './error-codes';
+export type { ApiErrorCode } from './error-codes';
 export type {
   HttpMethod,
   MethodsOf,
