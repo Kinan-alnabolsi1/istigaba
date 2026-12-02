@@ -11,3 +11,4 @@ packages/config/css/
 **/dist/
 **/coverage/
 **/.expo/
+**/expo-env.d.ts
