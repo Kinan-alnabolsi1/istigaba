@@ -237,6 +237,37 @@ export default tseslint.config(
     },
   },
 
+  // packages/mobile-auth (Track B): HTTP only through @istigaba/api-client; device storage is
+  // injected by the apps (src/services/secure-store.ts), never imported here.
+  {
+    files: ['packages/mobile-auth/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: 'axios', message: 'Use @istigaba/api-client (CLAUDE.md §9).' },
+            {
+              name: 'expo-secure-store',
+              message: 'Storage is injected by the app (src/services/secure-store.ts).',
+            },
+            {
+              name: '@react-native-async-storage/async-storage',
+              message: 'Tokens never go to AsyncStorage (CLAUDE.md §9).',
+            },
+          ],
+          patterns: [{ group: ['**/apps/**'], message: 'Packages never import from apps.' }],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Use @istigaba/api-client (CLAUDE.md §9).' },
+        { name: 'localStorage', message: 'Tokens never go to device/browser storage.' },
+        { name: 'sessionStorage', message: 'Tokens never go to device/browser storage.' },
+      ],
+    },
+  },
+
   // Tests may use any test helpers.
   {
     files: ['**/test/**/*.{ts,tsx}', '**/*.test.{ts,tsx,mjs}'],
