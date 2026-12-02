@@ -1,0 +1,57 @@
+// Shared test helpers for the S1 screens: providers, contract-shaped fixtures, session reset.
+import { ApiError } from '@istigaba/api-client';
+import type { CurrentUser, RoleName, TokenPair } from '@istigaba/mobile-auth';
+import { render } from '@testing-library/react-native';
+import * as SecureStore from 'expo-secure-store';
+import type { ReactElement } from 'react';
+import { AppProviders } from '../src/components/AppProviders';
+import { auth } from '../src/lib/api';
+import { useLanguageStore } from '../src/stores/language.store';
+import { useThemeStore } from '../src/stores/theme.store';
+
+export const tokens: TokenPair = {
+  access_token: 'access-1',
+  refresh_token: 'refresh-1',
+  token_type: 'Bearer',
+  expires_in: 900,
+};
+
+export function user(role: RoleName = 'Citizen', extra: Partial<CurrentUser> = {}): CurrentUser {
+  return {
+    id: '7d1c2b8e-3f4a-4c55-9a11-0e5c6a1b2c3d',
+    full_name: 'Sara Ahmad',
+    email: 'sara@example.com',
+    phone: '+963900000000',
+    role,
+    field_unit: null,
+    permissions: [],
+    is_active: true,
+    location_consent: false,
+    ...extra,
+  };
+}
+
+export const apiError = (
+  status: number,
+  code: string,
+  extra: Partial<{ errors: Record<string, string[]> }> = {},
+) => new ApiError({ status, code, message: code, request_id: 'req-1', ...extra });
+
+export function renderApp(ui: ReactElement) {
+  return render(<AppProviders>{ui}</AppProviders>);
+}
+
+export async function resetAll(): Promise<void> {
+  jest.restoreAllMocks();
+  await SecureStore.deleteItemAsync('istigaba.refresh_token');
+  auth.session.store.setState({ status: 'signedOut', reason: null });
+  useThemeStore.setState({ preference: 'system' });
+  useLanguageStore.getState().setLanguage('ar');
+}
+
+/** Signs in through the real session controller with a mocked auth API. */
+export async function signInAs(role: RoleName = 'Citizen', extra: Partial<CurrentUser> = {}) {
+  jest.spyOn(auth.authApi, 'login').mockResolvedValue(tokens);
+  jest.spyOn(auth.authApi, 'me').mockResolvedValue(user(role, extra));
+  return auth.session.signIn({ email: 'sara@example.com', password: 'secret-123' });
+}

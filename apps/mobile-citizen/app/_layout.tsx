@@ -12,12 +12,14 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
 import { AppProviders } from '../src/components/AppProviders';
+import { AuthGate } from '../src/features/auth';
 
 void SplashScreen.preventAutoHideAsync();
+
+// The splash stays until fonts are loaded and the stored session has been checked.
+const hideSplash = () => void SplashScreen.hideAsync();
 
 export default function RootLayout() {
   const [loaded] = useFonts({
@@ -31,14 +33,10 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
-  useEffect(() => {
-    if (loaded) void SplashScreen.hideAsync();
-  }, [loaded]);
-
   if (!loaded) return null;
   return (
     <AppProviders>
-      <Stack screenOptions={{ headerShown: false }} />
+      <AuthGate onReady={hideSplash} />
     </AppProviders>
   );
 }

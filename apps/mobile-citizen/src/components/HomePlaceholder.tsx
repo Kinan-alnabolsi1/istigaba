@@ -4,6 +4,7 @@ import type { Language } from '@istigaba/i18n';
 import { Text } from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLanguageStore } from '../stores/language.store';
 import { useThemeStore } from '../stores/theme.store';
 
@@ -37,7 +38,7 @@ export function HomePlaceholder() {
   const setLanguage = useLanguageStore((s) => s.setLanguage);
 
   return (
-    <View className="flex-1 gap-6 bg-background p-6">
+    <SafeAreaView className="flex-1 gap-6 bg-background p-6" edges={['top']}>
       <Text variant="headline" accessibilityRole="header">
         {t(`apps:${APP}`)}
       </Text>
@@ -62,6 +63,6 @@ export function HomePlaceholder() {
           />
         ))}
       </View>
-    </View>
+    </SafeAreaView>
   );
 }

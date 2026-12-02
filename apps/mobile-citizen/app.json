@@ -11,7 +11,7 @@
     "android": {
       "package": "example.istigaba.citizen",
       "adaptiveIcon": {
-        "backgroundColor": "#0F2A47",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -31,9 +31,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0F2A47",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 220,
+          "dark": {
+            "backgroundColor": "#0F2A47",
+            "image": "./assets/images/splash-icon-dark.png"
+          }
         }
       ]
     ],

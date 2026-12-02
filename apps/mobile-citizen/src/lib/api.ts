@@ -1,19 +1,14 @@
-// The app's single API client (CLAUDE.md §9: Axios only through @istigaba/api-client).
-// Access token in memory; refresh token in expo-secure-store (wired with /auth/refresh in S1).
-import { createApiClient } from '@istigaba/api-client';
+// API + session wiring (S1). Access token in memory, refresh token in expo-secure-store through
+// src/services/secure-store.ts; only Citizen accounts may use this app (S1-mobile decision 2).
+import { createMobileAuth } from '@istigaba/mobile-auth';
+import { secureStore } from '../services/secure-store';
 import { useLanguageStore } from '../stores/language.store';
 
-let accessToken: string | null = null;
-
-export function setAccessToken(token: string | null): void {
-  accessToken = token;
-}
-
-export const api = createApiClient({
+export const auth = createMobileAuth({
   baseURL: process.env.EXPO_PUBLIC_API_BASE_URL ?? '',
-  getAccessToken: () => accessToken,
+  storage: secureStore,
   getLanguage: () => useLanguageStore.getState().language,
-  // S1 implements refresh-token rotation; until then a 401 simply ends the session.
-  refresh: () => Promise.reject(new Error('Token refresh is implemented in S1')),
-  onSessionExpired: () => setAccessToken(null),
+  allowedRole: 'Citizen',
 });
+
+export const api = auth.api;

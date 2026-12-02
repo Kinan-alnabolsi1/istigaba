@@ -1,0 +1,60 @@
+// Restores the stored session on launch and switches between the signed-in and signed-out route
+// groups (Expo Router Stack.Protected). The splash screen stays up while the session is checked.
+import { Button, FormMessage, useTokens } from '@istigaba/ui';
+import { Stack } from 'expo-router';
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Screen } from '../../../components/Screen';
+import { auth } from '../../../lib/api';
+
+export function AuthGate({ onReady }: { onReady: () => void }) {
+  const { t } = useTranslation();
+  const tokens = useTokens();
+  const retry = auth.useBootstrap();
+  const status = auth.useSession((s) => s.status);
+
+  useEffect(() => {
+    if (status !== 'booting') onReady();
+  }, [status, onReady]);
+
+  if (status === 'booting') return null;
+  if (status === 'offline') {
+    return (
+      <Screen form>
+        <FormMessage
+          tone="danger"
+          title={t('mobile:auth.offlineTitle')}
+          message={t('mobile:auth.offlineBody')}
+        />
+        <Button label={t('common:retry')} onPress={retry} />
+      </Screen>
+    );
+  }
+
+  const signedIn = status === 'signedIn';
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        headerStyle: { backgroundColor: tokens.card },
+        headerTintColor: tokens.foreground,
+        contentStyle: { backgroundColor: tokens.background },
+      }}
+    >
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="profile/edit"
+          options={{ headerShown: true, title: t('mobile:profile.editTitle') }}
+        />
+        <Stack.Screen
+          name="profile/password"
+          options={{ headerShown: true, title: t('mobile:profile.passwordTitle') }}
+        />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
