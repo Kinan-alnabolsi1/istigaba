@@ -2,3 +2,4 @@
 // (e.g. from apps' vite.config.ts via @istigaba/web-ui/vite), which requires them.
 export * from './tokens.ts';
 export { LANGUAGE_STORAGE_KEY } from './storage-keys.ts';
+export * from './validation.ts';

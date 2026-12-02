@@ -1,8 +1,12 @@
 // Client-side rules mirror the contract (openapi.yaml): messages are i18n keys, resolved at render.
+// The values come from @istigaba/config (shared with the mobile apps, checked against openapi.yaml).
+import {
+  EMAIL_MAX_LENGTH,
+  FULL_NAME_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  isE164Phone,
+} from '@istigaba/config';
 import { z } from 'zod';
-
-/** E.164, as in every writable `phone` in the contract. */
-export const E164 = /^\+[1-9][0-9]{7,14}$/;
 
 export const loginSchema = z.object({
   email: z.string().trim().min(1, 'validation:required').email('validation:email'),
@@ -11,17 +15,21 @@ export const loginSchema = z.object({
 export type LoginValues = z.infer<typeof loginSchema>;
 
 export const profileSchema = z.object({
-  full_name: z.string().trim().min(1, 'validation:required').max(150, 'validation:tooLong'),
+  full_name: z
+    .string()
+    .trim()
+    .min(1, 'validation:required')
+    .max(FULL_NAME_MAX_LENGTH, 'validation:tooLong'),
   email: z
     .string()
     .trim()
     .min(1, 'validation:required')
-    .max(255, 'validation:tooLong')
+    .max(EMAIL_MAX_LENGTH, 'validation:tooLong')
     .email('validation:email'),
   phone: z
     .string()
     .trim()
-    .refine((v) => v === '' || E164.test(v), 'validation:phone'),
+    .refine((v) => v === '' || isE164Phone(v), 'validation:phone'),
 });
 export type ProfileFormValues = z.infer<typeof profileSchema>;
 export interface ProfileValues {
@@ -33,7 +41,7 @@ export interface ProfileValues {
 export const changePasswordSchema = z
   .object({
     current_password: z.string().min(1, 'validation:required'),
-    new_password: z.string().min(8, 'validation:passwordMin'),
+    new_password: z.string().min(PASSWORD_MIN_LENGTH, 'validation:passwordMin'),
     confirm: z.string().min(1, 'validation:required'),
   })
   .refine((v) => v.new_password === v.confirm, { path: ['confirm'], message: 'password:mismatch' });
