@@ -855,6 +855,9 @@ importers:
       '@istigaba/api-types':
         specifier: workspace:*
         version: link:../api-types
+      '@istigaba/config':
+        specifier: workspace:*
+        version: link:../config
       '@istigaba/i18n':
         specifier: workspace:*
         version: link:../i18n

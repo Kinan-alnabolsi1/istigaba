@@ -1,8 +1,7 @@
-// Maps thrown errors to localized form messages using the official S1 codes
-// (docs/plans/S1.md "Contract notes for Track B"). Messages for codes live in the shared i18n
-// `errors` namespace (Track A); mobile namespaces never duplicate them.
-import { isApiError, type ApiError, type ApiErrorCode } from '@istigaba/api-client';
-import { isKnownErrorCode } from '@istigaba/i18n';
+// Maps thrown errors to localized form messages. Codes come from the shared catalog
+// (@istigaba/api-client API_ERROR_CODES; docs/api/CONTRACT_NOTES_TRACK_B.md). Messages for codes live in
+// the shared i18n `errors` namespace (Track A); mobile namespaces never duplicate them.
+import { isApiError, isApiErrorCode, type ApiError, type ApiErrorCode } from '@istigaba/api-client';
 import type { Message, RoleName } from './types';
 
 /** Thrown when an account of another role signs in to an app (S1-mobile decision 2). */
@@ -22,25 +21,59 @@ export interface FormErrors {
   form: Message | null;
 }
 
-/** Codes that belong to one form field (409 duplicates, 422 wrong current password). */
-const FIELD_CODES: Partial<Record<ApiErrorCode, string>> = {
+type FormField = 'email' | 'phone' | 'current_password';
+
+/**
+ * The form field each catalogued code belongs to (409 duplicates, 422 wrong current password), or null
+ * for a form-level message. Exhaustive on purpose: a code added to the catalog fails `tsc` here until it
+ * is classified.
+ */
+const FIELD_FOR_CODE = {
+  malformed_request: null,
+  unauthenticated: null,
+  forbidden: null,
+  not_found: null,
+  invalid_state_transition: null,
+  validation_failed: null,
+  rate_limited: null,
+  internal_error: null,
+  ai_component_unavailable: null,
+  invalid_credentials: null,
+  account_locked: null,
+  account_deactivated: null,
   email_taken: 'email',
   phone_taken: 'phone',
   invalid_current_password: 'current_password',
-};
+  location_consent_required: null,
+  anonymous_sos_not_allowed: null,
+  sos_type_not_allowed: null,
+  report_type_required: null,
+  report_closed: null,
+  report_not_anonymous: null,
+  protected_report_type: null,
+  active_assignment_exists: null,
+  same_unit: null,
+  concurrent_assignment: null,
+  assignment_not_active: null,
+  report_already_closed: null,
+  network_error: null,
+  unknown_error: null,
+} as const satisfies Record<ApiErrorCode, FormField | null>;
 
+/** `errors:<code>` for a catalogued code, `errors:unknown_error` for anything newer than this client. */
 function messageForCode(code: string): Message {
-  return { key: isKnownErrorCode(code) ? `errors:${code}` : 'errors:unknown_error' };
+  return { key: isApiErrorCode(code) ? `errors:${code}` : 'errors:unknown_error' };
 }
 
 function tooManyRequests(error: ApiError): Message {
   const seconds = error.retryAfterSeconds;
   if (error.code === 'account_locked') {
-    // Lockout (5 failures / 15 min): the shared plural string counts minutes.
+    // Lockout (5 failures / 15 min), from login or wrong current passwords: the plural string counts minutes.
     return seconds === undefined
       ? { key: 'errors:account_locked' }
       : { key: 'auth:lockedMinutes', params: { count: Math.max(1, Math.ceil(seconds / 60)) } };
   }
+  // rate_limited, and any other 429: the request budget is spent.
   return seconds === undefined
     ? { key: 'errors:rate_limited' }
     : { key: 'mobile:errors.rateLimitedRetry', params: { seconds } };
@@ -60,7 +93,7 @@ export function toFormErrors(error: unknown, operation: FormOperation): FormErro
     if (first) fields[field] = { text: first };
   }
 
-  const fieldForCode = FIELD_CODES[error.code as ApiErrorCode];
+  const fieldForCode = isApiErrorCode(error.code) ? FIELD_FOR_CODE[error.code] : null;
   if (fieldForCode) {
     const message = messageForCode(error.code);
     return { fields: { ...fields, [fieldForCode]: message }, form: message };
@@ -68,7 +101,7 @@ export function toFormErrors(error: unknown, operation: FormOperation): FormErro
 
   // Official login codes: 401 invalid_credentials, 403 account_deactivated. Anything else that
   // is not a field validation error still reads as a failed sign-in.
-  if (operation === 'login' && Object.keys(fields).length === 0 && !isKnownErrorCode(error.code)) {
+  if (operation === 'login' && Object.keys(fields).length === 0 && !isApiErrorCode(error.code)) {
     return { fields, form: { key: 'errors:invalid_credentials' } };
   }
   return { fields, form: messageForCode(error.code) };

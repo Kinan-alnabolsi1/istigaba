@@ -1,19 +1,20 @@
 // Zod schemas mirroring the contract (docs/api/openapi.yaml). Messages come from the injected
 // translator and use the shared i18n `validation` / `password` namespaces (Track A), so mobile and
-// web show the same wording. Lengths follow RegisterRequest / UpdateProfileRequest.
+// web show the same wording. Field rules (E.164 phone, D-06 password minimum, lengths) come from
+// @istigaba/config, which is pinned to openapi.yaml by Track A's tests.
+import {
+  EMAIL_MAX_LENGTH,
+  FULL_NAME_MAX_LENGTH,
+  isE164Phone,
+  PASSWORD_MIN_LENGTH,
+  PHONE_MAX_LENGTH,
+} from '@istigaba/config';
 import { z } from 'zod';
 import type { Translate } from './types';
 
-export const PASSWORD_MIN = 8; // D-06
-const FULL_NAME_MAX = 150;
-const EMAIL_MAX = 255;
-const PHONE_MAX = 30;
-/** E.164, approved in docs/plans/S1.md (contract note 8), e.g. +963933123456. */
-export const PHONE_PATTERN = /^\+[1-9][0-9]{7,14}$/;
-
 // Empty input reports "required" only, not also a format error.
 const isEmail = (value: string) => value === '' || z.email().safeParse(value).success;
-const isPhone = (value: string) => value === '' || PHONE_PATTERN.test(value);
+const isPhone = (value: string) => value === '' || isE164Phone(value);
 
 function requiredText(t: Translate, max: number) {
   return z
@@ -24,14 +25,14 @@ function requiredText(t: Translate, max: number) {
 }
 
 function email(t: Translate) {
-  return requiredText(t, EMAIL_MAX).refine(isEmail, { error: t('validation:email') });
+  return requiredText(t, EMAIL_MAX_LENGTH).refine(isEmail, { error: t('validation:email') });
 }
 
 function newPassword(t: Translate) {
   return z
     .string()
     .min(1, { error: t('validation:required') })
-    .min(PASSWORD_MIN, { error: t('validation:passwordMin') });
+    .min(PASSWORD_MIN_LENGTH, { error: t('validation:passwordMin') });
 }
 
 export function createLoginSchema(t: Translate) {
@@ -48,9 +49,9 @@ export function createLoginSchema(t: Translate) {
 export function createRegisterSchema(t: Translate) {
   return z
     .object({
-      full_name: requiredText(t, FULL_NAME_MAX),
+      full_name: requiredText(t, FULL_NAME_MAX_LENGTH),
       email: email(t),
-      phone: requiredText(t, PHONE_MAX).refine(isPhone, { error: t('validation:phone') }),
+      phone: requiredText(t, PHONE_MAX_LENGTH).refine(isPhone, { error: t('validation:phone') }),
       password: newPassword(t),
       password_confirmation: z.string(),
     })
@@ -62,13 +63,13 @@ export function createRegisterSchema(t: Translate) {
 
 export function createProfileSchema(t: Translate) {
   return z.object({
-    full_name: requiredText(t, FULL_NAME_MAX),
+    full_name: requiredText(t, FULL_NAME_MAX_LENGTH),
     email: email(t),
     // Optional: an empty phone removes it (sent as null).
     phone: z
       .string()
       .trim()
-      .max(PHONE_MAX, { error: t('validation:tooLong') })
+      .max(PHONE_MAX_LENGTH, { error: t('validation:tooLong') })
       .refine(isPhone, { error: t('validation:phone') })
       .transform((v) => (v === '' ? null : v)),
   });

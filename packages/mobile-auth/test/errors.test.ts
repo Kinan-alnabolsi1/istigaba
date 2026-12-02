@@ -1,4 +1,4 @@
-import { ApiError } from '@istigaba/api-client';
+import { API_ERROR_CODES, ApiError } from '@istigaba/api-client';
 import { describe, expect, it } from 'vitest';
 import { RoleNotAllowedError, toFormErrors } from '../src';
 import { httpError, networkError } from './fakes';
@@ -108,5 +108,22 @@ describe('toFormErrors (official S1 codes, docs/plans/S1.md)', () => {
     expect(toFormErrors(new Error('boom'), 'other').form).toEqual({
       key: 'errors:unknown_error',
     });
+  });
+
+  it('NFR-011 FR-004 shows the lockout from POST /me/password 429 account_locked', () => {
+    expect(toFormErrors(tooMany('account_locked', 900), 'password')).toEqual({
+      fields: {},
+      form: { key: 'auth:lockedMinutes', params: { count: 15 } },
+    });
+    expect(toFormErrors(tooMany('rate_limited', 12), 'password').form).toEqual({
+      key: 'mobile:errors.rateLimitedRetry',
+      params: { seconds: 12 },
+    });
+  });
+
+  it('NFR-006 maps every catalogued code to its own errors:<code> message', () => {
+    for (const code of API_ERROR_CODES) {
+      expect(toFormErrors(httpError(409, code), 'other').form).toEqual({ key: `errors:${code}` });
+    }
   });
 });

@@ -32,6 +32,7 @@ run('mobile-field screens against the real backend', () => {
   };
 
   beforeAll(() => {
+    process.env.EXPO_PUBLIC_API_TARGET = 'api';
     process.env.EXPO_PUBLIC_API_BASE_URL = REAL_API_URL;
     mod = {
       AppProviders: require('../src/components/AppProviders').AppProviders,

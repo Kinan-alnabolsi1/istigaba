@@ -372,3 +372,61 @@ Not verified: a manual run on a device or emulator (needs an EAS development bui
 ### 2026-12-02 — AppBar unification reverted (owner request)
 
 - The AppBar unification above was undone. The citizen app bar is neutral again (card colour plus a bottom border, no navy), the field app bar is navy as before (no extra border line), and the citizen `profile.test.tsx` `expo-router` mock is back to `useRouter` only.
+
+## 2026-12-02 — Track A → Track B sync set up (first /sync-track-a, full review)
+
+- `git pull --rebase origin main`: already up to date at `850e1cb`. `pnpm install --frozen-lockfile` clean.
+- `CLAUDE.local.md` gained the line `Active developer track on this machine: **Track B**` (owner approved). `pnpm sync:status` now reports `Track: B`.
+- First sync: no baseline existed, so this was a full review of the mobile code against the current contract, shared packages and the S1 Contract Notes.
+
+### Changes (Track B files, uncommitted)
+
+- **Error handling** (`packages/mobile-auth/src/errors.ts`):
+  - field mapping is now `FIELD_FOR_CODE ... satisfies Record<ApiErrorCode, FormField | null>`, so a new catalog code fails `tsc`;
+  - known codes are detected with `isApiErrorCode` from `@istigaba/api-client` (was `isKnownErrorCode` from i18n). Messages stay `errors:<code>` with the `errors:unknown_error` fallback;
+  - 429 still uses `retryAfterSeconds`. New tests cover `POST /me/password` 429 `account_locked` / `rate_limited` and check that every `API_ERROR_CODES` entry maps to `errors:<code>`.
+- **Validation** (`packages/mobile-auth/src/schemas.ts`): local phone regex and lengths replaced by `isE164Phone`, `PHONE_MAX_LENGTH`, `PASSWORD_MIN_LENGTH`, `FULL_NAME_MAX_LENGTH`, `EMAIL_MAX_LENGTH` from `@istigaba/config`. Behaviour is unchanged. The `PASSWORD_MIN` / `PHONE_PATTERN` exports were removed (nothing used them).
+  - `@istigaba/config: workspace:*` added to `packages/mobile-auth/package.json` (owner approved). `pnpm install` added one workspace-link entry to `pnpm-lock.yaml`.
+- **API target** (API_ENVIRONMENTS.md, "Mobile apps"):
+  - `resolveApiTarget` in `packages/mobile-auth/src/api-target.ts`: `EXPO_PUBLIC_API_TARGET=mock|api` (default `mock`). An empty URL for the selected target throws, with no fallback;
+  - both `src/lib/api.ts` use it;
+  - both `.env.example` document `EXPO_PUBLIC_API_BASE_URL` (with `/api/v1`) and `EXPO_PUBLIC_MOCK_API_BASE_URL` (without);
+  - scripts `start:mock`, `start:api`, `android:mock`, `android:api` run `scripts/start-target.mjs`. It is a small Node launcher, so the scripts work on Windows with no new dependency;
+  - `DevApiTargetBadge` (dev builds only, i18n keys `mobile.dev.*`) is mounted in both root layouts.
+- S1 behaviour matches the Contract Notes:
+  - register has no tokens and logs in next;
+  - single-flight refresh rotation, stored before use, never replayed;
+  - logout then clear on a role mismatch;
+  - password change applies the new pair;
+  - consent toggle only. Periodic location sending is deferred to S3 per `S1-mobile.md`.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| mobile-auth typecheck / test | clean / 39 passed + 16 skipped; with `PRISM_URL` 43 passed + 12 skipped (before the follow-up) |
+| mobile-citizen typecheck / test | clean / 33 passed + 8 skipped (8 suites) |
+| mobile-field typecheck / test | clean / 22 passed + 4 skipped |
+| ui typecheck, i18n test, api-client typecheck, web-ui error-codes test | clean, 7/7, clean, 59/59 |
+| ESLint, Prettier (Track B paths + i18n) | clean |
+| Emulator (Pixel_8, Expo Go, citizen, mock target) | badge "واجهة API: محاكاة Prism"; Prism logged `POST /auth/login` and `GET /me` (200) from the app via `http://10.0.2.2:4010` |
+| Baseline | `pnpm sync:mark` at `850e1cb`; the SessionStart hook prints nothing |
+
+### Follow-up (owner review, same day)
+
+- `start-target.mjs` lives in `apps/mobile-*/scripts/` (Track B), not in the root `scripts/` folder, so nothing moved.
+- Production safety: `resolveApiTarget(env, __DEV__)` defaults to `mock` only in development builds. Any other build needs `EXPO_PUBLIC_API_TARGET=api` and throws at launch when it is missing or `mock`. Tests cover both cases. `.env.example` says release builds must set it (e.g. in the EAS build env).
+- The local `apps/mobile-*/.env` files got `EXPO_PUBLIC_MOCK_API_BASE_URL=http://10.0.2.2:4010` (owner approved; git-ignored, not committed).
+- The dev badge sits above the gesture bar: its bottom offset is the safe-area inset + 8, read from `SafeAreaInsetsContext`, so it also renders without a provider.
+- Start scripts re-run. Each Metro bundle carries the expected values:
+  - `start:mock` (both apps): `EXPO_PUBLIC_API_TARGET="mock"`, mock URL `http://10.0.2.2:4010`;
+  - `start:api` (both apps): `EXPO_PUBLIC_API_TARGET="api"`;
+  - `android:mock` (citizen) starts Metro, then stops at `No development build (example.istigaba.citizen) … is installed`. The emulator has only Expo Go.
+- Gates after the follow-up: mobile-auth 41 + 16 skipped; citizen 33 + 8 skipped; field 22 + 4 skipped; typechecks, ESLint and Prettier clean.
+- `apps/mobile-citizen/expo-env.d.ts` (written by `expo start`, git-ignored) fails `prettier --check` on Track B paths. It was deleted locally. It comes back on every `expo start` until Track A ignores it in Prettier.
+
+### Open
+
+- Install an EAS development build on the emulator, so that `android:*` and `start:*` open the app directly.
+- Request for Track A: add `**/expo-env.d.ts` to `.prettierignore` (ESLint already ignores it).
+- Confirm the hook is silent in a fresh Claude Code session.

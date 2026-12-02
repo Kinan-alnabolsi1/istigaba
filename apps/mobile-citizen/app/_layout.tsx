@@ -14,6 +14,7 @@ import {
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { AppProviders } from '../src/components/AppProviders';
+import { DevApiTargetBadge } from '../src/components/DevApiTargetBadge';
 import { AuthGate } from '../src/features/auth';
 
 void SplashScreen.preventAutoHideAsync();
@@ -37,6 +38,7 @@ export default function RootLayout() {
   return (
     <AppProviders>
       <AuthGate onReady={hideSplash} />
+      <DevApiTargetBadge />
     </AppProviders>
   );
 }

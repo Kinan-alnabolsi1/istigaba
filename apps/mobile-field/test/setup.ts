@@ -1,4 +1,7 @@
 // Jest setup: native modules are mocked; nothing touches a device.
+// src/lib/api.ts requires an explicit target with a URL; tests never send real requests through it.
+process.env.EXPO_PUBLIC_API_TARGET ??= 'mock';
+process.env.EXPO_PUBLIC_MOCK_API_BASE_URL ??= 'http://prism.test';
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );

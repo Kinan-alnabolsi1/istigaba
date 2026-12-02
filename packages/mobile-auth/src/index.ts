@@ -1,3 +1,5 @@
+export { DEFAULT_DEV_API_TARGET, resolveApiTarget } from './api-target';
+export type { ApiTarget, ApiTargetEnv, ResolvedApiTarget } from './api-target';
 export { createAuthApi } from './auth-api';
 export { RoleNotAllowedError, toFormErrors } from './errors';
 export type { FormErrors, FormOperation } from './errors';
@@ -8,8 +10,6 @@ export {
   createLoginSchema,
   createProfileSchema,
   createRegisterSchema,
-  PASSWORD_MIN,
-  PHONE_PATTERN,
 } from './schemas';
 export type {
   ChangePasswordForm,

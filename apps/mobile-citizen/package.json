@@ -6,6 +6,10 @@
   "scripts": {
     "start": "expo start --dev-client",
     "android": "expo start --dev-client --android",
+    "start:mock": "node scripts/start-target.mjs mock",
+    "start:api": "node scripts/start-target.mjs api",
+    "android:mock": "node scripts/start-target.mjs mock --android",
+    "android:api": "node scripts/start-target.mjs api --android",
     "export": "expo export --platform android --output-dir dist",
     "test": "jest",
     "typecheck": "tsc --noEmit -p tsconfig.json"

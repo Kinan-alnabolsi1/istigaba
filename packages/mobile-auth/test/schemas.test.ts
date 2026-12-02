@@ -1,10 +1,10 @@
+import { PHONE_E164_PATTERN } from '@istigaba/config';
 import { describe, expect, it } from 'vitest';
 import {
   createChangePasswordSchema,
   createLoginSchema,
   createProfileSchema,
   createRegisterSchema,
-  PHONE_PATTERN,
 } from '../src';
 
 // Echo translator: the message is the key itself, so tests can assert on keys.
@@ -45,7 +45,7 @@ describe('auth schemas', () => {
 
   it('FR-001 phone must be E.164 (contract note 8)', () => {
     for (const ok of ['+963933123456', '+12025550123', '+4420711138']) {
-      expect(PHONE_PATTERN.test(ok)).toBe(true);
+      expect(PHONE_E164_PATTERN.test(ok)).toBe(true);
     }
     for (const bad of [
       '0933123456',
@@ -54,7 +54,7 @@ describe('auth schemas', () => {
       '+96393312345678901',
       '+963 933',
     ]) {
-      expect(PHONE_PATTERN.test(bad)).toBe(false);
+      expect(PHONE_E164_PATTERN.test(bad)).toBe(false);
       expect(issues(createRegisterSchema(t).safeParse({ ...validRegister, phone: bad }))).toEqual({
         phone: 'validation:phone',
       });
