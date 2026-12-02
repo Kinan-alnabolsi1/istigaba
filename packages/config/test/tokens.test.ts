@@ -123,6 +123,32 @@ describe('NFR-022 generated theme files', () => {
     }
   });
 
+  it('NFR-022 web CSS carries the DESIGN_TOKENS §8 base layer (body 14 px, focus ring, placeholder)', () => {
+    const css = buildWebCss().replace(/\s+/g, ' ');
+    expect(css).toContain('@layer base {');
+    expect(css).toMatch(/\*, ::before, ::after \{ border-color: var\(--border\); \}/);
+    expect(css).toMatch(/body \{[^}]*font-size: 14px;[^}]*line-height: var\(--leading-body\);/);
+    expect(css).toMatch(/body \{[^}]*background-color: var\(--background\);[^}]*color: var\(--foreground\);/);
+    expect(css).toMatch(/:focus-visible \{ outline: 2px solid var\(--ring\); outline-offset: 2px; \}/);
+    expect(css).toMatch(/::placeholder \{ color: var\(--text-placeholder\); opacity: 1; \}/);
+  });
+
+  it('NFR-022 web CSS has the .num and .code helpers (rule 6: LTR, tabular, isolated)', () => {
+    const css = buildWebCss().replace(/\s+/g, ' ');
+    expect(css).toContain('@layer components {');
+    expect(css).toMatch(
+      /\.num \{ font-family: var\(--font-latin\); font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; \}/,
+    );
+    expect(css).toMatch(/\.code \{ font-family: var\(--font-mono\); \}/);
+  });
+
+  it('NFR-022 web CSS honours prefers-reduced-motion (DESIGN_TOKENS §7.5)', () => {
+    const css = buildWebCss().replace(/\s+/g, ' ');
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{ \*, \*::before, \*::after \{ animation-duration: 0\.01ms !important;[^}]*transition-duration: 0\.01ms !important; \} \}/,
+    );
+  });
+
   it('NFR-022 committed css/theme.web.css is up to date', () => {
     const committed = readFileSync(join(here, '..', 'css', 'theme.web.css'), 'utf8');
     expect(committed).toBe(buildWebCss());

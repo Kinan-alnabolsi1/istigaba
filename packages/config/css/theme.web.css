@@ -678,3 +678,28 @@
   --font-arabic: var(--font-arabic);
   --font-mono: var(--font-mono);
 }
+
+/* DESIGN_TOKENS.md §8 base: web body 14 px, focus ring 2 px + 2 px offset (§7.4), placeholder. */
+@layer base {
+  *, ::before, ::after { border-color: var(--border); }
+  html { font-family: var(--font-active); }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: var(--leading-body);
+  }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  ::placeholder { color: var(--text-placeholder); opacity: 1; }
+}
+
+/* Rule 6: numbers, IDs, coordinates, times and emails render LTR, tabular, bidi-isolated. */
+@layer components {
+  .num { font-family: var(--font-latin); font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+  .code { font-family: var(--font-mono); }
+}
+
+/* §7.5 reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
