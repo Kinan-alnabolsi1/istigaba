@@ -1,5 +1,6 @@
-// shadcn/ui Input (new-york-v4) with semantic tokens only. Invalid state uses border + ring and is
-// always paired with a text error (FormField), never colour alone.
+// shadcn/ui Input (new-york-v4) with the DESIGN_TOKENS.md §8.1 override: h-10, rounded-md (9 px),
+// border `--input`, body text 14, placeholder token. Focus uses the global 2 px `--ring` outline
+// with 2 px offset (§7.4). Invalid state changes the border and is always paired with a text error.
 import type * as React from 'react';
 import { cn } from '../../lib/utils';
 
@@ -9,10 +10,9 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
       type={type}
       data-slot="input"
       className={cn(
-        'h-10 w-full min-w-0 rounded-input-m border border-input bg-card px-3 py-2 text-base text-foreground outline-none transition-[color,box-shadow] placeholder:text-text-placeholder',
-        'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground transition-colors duration-150 ease-out placeholder:text-text-placeholder',
         'disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-text-disabled',
-        'aria-invalid:border-destructive aria-invalid:ring-destructive/20',
+        'aria-invalid:border-destructive',
         className,
       )}
       {...props}

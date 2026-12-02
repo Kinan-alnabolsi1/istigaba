@@ -193,8 +193,9 @@ export const en = {
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).
   web: {
     brand: {
-      name: 'Estijaba',
-      mark: 'Estijaba logo',
+      // DESIGN_TOKENS.md §1: the English name is "Istigaba" (the PDFs still show an old spelling).
+      name: 'Istigaba',
+      mark: 'استجابة / Istigaba',
     },
     ops: {
       title: 'Operations Room',

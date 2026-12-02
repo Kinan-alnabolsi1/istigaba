@@ -191,7 +191,7 @@ export const ar = {
   web: {
     brand: {
       name: 'استجابة',
-      mark: 'شعار استجابة',
+      mark: 'استجابة / Istigaba',
     },
     ops: {
       title: 'غرفة العمليات',

@@ -9,6 +9,7 @@
     "./tokens": "./src/tokens.ts",
     "./validation": "./src/validation.ts",
     "./css/*": "./css/*",
+    "./assets/*": "./assets/*",
     "./tailwind-preset": "./tailwind-preset.cjs"
   },
   "scripts": {

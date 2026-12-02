@@ -15,7 +15,7 @@ const apiError = (status: number, code: string, extra: Partial<ApiError> = {}) =
 async function fillLogin(email: string, password: string) {
   await userEvent.type(screen.getByLabelText(ar.auth.email), email);
   await userEvent.type(screen.getByLabelText(ar.auth.password), password);
-  await userEvent.click(screen.getByRole('button', { name: ar.auth.submit }));
+  await userEvent.click(screen.getByRole('button', { name: ar.web.auth.submit }));
 }
 
 describe('FR-002 LoginForm', () => {
@@ -33,7 +33,7 @@ describe('FR-002 LoginForm', () => {
     renderWithI18n(<LoginForm appName="Ops" onSubmit={onSubmit} />);
 
     await userEvent.type(screen.getByLabelText(ar.auth.email), 'not-an-email');
-    await userEvent.click(screen.getByRole('button', { name: ar.auth.submit }));
+    await userEvent.click(screen.getByRole('button', { name: ar.web.auth.submit }));
 
     const email = screen.getByLabelText(ar.auth.email);
     expect(await screen.findByText(ar.validation.email)).toBeInTheDocument();
@@ -91,7 +91,7 @@ describe('FR-002 LoginForm', () => {
 
     await userEvent.type(screen.getByLabelText(en.auth.email), 'dana@example.com');
     await userEvent.type(screen.getByLabelText(en.auth.password), 'password-123');
-    await userEvent.click(screen.getByRole('button', { name: en.auth.submit }));
+    await userEvent.click(screen.getByRole('button', { name: en.web.auth.submit }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(en.errors.invalid_credentials);
   });
@@ -107,9 +107,9 @@ describe('FR-002 LoginForm', () => {
     const input = screen.getByLabelText(ar.auth.password);
 
     expect(input).toHaveAttribute('type', 'password');
-    await userEvent.click(screen.getByRole('button', { name: ar.auth.showPassword }));
+    await userEvent.click(screen.getByRole('button', { name: ar.web.auth.showPassword }));
     expect(input).toHaveAttribute('type', 'text');
-    expect(screen.getByRole('button', { name: ar.auth.hidePassword })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: ar.web.auth.hidePassword })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
