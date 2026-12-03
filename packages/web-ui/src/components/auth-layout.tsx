@@ -32,7 +32,7 @@ export function AuthLayout({
   children,
 }: AuthLayoutProps) {
   return (
-    <div className="grid min-h-dvh bg-card lg:grid-cols-2">
+    <div className="grid min-h-dvh grid-rows-[auto_1fr] bg-card lg:grid-cols-2 lg:grid-rows-1">
       <aside className="flex flex-col gap-6 bg-sidebar p-6 text-text-on-chrome lg:justify-between lg:gap-0 lg:p-12">
         <div className="flex items-center gap-3">
           <BrandMark label={brandLabel} size={36} />

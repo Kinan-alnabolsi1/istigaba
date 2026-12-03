@@ -128,8 +128,12 @@ describe('NFR-022 generated theme files', () => {
     expect(css).toContain('@layer base {');
     expect(css).toMatch(/\*, ::before, ::after \{ border-color: var\(--border\); \}/);
     expect(css).toMatch(/body \{[^}]*font-size: 14px;[^}]*line-height: var\(--leading-body\);/);
-    expect(css).toMatch(/body \{[^}]*background-color: var\(--background\);[^}]*color: var\(--foreground\);/);
-    expect(css).toMatch(/:focus-visible \{ outline: 2px solid var\(--ring\); outline-offset: 2px; \}/);
+    expect(css).toMatch(
+      /body \{[^}]*background-color: var\(--background\);[^}]*color: var\(--foreground\);/,
+    );
+    expect(css).toMatch(
+      /:focus-visible \{ outline: 2px solid var\(--ring\); outline-offset: 2px; \}/,
+    );
     expect(css).toMatch(/::placeholder \{ color: var\(--text-placeholder\); opacity: 1; \}/);
   });
 

@@ -35,7 +35,7 @@ export function ChangePasswordForm({ onSubmit }: ChangePasswordFormProps) {
   });
 
   const message = (key: string | undefined) => (key ? t(key) : undefined);
-  const toggle = { showLabel: t('auth:showPassword'), hideLabel: t('auth:hidePassword') };
+  const toggle = { showLabel: t('web:auth.showPassword'), hideLabel: t('web:auth.hidePassword') };
 
   const submit = handleSubmit(async (values) => {
     setFailure(null);
@@ -76,7 +76,6 @@ export function ChangePasswordForm({ onSubmit }: ChangePasswordFormProps) {
       <PasswordField
         label={t('password:current')}
         autoComplete="current-password"
-        dir="ltr"
         {...toggle}
         error={message(errors.current_password?.message)}
         {...register('current_password')}
@@ -84,7 +83,6 @@ export function ChangePasswordForm({ onSubmit }: ChangePasswordFormProps) {
       <PasswordField
         label={t('password:new')}
         autoComplete="new-password"
-        dir="ltr"
         hint={t('password:newHint')}
         {...toggle}
         error={message(errors.new_password?.message)}
@@ -93,7 +91,6 @@ export function ChangePasswordForm({ onSubmit }: ChangePasswordFormProps) {
       <PasswordField
         label={t('password:confirm')}
         autoComplete="new-password"
-        dir="ltr"
         {...toggle}
         error={message(errors.confirm?.message)}
         {...register('confirm')}

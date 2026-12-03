@@ -70,7 +70,9 @@ export const TextField = forwardRef<HTMLInputElement, FieldProps>(function TextF
   );
 });
 
-interface PasswordFieldProps extends Omit<FieldProps, 'type'> {
+// `dir` is not accepted: the input keeps the page direction so `pe-10` and the toggle's `end-0`
+// always land on the same side (an LTR input in an RTL page would put the eye over the text).
+interface PasswordFieldProps extends Omit<FieldProps, 'type' | 'dir'> {
   /** aria-label and tooltip of the toggle while the password is hidden (i18n). */
   showLabel: string;
   /** aria-label and tooltip of the toggle while the password is visible (i18n). */

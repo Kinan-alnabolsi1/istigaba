@@ -96,6 +96,7 @@ export function ProfileForm({ initial, onSubmit }: ProfileFormProps) {
         type="email"
         autoComplete="email"
         dir="ltr"
+        inputClassName="num"
         error={message(errors.email?.message)}
         {...register('email')}
       />
@@ -104,6 +105,7 @@ export function ProfileForm({ initial, onSubmit }: ProfileFormProps) {
         type="tel"
         autoComplete="tel"
         dir="ltr"
+        inputClassName="num"
         hint={t('profile:phoneHint')}
         error={message(errors.phone?.message)}
         {...register('phone')}
