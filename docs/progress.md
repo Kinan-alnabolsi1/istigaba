@@ -166,3 +166,62 @@
 | 2026-12-02 | Browser: `pnpm mock:api` + `dev:web-admin:mock` | Terminal "API target: Prism mock http://127.0.0.1:4010"; login → /me → logout all to :4010 |
 | 2026-12-02 | `composer test` (apps/api, after the `/me/password` 429 contract change) | 220/220 passed, 2454 assertions (PasswordTest asserts `account_locked` against the contract) |
 | 2026-12-02 | `cli.mjs` in a scratch clone | Track unknown/A silent; Track B no-baseline notice once per HEAD; change notice groups areas; status/mark round-trip |
+
+---
+
+# S1 design fix (web, Track A) — 2026-12-03
+
+**Status: implemented locally, push pending owner confirmation.** Plan and owner decisions: `docs/plans/S1-design-fix.md`. Visual changes only (no behaviour, API, contract or route change).
+
+## Done
+
+- `lucide-react` 1.75.0 pinned in `catalog:web` and recorded in `docs/engineering/VERSIONS.md`.
+- `packages/config`: the DESIGN_TOKENS §8 base layer is generated into `css/theme.web.css` (body 14 px, 2 px focus outline with 2 px offset, placeholder, `.num` / `.code`, reduced motion). No token value changed. `pnpm tokens:check` produces no diff.
+- `packages/i18n`: new `web` namespace with the console copy from the PDFs. No existing key or value changed (mobile reads many shared keys). English name **Istigaba**; `tooling/brand-name.test.mjs` fails on the retired spelling in `apps/` or `packages/`.
+- `packages/web-ui`:
+  - Input, Button, Card and Label per §8.1.
+  - Password eye toggle inside the field (Eye/EyeOff, 40x40).
+  - Theme radio group (Monitor/Sun/Moon) and the short "عربي / EN" language toggle.
+  - `BrandMark`, `AuthLayout`, `AppShell` and `UserBlock`.
+  - `LoginForm` with the design copy.
+- `apps/web-ops` and `apps/web-admin`:
+  - login in the split frame;
+  - signed-in pages in the shell, with a 228 px sidebar, user block and 60 px top bar;
+  - `data-app` on `<html>`;
+  - favicons.
+
+## Open items
+
+- **Brand mark:** the web uses the mobile PNG (raster), copied from `033bf53`. A vector original has been requested from Track B. Follow-up: replace it with an SVG when available (one file: `packages/web-ui/src/components/brand-mark.tsx` plus the asset).
+- **No design, needs review:** `/profile`, `/profile/password`, and all dark-mode screens.
+- `tw-animate-css` is deferred to S2 (first dialogs).
+- The `BrandMark` tile uses `--text-on-chrome` as its constant white (`#FFFFFF` in both modes). The token doc has no dedicated "always white" token.
+
+## Remaining differences against the designs (per screen)
+
+| Screen | Difference | Why |
+|---|---|---|
+| Login (Ops p01/p12, Admin p01/p13) | Brand mark is the mobile PNG on a white tile (PDF: white pulse on navy tile) | Owner decision |
+| Login | Extra brand mark above the form title | Owner asked for the mark in the form header |
+| Login | Theme radio group next to the language toggle | Owner decision (CLAUDE.md §9 requires system/light/dark) |
+| Login | Eye toggle inside the password field | Owner decision (accessibility) |
+| Login | English brand name "Istigaba" (PDF: old spelling) | DESIGN_TOKENS §1 |
+| Login, below 1024 px | Hero is a compact band above the form; description and access note hidden | The PDFs only show desktop |
+| Shell (Ops p02/p13, Admin p02/p14) | No navigation items | They arrive with S2/S3 screens |
+| Shell | No live indicator or notification bell in the top bar | S6 |
+| Shell | No "منطقة محظورة" (restricted area) section in the admin sidebar | S4 (identity reveal) |
+| Shell | Theme control in the top bar | Owner decision |
+| Profile, password | No design frame | Needs review |
+| All, dark | No design frame; token dark values | Needs review |
+
+## Verification log
+
+| Date | Command | Result |
+|---|---|---|
+| 2026-12-03 | Brand mark | Mobile PNG copied byte-identical (sha256 `c1ff84ef…`); PDF pages confirmed raster-only (pdf.js operator list: one image, no paths) |
+| 2026-12-03 | `pnpm lint` | Clean |
+| 2026-12-03 | `pnpm -r --workspace-concurrency=1 typecheck` / `test` + root vitest | 0 type errors. Tests: config 17, i18n 8, api-client 30, mobile-auth 41 (+16 skipped), web-ui 71, mobile-citizen 33, mobile-field 22, web-ops 15, web-admin 15, root 58 |
+| 2026-12-03 | Parallel `pnpm typecheck` / `pnpm test` on this Windows machine | Flaky: `packages/ui` / `mobile-*` time out or miss modules under load. Each passes alone and sequentially; `main` CI is green with the same Track B code |
+| 2026-12-03 | `pnpm tokens:check`, `api-types:check`, `traceability`, both web builds, `pnpm audit --audit-level high` | No diff; current; covered; build; no high (3 moderate, 1 ignored) |
+| 2026-12-03 | `tooling/brand-name.test.mjs` bite check | Red with a planted file containing the old spelling; green after removal |
+| 2026-12-03 | Browser, real API (test DB) | web-ops and web-admin login in ar/RTL light and en/LTR dark, compared with PDF p01/p12/p13; Dispatcher and Admin shells in light and dark; profile and password pages; 375 px login with no horizontal scroll. Found and fixed: the eye button sat over the text on an LTR password input in an RTL page, and the hero band stretched on phones |
