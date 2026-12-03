@@ -4,6 +4,7 @@ namespace App\Modules\Identity\Actions;
 
 use App\Modules\Audit\Actions\RecordAuditEntryAction;
 use App\Modules\Audit\DTOs\AuditEntryData;
+use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\Identity\DTOs\RequestContextData;
 use App\Modules\Identity\DTOs\TokenPairData;
 use App\Modules\Identity\Exceptions\InvalidCurrentPassword;
@@ -36,7 +37,7 @@ final class ChangeMyPasswordAction
         if (! Hash::check($currentPassword, $user->password_hash)) {
             foreach ($this->lockout->recordFailure($user->email, null) as $lock) {
                 $this->audit->handle(new AuditEntryData(
-                    action: 'auth.lockout',
+                    action: AuditAction::AuthLockout,
                     entityType: 'user',
                     entityId: $user->id,
                     newValue: $lock,
@@ -52,7 +53,7 @@ final class ChangeMyPasswordAction
             RefreshToken::query()->where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
 
             $this->audit->handle(new AuditEntryData(
-                action: 'user.password_change',
+                action: AuditAction::UserPasswordChange,
                 entityType: 'user',
                 entityId: $user->id,
                 actorId: $user->id,

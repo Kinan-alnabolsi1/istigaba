@@ -4,6 +4,7 @@ namespace App\Modules\Identity\Actions;
 
 use App\Modules\Audit\Actions\RecordAuditEntryAction;
 use App\Modules\Audit\DTOs\AuditEntryData;
+use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\Identity\DTOs\TokenPairData;
 use App\Modules\Identity\Exceptions\AccountDeactivated;
 use App\Modules\Identity\Exceptions\InvalidCredentials;
@@ -62,7 +63,7 @@ final class LoginAction
     {
         foreach ($this->lockout->recordFailure($email, $ip) as $lock) {
             $this->audit->handle(new AuditEntryData(
-                action: 'auth.lockout',
+                action: AuditAction::AuthLockout,
                 entityType: $user !== null ? 'user' : 'login_identifier',
                 entityId: $user?->id,
                 newValue: $lock,

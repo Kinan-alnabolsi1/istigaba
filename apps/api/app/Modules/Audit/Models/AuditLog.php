@@ -2,11 +2,15 @@
 
 namespace App\Modules\Audit\Models;
 
+use App\Support\Database\AppendOnlyBuilder;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 
 /**
  * Append-only audit row (DBML `audit_logs`, H4, NFR-010). Written only through
- * RecordAuditEntryAction; there is no update or delete path anywhere in the application.
+ * RecordAuditEntryAction. Updating or deleting a row, one at a time or in bulk, throws (model level only:
+ * docs/plans/S2.md §11 accepted risk).
  *
  * @property int $id
  * @property string|null $actor_id
@@ -18,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $reason
  * @property string|null $ip_address
  */
+#[UseEloquentBuilder(AppendOnlyBuilder::class)]
 final class AuditLog extends Model
 {
     public const UPDATED_AT = null;
@@ -25,6 +30,12 @@ final class AuditLog extends Model
     protected $table = 'audit_logs';
 
     protected $fillable = ['actor_id', 'action', 'entity_type', 'entity_id', 'old_value', 'new_value', 'reason', 'ip_address'];
+
+    protected static function booted(): void
+    {
+        self::updating(fn () => throw new LogicException('Audit rows are append-only: update is not allowed (H4).'));
+        self::deleting(fn () => throw new LogicException('Audit rows are append-only: delete is not allowed (H4).'));
+    }
 
     protected function casts(): array
     {

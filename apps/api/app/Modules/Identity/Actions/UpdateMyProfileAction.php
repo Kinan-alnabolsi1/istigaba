@@ -4,6 +4,7 @@ namespace App\Modules\Identity\Actions;
 
 use App\Modules\Audit\Actions\RecordAuditEntryAction;
 use App\Modules\Audit\DTOs\AuditEntryData;
+use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\Identity\DTOs\CurrentUserData;
 use App\Modules\Identity\DTOs\ProfileUpdateData;
 use App\Modules\Identity\DTOs\RequestContextData;
@@ -41,7 +42,7 @@ final class UpdateMyProfileAction
                 $fields = array_keys($changes);
                 sort($fields);
                 $this->audit->handle(new AuditEntryData(
-                    action: 'user.profile_update',
+                    action: AuditAction::UserProfileUpdate,
                     entityType: 'user',
                     entityId: $userId,
                     actorId: $userId,

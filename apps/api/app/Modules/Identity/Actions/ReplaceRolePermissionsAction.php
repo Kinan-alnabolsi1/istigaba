@@ -4,6 +4,7 @@ namespace App\Modules\Identity\Actions;
 
 use App\Modules\Audit\Actions\RecordAuditEntryAction;
 use App\Modules\Audit\DTOs\AuditEntryData;
+use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\Identity\DTOs\RequestContextData;
 use App\Modules\Identity\DTOs\RoleData;
 use App\Modules\Identity\Models\Role;
@@ -33,7 +34,7 @@ final class ReplaceRolePermissionsAction
             $role->permissions()->sync($permissionIds);
 
             $this->audit->handle(new AuditEntryData(
-                action: 'role.permissions_replace',
+                action: AuditAction::RolePermissionsReplace,
                 entityType: 'role',
                 entityId: (string) $role->id,
                 actorId: $actorId,
