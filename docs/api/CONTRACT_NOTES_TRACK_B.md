@@ -106,7 +106,7 @@ The contract types `Error.code` as a free string, so `packages/api-client/src/er
 | `report_not_anonymous` | 409 | openapi | no (S4) |
 | `protected_report_type` | 409 | openapi | no (S2 B-1) |
 | `active_assignment_exists` | 409 | openapi, STATE_TRANSITIONS | no (S7) |
-| `cannot_modify_self` | 409 | openapi (S2 A0) | no (S2 Part A); admin endpoints only |
+| `cannot_modify_self` | 409 | openapi (S2 A0) | yes (S2 Part A); admin endpoints only |
 | `report_type_taken` | 409 | openapi (S2 A0) | no (S2 B-1); admin endpoints only |
 | `same_unit`, `concurrent_assignment`, `assignment_not_active`, `report_already_closed` | 409 | STATE_TRANSITIONS only | no (S7) |
 | `network_error`, `unknown_error` | 0 / any | client-generated | n/a |

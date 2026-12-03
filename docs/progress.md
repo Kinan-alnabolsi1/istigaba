@@ -258,3 +258,60 @@
 
 - **Signed-in shells against `02-*.png`.** The dev server on :5173 used the real API, and there was no Dispatcher or Admin test account. The Prism mock's example `/auth/login` user has neither role, so the role guard correctly refused it in both apps. The shells were last compared against the same frames in the PDFs (entry above).
 - web-admin login was not re-measured. It renders the same `AuthLayout`/`LoginForm`, and a visual check in en/light showed the same structure.
+
+---
+
+# S2 Administration, Part A (Track A): 2026-12-04
+
+**Status: committed locally, not pushed.** Plan: `docs/plans/S2.md` (revision 3, approved 2026-12-03).
+
+## Done
+
+- **A0 (contract, shared packages):**
+  - 409 `cannot_modify_self` and `report_type_taken`; no-op deactivate/reactivate return `invalid_state_transition`.
+  - `StaffRef` wording.
+  - Password `maxLength` 128 on register, createUser and change password (not login).
+  - Same commit: `api-types` regenerated, catalog, API lang, i18n, `PASSWORD_MAX_LENGTH`, web-ui `.max()`, and the "S2 A0: actions for Track B" notes.
+  - One Track B file (`packages/mobile-auth/src/errors.ts`) was touched for typecheck only, with owner approval.
+- **Password policy:**
+  - `PasswordRules` (8–128, length only) is used by register, change password and createUser.
+  - Login refuses a password over 128 characters with 401 `invalid_credentials`, before hashing and counted toward the lockout.
+  - Tests pin that passwords keep leading and trailing spaces. S1's `trimStrings(except: ['new_password'])` was already correct.
+- **Audit:**
+  - `AuditAction` enum (13 actions).
+  - Citizen-actor guard: only `user.*` and `auth.*` actions accept a Citizen actor; any other refuses and rolls back.
+  - `AuditLog` refuses update/delete per row and in bulk (`AppendOnlyBuilder`).
+- **FR-034 user management:**
+  - `listUsers`, `getUser`, `createUser`, `updateUser`, `deactivateUser`, `reactivateUser`.
+  - Field-unit rule on the resulting state (422).
+  - Own role/unit change or own deactivation: 409 `cannot_modify_self`.
+  - Role/unit change and deactivation revoke refresh tokens.
+  - Audit rows `user.create`, `user.update`, `user.disable`, `user.enable` with no email, phone or password values.
+- **RBAC checks:**
+  - Every route permission is seeded for every role that route allows.
+  - The re-seed test covers `field_unit.manage`, `role.manage` and `user.manage` removals (D-08).
+  - Recovery runbook `docs/engineering/RBAC_RECOVERY.md` (SQL checked on the test DB in a rolled-back transaction).
+
+## Execution notes (differences from the plan text)
+
+- **Invalid list query values are 400 `malformed_request`, not 422.** `listUsers`, `listFieldUnits` and `listAuditLogs` document 400 ("malformed query string") and no 422, so the contract wins. The plan text is corrected.
+- **Email lower-casing and race-safe 409s were already in S1** (register, login, profile update), so the plan's "existing data" step needed no code. createUser/updateUser reuse it.
+- `listUsers` orders oldest first (`created_at`, then `id`), as on design page 02. The contract does not specify an order.
+- `AppendOnlyBuilder` lives in `app/Support/Database`, because the architecture test allows only models in `Models/`.
+
+## Next
+
+- Owner: approve the push of Part A. Then notify Track B (two new codes; `mobile-auth` register and change-password schemas need `.max(PASSWORD_MAX_LENGTH)`).
+- Part B-1: report types, settings, public settings, seeds.
+
+## Verification log
+
+| Date | Command | Result |
+|---|---|---|
+| 2026-12-04 | `composer test` | 292/292, 2767 assertions |
+| 2026-12-04 | `composer lint`, `composer analyse` | Pint passed; Larastan 0 errors |
+| 2026-12-04 | A0: `pnpm lint` (ESLint), `pnpm openapi:lint`, `pnpm api-types:check`, `pnpm traceability`, `pnpm schema:drift` | Clean; valid (18 known warnings); current; pass; no drift |
+| 2026-12-04 | A0: typecheck per workspace | 0 errors everywhere except the 3 pre-existing expo-router route-type errors in `mobile-citizen`; `mobile-auth` 0 |
+| 2026-12-04 | A0: tests per workspace | root 58, config 18, i18n 8, api-client 30, mobile-auth 41 (+16 skipped), web-ui 76, mobile-citizen 33, mobile-field 22, web-admin 15, web-ops 15 |
+| 2026-12-04 | Bite checks | drift test red with the codes in the contract only; web-ui/config tests red before `PASSWORD_MAX_LENGTH`; route-authorization test red with `permission:user.manage` removed |
+| 2026-12-04 | `pnpm lint` noise | `.claude/worktrees/*` (gitignored copies from old sessions) make the root ESLint/Prettier run fail locally; the repo itself is clean. Not in CI |
