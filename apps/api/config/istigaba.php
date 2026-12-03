@@ -21,4 +21,8 @@ return [
         'example_password' => 'change-me-admin',
     ],
 
+    // Shared password of the dev-only demo accounts (DemoSeeder, S2 Q17). Empty or shorter than 8
+    // characters: the demo seeder skips. Never set in production (the seeder refuses to run there).
+    'demo_user_password' => env('DEMO_USER_PASSWORD'),
+
 ];

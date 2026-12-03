@@ -7,16 +7,21 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
-     *
-     * S1: roles, permissions and the role map (IdentitySeeder) plus the first administrator from
-     * env (FirstAdminSeeder). Report types and settings arrive in S2 per docs/seed-proposal.md.
+     * Production seeds: roles, permissions and the role map (IdentitySeeder), the first administrator from
+     * env (FirstAdminSeeder), report types and system settings (S2). Demo accounts only when APP_ENV=local;
+     * elsewhere run `php artisan db:seed --class=DemoSeeder` explicitly (never in production).
      */
     public function run(): void
     {
         $this->call([
             IdentitySeeder::class,
             FirstAdminSeeder::class,
+            ReportTypeSeeder::class,
+            SystemSettingSeeder::class,
         ]);
+
+        if (app()->environment('local')) {
+            $this->call(DemoSeeder::class);
+        }
     }
 }
