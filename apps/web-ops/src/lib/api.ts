@@ -10,6 +10,9 @@ export const APP_ROLE = 'Dispatcher' as const;
 /** i18n key of this console's name. */
 export const APP_NAME_KEY = 'apps:ops' as const;
 
+/** This console in the `web` i18n namespace and <html data-app> (`web:ops.*`). */
+export const APP_ID = 'ops' as const;
+
 export const session = createWebAuthSession({
   baseURL: import.meta.env.VITE_API_BASE_URL,
   appRole: APP_ROLE,

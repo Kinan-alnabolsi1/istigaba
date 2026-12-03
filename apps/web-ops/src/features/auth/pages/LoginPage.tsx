@@ -1,9 +1,12 @@
-// FR-002 login. A role other than this console's is rejected and logged out by the session.
+// FR-002 login in the design's split frame (Ops p01/p12). A role other than this console's is
+// rejected and logged out by the session (unchanged S1 behaviour).
 import { useQueryClient } from '@tanstack/react-query';
+import { AuthLayout } from '@istigaba/web-ui';
 import { LoginForm } from '@istigaba/web-ui/auth';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { APP_NAME_KEY, session } from '../../../lib/api';
+import { PreferenceControls } from '../../../components/PreferenceControls';
+import { APP_ID, session } from '../../../lib/api';
 import { CURRENT_USER_KEY } from '../hooks/useCurrentUser';
 
 export function LoginPage() {
@@ -18,9 +21,17 @@ export function LoginPage() {
   if (status === 'signedIn') return <Navigate to={from} replace />;
 
   return (
-    <div className="flex justify-center py-8">
+    <AuthLayout
+      brandName={t('web:brand.name')}
+      brandLabel={t('web:brand.mark')}
+      title={t(`web:${APP_ID}.title`)}
+      description={t(`web:${APP_ID}.description`)}
+      accessNote={t(`web:${APP_ID}.accessNote`)}
+      accessNoteIcon={APP_ID !== 'ops'}
+      controls={<PreferenceControls />}
+    >
       <LoginForm
-        appName={t(APP_NAME_KEY)}
+        app={APP_ID}
         notice={notice}
         onSubmit={async ({ email, password }) => {
           const me = await session.login(email, password);
@@ -28,6 +39,6 @@ export function LoginPage() {
           await navigate(from, { replace: true });
         }}
       />
-    </div>
+    </AuthLayout>
   );
 }

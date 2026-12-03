@@ -20,7 +20,7 @@ describe('NFR-022 web-ops shell', () => {
     expect(await screen.findByRole('heading', { name: resources.ar.apps.ops })).toBeInTheDocument();
     // S1: signed out, the shell shows the login page.
     expect(
-      await screen.findByRole('heading', { name: resources.ar.auth.signInTitle }),
+      await screen.findByRole('heading', { name: resources.ar.web.ops.loginTitle }),
     ).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
     expect(document.documentElement.lang).toBe('ar');
@@ -36,13 +36,23 @@ describe('NFR-022 web-ops shell', () => {
 
   it('NFR-022 switches between light and dark themes and marks the choice without colour alone', async () => {
     render(<App />);
-    const dark = await screen.findByRole('button', { name: resources.ar.theme.dark });
+    const dark = await screen.findByRole('radio', { name: resources.ar.theme.dark });
     await userEvent.click(dark);
 
     expect(document.documentElement.classList.contains('dark')).toBe(true);
-    expect(dark).toHaveAttribute('aria-pressed', 'true');
+    expect(dark).toHaveAttribute('aria-checked', 'true');
+    expect(localStorage.getItem('istigaba-theme')).toBe('dark');
 
-    await userEvent.click(screen.getByRole('button', { name: resources.ar.theme.light }));
+    await userEvent.click(screen.getByRole('radio', { name: resources.ar.theme.light }));
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+  });
+
+  it('NFR-022 web-ops marks <html> with data-app="ops" and links the favicons', async () => {
+    const { readFileSync } = await import('node:fs');
+    const html = readFileSync(`${process.cwd()}/index.html`, 'utf8');
+
+    expect(html).toMatch(/<html[^>]*data-app="ops"/);
+    expect(html).toContain('href="/favicon.ico"');
+    expect(html).toContain('href="/favicon-32.png"');
   });
 });
