@@ -52,8 +52,8 @@ function middlewareArguments(array $middleware, string $name): array
 }
 
 it('NFR-007 the S1 and S2 routes exist (the check is not vacuous)', function () {
-    // S1: 12 identity routes; S2 Part A: 6 user-management routes.
-    expect(count(apiRoutes()))->toBeGreaterThanOrEqual(18);
+    // S1: 12 identity routes; S2 Part A: 6 user-management routes; S2 B-1: 3 report-type and 3 settings routes.
+    expect(count(apiRoutes()))->toBeGreaterThanOrEqual(24);
 })->group('NFR-007');
 
 it('NFR-007 every permission a route requires is seeded for every role that route allows', function () {
