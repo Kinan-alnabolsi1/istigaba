@@ -23,7 +23,7 @@ export function Pagination({
 }: PaginationProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
-      <p className="num text-sm text-muted-foreground" aria-live="polite">
+      <p className="text-sm text-muted-foreground" aria-live="polite">
         {summary}
       </p>
       <div className="flex gap-2">
