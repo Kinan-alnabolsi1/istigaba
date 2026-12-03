@@ -125,7 +125,7 @@ Source: `docs/plans/S2.md` (B-1), `apps/api/app/Modules/{Reporting,Settings}/rou
 | `getPublicSettings` | GET `/settings/public` | Bearer, any role | yes | yes | yes (`SettingsTest`) | your env |
 | `createReportType`, `updateReportType` | `/admin/report-types` | System Administrator + `settings.manage` | yes | yes | yes | not for mobile |
 | `listSettings`, `updateSetting` | `/admin/settings` | System Administrator + `settings.manage` | yes | yes | yes | not for mobile |
-| `listFieldUnits` | GET `/field-units` | Dispatcher, Admin + `field_unit.view` | yes | **no (S2 B-2)** | no | not for mobile (no mobile role may call it) |
+| `listFieldUnits` | GET `/field-units` | Dispatcher, Admin + `field_unit.view` | yes | yes (S2 B-2) | yes (`FieldUnitsTest`) | not for mobile (no mobile role may call it) |
 
 **Behaviour (implemented and tested):**
 1. **`GET /report-types`** returns `{ data: ReportType[] }`, ordered by category, then name.

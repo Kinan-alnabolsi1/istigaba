@@ -368,3 +368,50 @@
 | 2026-12-04 | `composer lint`, `composer analyse` | Pint passed; Larastan 0 errors |
 | 2026-12-04 | `@istigaba/config` vitest + typecheck | 20 passed; 0 type errors |
 | 2026-12-04 | Bite check | reserved-name check disabled: 8 of 36 report-type tests red; file restored byte-identical, 36/36 |
+
+---
+
+# S2 Administration, Part B-2 (Track A): 2026-12-04
+
+**Status: committed locally, not pushed.** B-1 was pushed on 2026-12-04 (`450264b`).
+
+## Done
+
+- **Field units (FR-021, D-37):**
+  - `listFieldUnits` for Dispatcher/Admin with `field_unit.view`: filters `availability` and `unit_type`; an unknown availability is 400.
+  - `createFieldUnit` / `updateFieldUnit` with `field_unit.manage`:
+    - name and type stored trimmed and collapsed;
+    - availability defaults to `available`;
+    - a location sets `location_updated_at`, and GeoPoint rules apply (range, no extra keys, not null);
+    - any contract-valid `unit_type` is accepted (Q13);
+    - no delete route.
+  - Audited `field_unit.create` (`has_location`) and `field_unit.update` (changed fields; location only as `location_changed`, no coordinates).
+- **Audit log read (FR-035):**
+  - `listAuditLogs` with `audit.view`: newest first, paginated, filters actor, action, entity type and id, and `from`/`to` (inclusive, UTC; `Z`, offsets and milliseconds accepted).
+  - Invalid query values are 400. The actor is `{id, full_name}` or null (Q9). Only GET exists on the path.
+- **Exit criterion "audit entries for every admin write":** `AuditCoverageTest` runs the 10 S2 admin write operations, each writing exactly one row with its action. A meta-test reads `openapi.yaml` and fails if a non-GET `/admin` operation lacks a scenario (excluded: `revealAnonymousReporterIdentity`, S4).
+- **Privacy (`tests/Privacy/AdminAuditPayloadTest.php`):**
+  - H6: no email, phone, password or token value in any audit row after the admin and own-account flows plus a lockout.
+  - H1: sweep for report rows with a Citizen actor.
+  - H1: no identity key in field unit, report type or public settings responses.
+
+## Execution notes
+
+- The field unit resource is `OperationsFieldUnitResource`: the architecture test allows only the audience prefixes Citizen/Operations/Field/Admin/Public, and the admin writes reuse the operations read schema.
+- `from`/`to` accept both `Z` and `+00:00`. Laravel's `date_format` round-trips the value, so both PHP `p` and `P` formats are listed.
+- List order for field units is creation order (`id`); the contract defines none.
+- `field_unit.updated` is not broadcast yet (Q14, S6).
+
+## Next
+
+- Owner: approve the push of B-2.
+- Part C: web-admin screens (Prism first, then real API), `packages/web-ui` primitives, i18n, `tw-animate-css`.
+
+## Verification log
+
+| Date | Command | Result |
+|---|---|---|
+| 2026-12-04 | `composer test` | 438/438, 3332 assertions |
+| 2026-12-04 | `composer lint`, `composer analyse` | Pint passed; Larastan 0 errors |
+| 2026-12-04 | `pnpm traceability` | pass (FR-021, FR-035, NFR-010 covered) |
+| 2026-12-04 | Bite check | `UpdateUserAction` writing the email value into its audit row turns the H6 privacy test red; restored identical to HEAD |
