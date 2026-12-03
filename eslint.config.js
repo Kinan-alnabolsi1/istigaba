@@ -5,6 +5,12 @@ import boundaries from 'eslint-plugin-boundaries';
 import tseslint from 'typescript-eslint';
 
 const APPS = ['web-ops', 'web-admin', 'mobile-citizen', 'mobile-field', 'api', 'ai-service'];
+/**
+ * Relative imports that climb into another app: `../apps/<app>/` for any app, or `../<app>/` by bare
+ * name for the JS apps. A bare `../api/` is a feature's own api/ folder
+ * (features/<feature>/{api,components,...}), not apps/api, which is PHP and cannot be imported anyway.
+ */
+const CROSS_APP_IMPORT = `^(\\.\\./)+(apps/(${APPS.join('|')})|(${APPS.filter((a) => a !== 'api').join('|')}))/`;
 
 /** Physical direction utilities; use logical ones instead (ms-*, me-*, ps-*, pe-*, start-*, end-*, text-start). */
 const PHYSICAL_DIRECTION =
@@ -115,7 +121,7 @@ export default tseslint.config(
           ],
           patterns: [
             {
-              regex: `^(\\.\\./)+(apps/)?(${APPS.join('|')})/`,
+              regex: CROSS_APP_IMPORT,
               message: 'Never import from another app; move shared code to packages/*.',
             },
             {

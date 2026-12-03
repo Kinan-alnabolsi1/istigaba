@@ -41,6 +41,7 @@ describe('S0 ESLint boundary and frontend rules', () => {
     'features/chat/entry-import.ts',
     'features/chat/index.ts',
     'features/reports/index.ts',
+    'features/reports/pages/use-api.ts',
     'stores/theme.store.ts',
     'lib/clean.ts',
   ])('S0 %s is clean', async (file) => {
