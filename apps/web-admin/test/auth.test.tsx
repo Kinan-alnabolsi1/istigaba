@@ -20,14 +20,16 @@ afterEach(() => mock.restore());
 async function signIn(email = 'dana@example.com', password = 'password-123') {
   await userEvent.type(await screen.findByLabelText(ar.auth.email), email);
   await userEvent.type(screen.getByLabelText(ar.auth.password), password);
-  await userEvent.click(screen.getByRole('button', { name: ar.auth.submit }));
+  await userEvent.click(screen.getByRole('button', { name: ar.web.auth.submit }));
 }
 
 describe('FR-002 login', () => {
   it('FR-002 a protected route sends a signed-out user to the login page', async () => {
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: ar.auth.signInTitle })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: ar.web.admin.loginTitle }),
+    ).toBeInTheDocument();
     expect(window.location.pathname).toBe('/login');
   });
 
@@ -55,7 +57,7 @@ describe('FR-002 login', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(ar.errors.invalid_credentials);
 
     await userEvent.click(screen.getByRole('button', { name: ar.language.en }));
-    await userEvent.click(screen.getByRole('button', { name: en.auth.submit }));
+    await userEvent.click(screen.getByRole('button', { name: en.web.auth.submit }));
     expect(await screen.findByRole('alert')).toHaveTextContent(en.errors.invalid_credentials);
     // A failed login is a final answer: no refresh attempt.
     expect(mock.history.post.some((r) => r.url === '/auth/refresh')).toBe(false);
@@ -114,7 +116,9 @@ describe('FR-003 logout', () => {
 
     await userEvent.click(screen.getByRole('button', { name: ar.auth.signOut }));
 
-    expect(await screen.findByRole('heading', { name: ar.auth.signInTitle })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: ar.web.admin.loginTitle }),
+    ).toBeInTheDocument();
     const logout = mock.history.post.find((r) => r.url === '/auth/logout');
     expect(JSON.parse(logout!.data)).toEqual({ refresh_token: 'refresh-1' });
     expect(sessionStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
@@ -124,7 +128,9 @@ describe('FR-003 logout', () => {
     cleanup();
     window.history.replaceState({}, '', '/profile');
     render(<App />);
-    expect(await screen.findByRole('heading', { name: ar.auth.signInTitle })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: ar.web.admin.loginTitle }),
+    ).toBeInTheDocument();
     expect(window.location.pathname).toBe('/login');
   });
 
@@ -139,7 +145,7 @@ describe('FR-003 logout', () => {
     mock
       .onPost('/auth/refresh')
       .reply(401, { code: 'unauthenticated', message: 'x', request_id: 'r' });
-    await userEvent.click(screen.getByRole('link', { name: ar.profile.title }));
+    await userEvent.click(screen.getByRole('link', { name: me().full_name }));
     await userEvent.click(await screen.findByRole('button', { name: ar.profile.save }));
 
     expect(await screen.findByText(ar.auth.sessionExpired)).toBeInTheDocument();
@@ -148,13 +154,16 @@ describe('FR-003 logout', () => {
 });
 
 describe('D-38 profile and password', () => {
-  async function signedInAt(path: string) {
+  // The name in the sidebar user block opens the profile; the profile links to the password page.
+  async function signedInAt(page: string) {
     mock.onPost('/auth/login').replyOnce(200, pair(1));
     mock.onGet('/me').reply(200, me());
     render(<App />);
     await signIn();
     await screen.findByText(ar.common.foundationReady);
-    await userEvent.click(screen.getByRole('link', { name: path }));
+    await userEvent.click(screen.getByRole('link', { name: me().full_name }));
+    if (page === ar.password.title)
+      await userEvent.click(await screen.findByRole('link', { name: ar.password.title }));
   }
 
   it('FR-001 D-38 a duplicate email from the API is shown on the email field', async () => {

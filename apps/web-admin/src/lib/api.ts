@@ -10,6 +10,9 @@ export const APP_ROLE = 'System Administrator' as const;
 /** i18n key of this console's name. */
 export const APP_NAME_KEY = 'apps:admin' as const;
 
+/** This console in the `web` i18n namespace and <html data-app> (`web:admin.*`). */
+export const APP_ID: 'ops' | 'admin' = 'admin';
+
 export const session = createWebAuthSession({
   baseURL: import.meta.env.VITE_API_BASE_URL,
   appRole: APP_ROLE,
