@@ -67,8 +67,9 @@ Native apps are not subject to CORS. The Laravel rate limits are keyed by IP whe
    - `DB_*`;
    - `JWT_SECRET` (`php artisan jwt:secret`);
    - `ADMIN_*` for the first administrator;
+   - `DEMO_USER_PASSWORD` (8+ characters) for the demo accounts, local only;
    - `APP_URL` matching the host clients use.
-3. `php artisan migrate` and `php artisan db:seed` (roles, permissions, first admin).
+3. `php artisan migrate` and `php artisan db:seed`: roles, permissions, first admin, report types and system settings, plus the demo accounts when `APP_ENV=local`. On another environment, add them with `php artisan db:seed --class=DemoSeeder` (it refuses production).
 4. `pnpm dev:api` (or `dev:api:lan`).
 
    Check it with `GET <base>/health`. That route is outside `/api/v1`, e.g. `http://127.0.0.1:8000/health`.
@@ -81,3 +82,19 @@ A feature is ready for real-API testing only when `docs/api/CONTRACT_NOTES_TRACK
 - Prism returns the first example of the first 2xx response. Ask for another one with the request header `Prefer: code=401` or `Prefer: example=account_locked`.
 - Prism validates requests against the contract (`--errors`). A 422 from Prism means the request does not match `openapi.yaml`.
 - Prism keeps no state: a created report will not appear in a later list.
+
+## Demo accounts (DemoSeeder, dev only)
+
+All demo accounts share the password from your local `DEMO_USER_PASSWORD`. It is never committed. Units have Damascus coordinates.
+
+| Email | Role | Field unit (type) | Active |
+|---|---|---|---|
+| `dispatcher@demo.istigaba.test` | Dispatcher | — | yes |
+| `police.rep@demo.istigaba.test` | Field Unit Representative | شرطة المزة 2 (شرطة) | yes |
+| `civil.rep@demo.istigaba.test` | Field Unit Representative | دفاع مدني المزة 1 (دفاع مدني) | yes |
+| `ambulance.rep@demo.istigaba.test` | Field Unit Representative | إسعاف المواساة 2 (إسعاف) | yes |
+| `traffic.rep@demo.istigaba.test` | Field Unit Representative | مرور المزة 1 (مرور) | **no**: login returns 403 `account_deactivated` |
+| `citizen1@demo.istigaba.test` | Citizen | — | yes |
+| `citizen2@demo.istigaba.test` | Citizen | — | yes |
+
+The System Administrator is the first admin from `ADMIN_*`. The seeder is idempotent: a second run creates nothing new and never changes an existing account.

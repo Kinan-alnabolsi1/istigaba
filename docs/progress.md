@@ -315,3 +315,56 @@
 | 2026-12-04 | A0: tests per workspace | root 58, config 18, i18n 8, api-client 30, mobile-auth 41 (+16 skipped), web-ui 76, mobile-citizen 33, mobile-field 22, web-admin 15, web-ops 15 |
 | 2026-12-04 | Bite checks | drift test red with the codes in the contract only; web-ui/config tests red before `PASSWORD_MAX_LENGTH`; route-authorization test red with `permission:user.manage` removed |
 | 2026-12-04 | `pnpm lint` noise | `.claude/worktrees/*` (gitignored copies from old sessions) make the root ESLint/Prettier run fail locally; the repo itself is clean. Not in CI |
+
+---
+
+# S2 Administration, Part B-1 (Track A): 2026-12-04
+
+**Status: committed locally, not pushed.** Part A was pushed on 2026-12-04 (`8864da7`).
+
+## Done
+
+- **`@istigaba/config` `FIELD_UNIT_TYPES`:** the four DBML unit types, pinned to the DBML note by test.
+- **Report types (FR-008, FR-036):**
+  - `listReportTypes`: `manual_report` hides `SOS عام`; `purpose=all` is Dispatcher/Admin only (403 for others); an unknown purpose is 422; code-point order (category, name).
+  - `createReportType` / `updateReportType`:
+    - text stored trimmed with whitespace collapsed (`Normalize::singleLine`), and maxLength checked after that;
+    - reserved SOS name compared with `Normalize::key` (NFKC, no format marks or tatweel, no whitespace, case-folded): 409 `protected_report_type`;
+    - the SOS type keeps its name and category, while its authority stays editable;
+    - duplicates (also DB-raised) are 409 `report_type_taken`;
+    - audited `report_type.create` / `report_type.update`.
+- **Settings (FR-036, FR-006, D-12):**
+  - `listSettings` with the `updated_by` StaffRef.
+  - `updateSetting` takes a canonical integer string within the Q10 ranges (3–30 / 1–1440 / 100–50000). An unknown key is 404. Audited `setting.update` with old and new value.
+  - `getPublicSettings` returns `{sos_cancel_timeout_seconds: int}` only.
+- **Seeds:**
+  - `ReportTypeSeeder` (13 types; never recreates a renamed type; restores only a missing SOS type);
+  - `SystemSettingSeeder` (insert-if-absent);
+  - `DemoSeeder` (dev only; refuses production; skips without `DEMO_USER_PASSWORD` of 8+ characters);
+  - `DatabaseSeeder` runs the demo seeder only in `local`;
+  - `DEMO_USER_PASSWORD` documented in `.env.example`.
+- **Cross-module:** Identity `GetUserAccessAction` lets Reporting check the caller's role for `purpose=all` without importing Identity internals.
+- **Docs:**
+  - `CONTRACT_NOTES_TRACK_B.md` "S2 B-1" section;
+  - demo accounts in `API_ENVIRONMENTS.md`;
+  - the seed commands in `apps/api/CLAUDE.md`.
+
+## Execution notes
+
+- `Normalize::key()` removes all whitespace instead of collapsing it. The owner's required case `"SOS‏عام"` has a bidi mark as its only separator, so collapsing could not match it. Side effect: names differing only by spaces count as duplicates.
+- Shared request normalization is an abstract `ReportTypeTextRequest` (not a trait), because the architecture test allows only FormRequests in `Http/Requests`.
+- The demo seeder was verified by tests on the test database only. It was not run on the local dev DB, which still needs the pending `migrate:fresh` approval from S0.
+
+## Next
+
+- Owner: approve the push of B-1, then send the Track B notice: `GET /report-types`, `GET /settings/public`, the seed data, `FIELD_UNIT_TYPES` and the demo accounts.
+- Part B-2: field units, `listFieldUnits`, audit-log read, audit coverage test, S2 privacy tests.
+
+## Verification log
+
+| Date | Command | Result |
+|---|---|---|
+| 2026-12-04 | `composer test` | 388/388, 3074 assertions |
+| 2026-12-04 | `composer lint`, `composer analyse` | Pint passed; Larastan 0 errors |
+| 2026-12-04 | `@istigaba/config` vitest + typecheck | 20 passed; 0 type errors |
+| 2026-12-04 | Bite check | reserved-name check disabled: 8 of 36 report-type tests red; file restored byte-identical, 36/36 |

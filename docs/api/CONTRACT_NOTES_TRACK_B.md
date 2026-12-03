@@ -104,14 +104,47 @@ The contract types `Error.code` as a free string, so `packages/api-client/src/er
 | `report_type_required` | 422 | openapi | no (S8) |
 | `report_closed` | 409 | openapi | no (S9) |
 | `report_not_anonymous` | 409 | openapi | no (S4) |
-| `protected_report_type` | 409 | openapi | no (S2 B-1) |
+| `protected_report_type` | 409 | openapi | yes (S2 B-1) |
 | `active_assignment_exists` | 409 | openapi, STATE_TRANSITIONS | no (S7) |
 | `cannot_modify_self` | 409 | openapi (S2 A0) | yes (S2 Part A); admin endpoints only |
-| `report_type_taken` | 409 | openapi (S2 A0) | no (S2 B-1); admin endpoints only |
+| `report_type_taken` | 409 | openapi (S2 A0) | yes (S2 B-1); admin endpoints only |
 | `same_unit`, `concurrent_assignment`, `assignment_not_active`, `report_already_closed` | 409 | STATE_TRANSITIONS only | no (S7) |
 | `network_error`, `unknown_error` | 0 / any | client-generated | n/a |
 
 The "Backend emits it today" column comes from `apps/api/lang/en/errors.php` and the exception classes. The slice in brackets is where the code is planned, per `docs/plans/SLICES.md`.
+
+---
+
+## S2 B-1: report types, public settings and seed data for Track B
+
+Source: `docs/plans/S2.md` (B-1), `apps/api/app/Modules/{Reporting,Settings}/routes.php`, `apps/api/tests/Feature/Admin/{ReportTypesTest,SettingsTest}.php`, `apps/api/tests/Database/AdministrationSeedersTest.php`. Last local run: `composer test` 388/388 on 2026-12-04. CI not yet recorded for this push.
+
+| operationId | Method + path | Auth / role / permission | Contract | Backend | Tested | Reachable |
+|---|---|---|---|---|---|---|
+| `listReportTypes` | GET `/report-types` | Bearer, any role; `purpose=all` Dispatcher/Admin only | yes | yes | yes (`ReportTypesTest`) | your env |
+| `getPublicSettings` | GET `/settings/public` | Bearer, any role | yes | yes | yes (`SettingsTest`) | your env |
+| `createReportType`, `updateReportType` | `/admin/report-types` | System Administrator + `settings.manage` | yes | yes | yes | not for mobile |
+| `listSettings`, `updateSetting` | `/admin/settings` | System Administrator + `settings.manage` | yes | yes | yes | not for mobile |
+| `listFieldUnits` | GET `/field-units` | Dispatcher, Admin + `field_unit.view` | yes | **no (S2 B-2)** | no | not for mobile (no mobile role may call it) |
+
+**Behaviour (implemented and tested):**
+1. **`GET /report-types`** returns `{ data: ReportType[] }`, ordered by category, then name.
+   - The default `purpose=manual_report` hides the SOS type (`SOS عام`, D-25); use it for the manual report form.
+   - `purpose=all` is 403 for Citizen and Field Unit Representative. An unknown `purpose` is 422.
+   - Names are Arabic data as stored. Show them as they are in both languages (S2 Q12); there is no English name field.
+2. **`GET /settings/public`** returns exactly `{ "sos_cancel_timeout_seconds": <int> }` (D-12).
+   - Seeded value 5. An administrator can set 3 to 30.
+   - Read it rather than hard-coding 5; a change applies on the next request.
+
+**Seed data (production seeders, applied by `php artisan db:seed`):**
+- 13 report types: the 12 FR-008 types (Arabic strings exactly as in FR-008) plus `SOS عام` in category `طوارئ عامة`, authority `غرفة العمليات / الطوارئ العامة`.
+- Settings: `sos_cancel_timeout_seconds = 5`, `location_freshness_minutes = 15`, `alert_max_radius_m = 50000`.
+- `FIELD_UNIT_TYPES` in `@istigaba/config`: `شرطة`, `دفاع مدني`, `إسعاف`, `مرور`. A stored `unit_type` can still be another value; show it as text.
+
+**Demo accounts (dev only):** see `docs/engineering/API_ENVIRONMENTS.md` "Demo accounts".
+- One Dispatcher, one Field Unit Representative per unit type, two Citizens.
+- `traffic.rep@demo.istigaba.test` is deactivated, so you can test `account_deactivated`.
+- Run `php artisan db:seed` with `APP_ENV=local`, or `php artisan db:seed --class=DemoSeeder`. Set `DEMO_USER_PASSWORD` (8+ characters) in your local `apps/api/.env`.
 
 ---
 
@@ -159,7 +192,7 @@ Last recorded green run: `composer test` 220/220 on 2026-11-27, and GitHub Actio
 | `listRoles`, `listPermissions`, `replaceRolePermissions` | `/admin/...` | System Administrator + `role.manage` | yes | yes | yes (`RolesTest`) | not for mobile |
 
 Mobile-relevant operations that are **contract only** (Prism, no backend yet):
-- `GET /report-types` and `GET /settings/public` (S2). The SOS countdown length comes from the second one.
+- ~~`GET /report-types` and `GET /settings/public` (S2)~~: implemented in S2 B-1, see "S2 B-1" below.
 - Everything under `/me/reports`, `/me/ai-drafts`, `/me/notifications` and `/field/*`.
 
 **Behaviour (implemented and tested):**
