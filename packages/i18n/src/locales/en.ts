@@ -51,8 +51,12 @@ export const en = {
     report_type_required: 'Please choose a report type.',
     report_closed: 'This report is closed. New messages cannot be sent.',
     report_not_anonymous: 'This report is not anonymous.',
-    protected_report_type: 'The SOS type cannot be renamed or moved to another category.',
+    protected_report_type:
+      'The SOS type is protected: it cannot be renamed or moved, and its name cannot be used for another type.',
     active_assignment_exists: 'This report is already assigned to a field unit.',
+    cannot_modify_self:
+      'You cannot deactivate your own account or change your own role or field unit.',
+    report_type_taken: 'A report type with this name already exists in this category.',
     same_unit: 'The report is already assigned to this unit.',
     concurrent_assignment:
       'The report was assigned by another user at the same moment. Please refresh and try again.',
@@ -106,6 +110,7 @@ export const en = {
     required: 'This field is required.',
     email: 'Enter a valid email address.',
     passwordMin: 'The password must be at least 8 characters.',
+    passwordMax: 'The password must be at most 128 characters.',
     phone: 'Use the international format, e.g. +963933123456.',
     tooLong: 'This text is too long.',
   },

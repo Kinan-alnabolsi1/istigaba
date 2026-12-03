@@ -18,4 +18,7 @@ return [
     'phone_taken' => 'This phone number is already registered.',
     'invalid_current_password' => 'The current password is incorrect.',
     'location_consent_required' => 'Please allow location sharing first.',
+    'cannot_modify_self' => 'You cannot deactivate your own account or change your own role or field unit.',
+    'report_type_taken' => 'A report type with this name already exists in this category.',
+    'protected_report_type' => 'The SOS type is protected: it cannot be renamed or moved, and its name cannot be used for another type.',
 ];

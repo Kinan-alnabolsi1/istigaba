@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EMAIL_MAX_LENGTH,
   FULL_NAME_MAX_LENGTH,
+  PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PHONE_E164_PATTERN,
   PHONE_MAX_LENGTH,
@@ -55,6 +56,21 @@ describe('NFR-022 shared field rules match openapi.yaml', () => {
     const mins = declared(['password', 'new_password'], 'minLength');
     expect(mins.length).toBeGreaterThanOrEqual(3);
     expect(new Set(mins)).toEqual(new Set([String(PASSWORD_MIN_LENGTH)]));
+  });
+
+  it('NFR-006 password: maximum length on every create/change password, none on login', () => {
+    // RegisterRequest.password, CreateUserRequest.password, ChangePasswordRequest.new_password carry
+    // maxLength; LoginRequest.password deliberately does not (the login action refuses > max with 401).
+    const all = [...propertyRules('password'), ...propertyRules('new_password')].filter(
+      (r) => r.format === 'password',
+    );
+    const withMax = all.filter((r) => r.maxLength !== undefined);
+    expect(withMax.length).toBe(3);
+    expect(new Set(withMax.map((r) => r.maxLength))).toEqual(
+      new Set([String(PASSWORD_MAX_LENGTH)]),
+    );
+    expect(all.length - withMax.length).toBe(1);
+    expect(PASSWORD_MAX_LENGTH).toBeGreaterThan(PASSWORD_MIN_LENGTH);
   });
 
   it('NFR-022 full_name and email: maximum lengths', () => {

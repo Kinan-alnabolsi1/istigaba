@@ -123,6 +123,8 @@ export interface paths {
          * [FR-036, FR-008] Create a report type
          * @description Adds a type under a category. `(category, name)` is unique. Audited. The seeded SOS type cannot be renamed or recategorised (409 `protected_report_type`), because D-25 identifies it by name.
          *
+         *     Text fields are stored trimmed with inner whitespace collapsed. A duplicate `(category, name)`, compared after that normalization and ignoring case, zero-width and bidi marks and tatweel, returns 409 `report_type_taken`. A name that normalizes to the reserved SOS type name returns 409 `protected_report_type`.
+         *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: System Administrator.
@@ -152,6 +154,8 @@ export interface paths {
         /**
          * [FR-036, FR-008] Update a report type or its authority
          * @description No delete operation exists because `reports.report_type_id` references the table and the ERD has no soft-delete flag (D-31).
+         *
+         *     The responsible authority of the SOS type can be changed; renaming or recategorising it, or renaming another type to the reserved SOS name, returns 409 `protected_report_type`. The same normalization as creation applies, and a duplicate `(category, name)` returns 409 `report_type_taken`.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -382,7 +386,7 @@ export interface paths {
         head?: never;
         /**
          * [FR-034] Update a user
-         * @description Updates profile fields, role or field unit. A role or field-unit change revokes the user's refresh tokens. The same `field_unit_id` rule as creation applies. Audited with old and new values.
+         * @description Updates profile fields, role or field unit. A role or field-unit change revokes the user's refresh tokens. The same `field_unit_id` rule as creation applies to the resulting state. Audited with old and new values (role and field unit values; for name, email and phone only the names of the changed fields). Changing your own `role_id` or `field_unit_id` returns 409 `cannot_modify_self`.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -404,7 +408,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-034] Deactivate a user
-         * @description Sets `is_active = false` and revokes all refresh tokens of the user (audit action `user.disable`). A deactivated user is rejected on every request. An administrator cannot deactivate their own account (409).
+         * @description Sets `is_active = false` and revokes all refresh tokens of the user (audit action `user.disable`). A deactivated user is rejected on every request. An administrator cannot deactivate their own account (409 `cannot_modify_self`). Deactivating an already inactive user returns 409 `invalid_state_transition`.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -433,7 +437,9 @@ export interface paths {
         put?: never;
         /**
          * [FR-034] Reactivate a user
-         * @description **Authorization**
+         * @description Sets `is_active = true` (audit action `user.enable`). Refresh tokens revoked on deactivation stay revoked; the user signs in again. Reactivating an already active user returns 409 `invalid_state_transition`.
+         *
+         *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: System Administrator.
          *     - Required permission codes (checked against `role_permissions`): `user.manage`.
@@ -1850,7 +1856,7 @@ export interface components {
             name: string;
             unit_type: string;
         };
-        /** @description Reference to a staff member (never to a citizen reporter). */
+        /** @description Reference to the acting user (never to a report's reporter). On admin-only surfaces (`listAuditLogs`) it can be a Citizen for `user.*` and `auth.*` actions only; everywhere else it is a staff member. */
         StaffRef: {
             /** Format: uuid */
             id: string;
@@ -1882,7 +1888,7 @@ export interface components {
             phone: string;
             /**
              * Format: password
-             * @description Password policy is not defined by the SRS; minLength is a proposal (D-06).
+             * @description Password policy is not defined by the SRS; length only (D-06), no character-class rules. maxLength bounds the hashing cost. Stored exactly as typed (not trimmed).
              */
             password: string;
         };
@@ -1963,7 +1969,7 @@ export interface components {
             phone?: string | null;
             /**
              * Format: password
-             * @description Initial credential set by the administrator (D-07).
+             * @description Initial credential set by the administrator (D-07). Same policy as registration (D-06).
              */
             password: string;
         };

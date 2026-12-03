@@ -28,6 +28,8 @@ export const CONTRACT_ERROR_CODES = [
   'report_not_anonymous',
   'protected_report_type',
   'active_assignment_exists',
+  'cannot_modify_self',
+  'report_type_taken',
 ] as const;
 
 /** 409 codes documented only in docs/api/STATE_TRANSITIONS.md (§1.3, §2.1); approved for the catalog. */

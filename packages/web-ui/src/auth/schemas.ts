@@ -3,6 +3,7 @@
 import {
   EMAIL_MAX_LENGTH,
   FULL_NAME_MAX_LENGTH,
+  PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   isE164Phone,
 } from '@istigaba/config';
@@ -41,7 +42,10 @@ export interface ProfileValues {
 export const changePasswordSchema = z
   .object({
     current_password: z.string().min(1, 'validation:required'),
-    new_password: z.string().min(PASSWORD_MIN_LENGTH, 'validation:passwordMin'),
+    new_password: z
+      .string()
+      .min(PASSWORD_MIN_LENGTH, 'validation:passwordMin')
+      .max(PASSWORD_MAX_LENGTH, 'validation:passwordMax'),
     confirm: z.string().min(1, 'validation:required'),
   })
   .refine((v) => v.new_password === v.confirm, { path: ['confirm'], message: 'password:mismatch' });

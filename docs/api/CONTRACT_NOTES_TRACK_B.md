@@ -37,6 +37,7 @@ Import these and do not keep copies in mobile code. They are owned by Track A, a
 - Field rules (identity) from `src/validation.ts`, each checked against `openapi.yaml` by `test/validation.test.ts`:
   - `PHONE_E164_PATTERN`, `PHONE_MAX_LENGTH` (30);
   - `PASSWORD_MIN_LENGTH` (8, D-06);
+  - `PASSWORD_MAX_LENGTH` (128, S2 Q18; register, createUser and change password only, never login);
   - `FULL_NAME_MAX_LENGTH` (150);
   - `EMAIL_MAX_LENGTH` (255);
   - `isE164Phone(value)`.
@@ -103,12 +104,39 @@ The contract types `Error.code` as a free string, so `packages/api-client/src/er
 | `report_type_required` | 422 | openapi | no (S8) |
 | `report_closed` | 409 | openapi | no (S9) |
 | `report_not_anonymous` | 409 | openapi | no (S4) |
-| `protected_report_type` | 409 | openapi | no (S2) |
+| `protected_report_type` | 409 | openapi | no (S2 B-1) |
 | `active_assignment_exists` | 409 | openapi, STATE_TRANSITIONS | no (S7) |
+| `cannot_modify_self` | 409 | openapi (S2 A0) | no (S2 Part A); admin endpoints only |
+| `report_type_taken` | 409 | openapi (S2 A0) | no (S2 B-1); admin endpoints only |
 | `same_unit`, `concurrent_assignment`, `assignment_not_active`, `report_already_closed` | 409 | STATE_TRANSITIONS only | no (S7) |
 | `network_error`, `unknown_error` | 0 / any | client-generated | n/a |
 
 The "Backend emits it today" column comes from `apps/api/lang/en/errors.php` and the exception classes. The slice in brackets is where the code is planned, per `docs/plans/SLICES.md`.
+
+---
+
+## S2 A0: actions for Track B
+
+Source: `docs/plans/S2.md` (revision 3, approved 2026-12-03), task A0. Contract and shared packages only; no endpoint was added.
+
+### What changed for Track B
+
+- Two new error codes in the shared catalog: `cannot_modify_self` and `report_type_taken`. They come only from admin endpoints, which the mobile apps never call.
+- One Track A edit in a Track B file: `packages/mobile-auth/src/errors.ts`, where the two codes are mapped to `null` (like the other admin-only codes). The edit only keeps the typecheck green, because the map must list every catalogued code.
+- Password `maxLength` 128 on `register`, `createUser` and `changeMyPassword` (`new_password`). Login has no maximum in the contract; the server answers 401 `invalid_credentials` for a password longer than 128 characters. `PASSWORD_MAX_LENGTH` is in `@istigaba/config`, and the message `validation.passwordMax` is in `@istigaba/i18n` (ar + en).
+
+### TODO for Track B (not done by Track A)
+
+- Add `.max(PASSWORD_MAX_LENGTH)` (from `@istigaba/config`) to the register and change-password schemas in `packages/mobile-auth/src/schemas.ts`, with the message `validation:passwordMax`. Do not add a maximum to the login schema.
+
+### Merge-conflict rules (if `git pull --rebase` conflicts in `errors.ts` or any shared package)
+
+- Keep both sides. Never drop a key that `main` already has: the map must list every error code from `packages/api-client`.
+- For `cannot_modify_self` and `report_type_taken`: keep Track B's value if the file already has them (`null` is fine); otherwise add them as `null`.
+- Keep Track B's own entries. Do not reformat or reorder unrelated lines.
+- After resolving, run the `mobile-auth` typecheck and tests, and the error-code drift test at the repo root (`pnpm test`). Fix only what the merge broke. The expo-router route-type errors that existed before are expected.
+- Continue with `git rebase --continue`. Never force-push, and never take "ours" or "theirs" for a whole file.
+- For files Track B does not own (`apps/api`, `apps/web-*`, `packages/web-ui`, `packages/config`, `packages/i18n`, `packages/api-client`, `docs/api`): take `main`'s version, re-apply only Track B's own lines on top, and report what was changed.
 
 ---
 

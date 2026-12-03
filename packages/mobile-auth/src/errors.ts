@@ -52,6 +52,8 @@ const FIELD_FOR_CODE = {
   report_not_anonymous: null,
   protected_report_type: null,
   active_assignment_exists: null,
+  cannot_modify_self: null,
+  report_type_taken: null,
   same_unit: null,
   concurrent_assignment: null,
   assignment_not_active: null,

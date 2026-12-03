@@ -9,8 +9,14 @@
 export const PHONE_E164_PATTERN = /^\+[1-9][0-9]{7,14}$/;
 /** `maxLength` of every writable `phone`. */
 export const PHONE_MAX_LENGTH = 30;
-/** `minLength` of `password` / `new_password` (D-06). The contract sets no maximum. */
+/** `minLength` of `password` / `new_password` (D-06). Length only: no character-class rules. */
 export const PASSWORD_MIN_LENGTH = 8;
+/**
+ * `maxLength` of RegisterRequest.password, CreateUserRequest.password and ChangePasswordRequest.new_password
+ * (S2 Q18, bounds the hashing cost). LoginRequest.password has no maximum: clients must not block sign-in on
+ * length; the server answers 401 `invalid_credentials` for a longer password.
+ */
+export const PASSWORD_MAX_LENGTH = 128;
 /** `maxLength` of every writable `full_name` (RegisterRequest also requires at least 1 character). */
 export const FULL_NAME_MAX_LENGTH = 150;
 /** `maxLength` of every writable `email` that declares one. */
