@@ -428,6 +428,7 @@ export const en = {
         availabilityField: 'Availability',
         currentType: '{{type}} (current)',
         bothOrNeither: 'Enter both latitude and longitude, or neither.',
+        coordinateRange: 'Latitude must be −90 to 90 and longitude −180 to 180.',
         availabilityLabels: {
           available: 'Available',
           busy: 'Busy',

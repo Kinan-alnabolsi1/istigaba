@@ -413,6 +413,7 @@ export const ar = {
         availabilityField: 'التوفر',
         currentType: '{{type}} (الحالي)',
         bothOrNeither: 'أدخل خط العرض وخط الطول معاً، أو اتركهما فارغين.',
+        coordinateRange: 'خط العرض بين −90 و90، وخط الطول بين −180 و180.',
         availabilityLabels: {
           available: 'متاحة',
           busy: 'مشغولة',
