@@ -8,7 +8,6 @@ use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\Identity\DTOs\RequestContextData;
 use App\Modules\Identity\DTOs\TokenPairData;
 use App\Modules\Identity\Exceptions\InvalidCurrentPassword;
-use App\Modules\Identity\Models\RefreshToken;
 use App\Modules\Identity\Models\User;
 use App\Support\RateLimiting\LoginLockout;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +26,7 @@ final class ChangeMyPasswordAction
         private readonly IssueTokenPairAction $issueTokens,
         private readonly RecordAuditEntryAction $audit,
         private readonly JWTAuth $jwt,
+        private readonly RevokeUserRefreshTokensAction $revokeTokens,
     ) {}
 
     public function handle(string $userId, string $currentPassword, string $newPassword, RequestContextData $context): TokenPairData
@@ -50,7 +50,7 @@ final class ChangeMyPasswordAction
 
         $pair = DB::transaction(function () use ($user, $newPassword, $context): TokenPairData {
             $user->forceFill(['password_hash' => Hash::make($newPassword)])->save();
-            RefreshToken::query()->where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+            $this->revokeTokens->handle($user->id);
 
             $this->audit->handle(new AuditEntryData(
                 action: AuditAction::UserPasswordChange,

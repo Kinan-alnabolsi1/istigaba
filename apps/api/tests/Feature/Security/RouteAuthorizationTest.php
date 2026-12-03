@@ -1,5 +1,6 @@
 <?php
 
+use Database\Seeders\IdentitySeeder;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 use Tests\Contract\Concerns\ContractValidator;
@@ -50,9 +51,26 @@ function middlewareArguments(array $middleware, string $name): array
     return $args;
 }
 
-it('NFR-007 the S1 routes exist (the check is not vacuous)', function () {
-    expect(count(apiRoutes()))->toBeGreaterThanOrEqual(12);
+it('NFR-007 the S1 and S2 routes exist (the check is not vacuous)', function () {
+    // S1: 12 identity routes; S2 Part A: 6 user-management routes.
+    expect(count(apiRoutes()))->toBeGreaterThanOrEqual(18);
 })->group('NFR-007');
+
+it('NFR-007 every permission a route requires is seeded for every role that route allows', function () {
+    $missing = [];
+    foreach (apiRoutes() as ['method' => $method, 'path' => $path, 'middleware' => $middleware]) {
+        foreach (middlewareArguments($middleware, 'role') as $role) {
+            $granted = IdentitySeeder::ROLE_PERMISSIONS[$role] ?? [];
+            foreach (middlewareArguments($middleware, 'permission') as $code) {
+                if (! in_array($code, $granted, true)) {
+                    $missing[] = "{$method} {$path}: {$role} lacks {$code}";
+                }
+            }
+        }
+    }
+
+    expect($missing)->toBe([]);
+})->group('NFR-007', 'FR-004');
 
 it('NFR-007 every API route is a contract operation with matching authorization middleware', function () {
     $paths = ContractValidator::document()['paths'];

@@ -5,8 +5,12 @@
 return [
     'unknown_field' => 'The :attribute field is not allowed.',
     'empty_body' => 'Send at least one field.',
+    'field_unit_required' => 'A field unit is required for the Field Unit Representative role.',
+    'field_unit_not_allowed' => 'A field unit is allowed only for the Field Unit Representative role.',
 
     'attributes' => [
+        'role_id' => 'role',
+        'field_unit_id' => 'field unit',
         'full_name' => 'full name',
         'email' => 'email',
         'phone' => 'phone',

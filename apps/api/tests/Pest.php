@@ -4,6 +4,7 @@ use App\Modules\Identity\Models\User;
 use Database\Factories\UserFactory;
 use Database\Seeders\IdentitySeeder;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 use Tests\TestCase;
 
@@ -35,4 +36,27 @@ function accessTokenFor(User $user): string
 function bearer(User $user): array
 {
     return ['Authorization' => 'Bearer '.accessTokenFor($user)];
+}
+
+/** Seeded role id by name (S2 admin tests). */
+function roleIdOf(string $name): int
+{
+    return (int) DB::table('roles')->where('name', $name)->value('id');
+}
+
+/**
+ * A real login: access and refresh token, as a client holds them.
+ *
+ * @return array{access_token: string, refresh_token: string}
+ */
+function tokenPairFor(object $test, string $email, string $password = UserFactory::PASSWORD): array
+{
+    /** @var array{access_token: string, refresh_token: string} */
+    return $test->postJson('/api/v1/auth/login', ['email' => $email, 'password' => $password])->assertOk()->json();
+}
+
+/** A field unit row for tests that link representatives (B-2 adds the API). */
+function newFieldUnit(string $name = 'Mazzeh Police 2', string $type = 'شرطة'): int
+{
+    return (int) DB::table('field_units')->insertGetId(['name' => $name, 'unit_type' => $type]);
 }

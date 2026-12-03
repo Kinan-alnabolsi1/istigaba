@@ -76,20 +76,25 @@ it('FR-004 the seeded role map equals the contract role/permission pairs', funct
     expect($seeded)->not->toHaveKey('Citizen');
 })->group('FR-004', 'NFR-007');
 
-it('FR-004 re-seeding is idempotent and keeps admin edits to the role map', function () {
+it('FR-004 re-seeding is idempotent and keeps admin edits to the role map', function (string $role, string $code) {
     seedIdentity();
-    $dispatcher = DB::table('roles')->where('name', 'Dispatcher')->value('id');
-    $chat = DB::table('permissions')->where('code', 'chat.use')->value('id');
-    DB::table('role_permissions')->where(['role_id' => $dispatcher, 'permission_id' => $chat])->delete();
+    $roleId = DB::table('roles')->where('name', $role)->value('id');
+    $permissionId = DB::table('permissions')->where('code', $code)->value('id');
+    DB::table('role_permissions')->where(['role_id' => $roleId, 'permission_id' => $permissionId])->delete();
 
     seedIdentity();
 
     expect(DB::table('roles')->count())->toBe(4)
         ->and(DB::table('permissions')->count())->toBe(20)
-        // The pair removed by the administrator stays removed; nothing is duplicated.
+        // The pair removed by the administrator stays removed (D-08, S2 accepted risk); nothing is duplicated.
         ->and(DB::table('role_permissions')->count())->toBe(20)
-        ->and(DB::table('role_permissions')->where(['role_id' => $dispatcher, 'permission_id' => $chat])->exists())->toBeFalse();
-})->group('FR-004');
+        ->and(DB::table('role_permissions')->where(['role_id' => $roleId, 'permission_id' => $permissionId])->exists())->toBeFalse();
+})->with([
+    'dispatcher chat.use' => ['Dispatcher', 'chat.use'],
+    'admin field_unit.manage' => ['System Administrator', 'field_unit.manage'],
+    'admin role.manage' => ['System Administrator', 'role.manage'],
+    'admin user.manage' => ['System Administrator', 'user.manage'],
+])->group('FR-004', 'D-08');
 
 describe('first admin', function () {
     beforeEach(function () {

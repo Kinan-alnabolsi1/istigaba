@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Identity\Http\Controllers\AdminRoleController;
+use App\Modules\Identity\Http\Controllers\AdminUserController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
 use Illuminate\Support\Facades\Route;
@@ -34,4 +35,16 @@ Route::middleware(['auth:api', 'role:System Administrator', 'permission:role.man
         Route::get('/roles', [AdminRoleController::class, 'roles']);
         Route::get('/permissions', [AdminRoleController::class, 'permissions']);
         Route::put('/roles/{roleId}/permissions', [AdminRoleController::class, 'replacePermissions'])->whereNumber('roleId');
+    });
+
+// System Administrator with user.manage (FR-034).
+Route::middleware(['auth:api', 'role:System Administrator', 'permission:user.manage', 'throttle:authenticated'])
+    ->prefix('admin')
+    ->group(function (): void {
+        Route::get('/users', [AdminUserController::class, 'index']);
+        Route::post('/users', [AdminUserController::class, 'store']);
+        Route::get('/users/{userId}', [AdminUserController::class, 'show'])->whereUuid('userId');
+        Route::patch('/users/{userId}', [AdminUserController::class, 'update'])->whereUuid('userId');
+        Route::post('/users/{userId}/deactivate', [AdminUserController::class, 'deactivate'])->whereUuid('userId');
+        Route::post('/users/{userId}/reactivate', [AdminUserController::class, 'reactivate'])->whereUuid('userId');
     });
