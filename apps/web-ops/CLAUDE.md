@@ -17,6 +17,7 @@ Live map, report queue, review/edit, dispatch & assignments (incl. reassign), ch
 - Chat input disabled when the report is `closed` (D-18). Mutations of status handle 409 with a localized message.
 - Arabic default (`dir="rtl"`), English switchable; strings from `packages/i18n`. Test both directions.
 - Tests name FR/NFR IDs (e.g. `it('FR-021 assigns a field unit', ...)`).
+- Designs: `docs/design/web-ops/INDEX.md` (rules in root `CLAUDE.md` §9 "UI design references").
 
 ## Structure
 ```

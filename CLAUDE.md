@@ -140,6 +140,15 @@ CI additionally runs: secret scan, dependency audit, traceability script, AI Ope
 - Realtime: `laravel-echo` + `pusher-js` against Reverb, private channels only; payloads are identity-free by contract.
 - Web tokens: access in memory, refresh in `sessionStorage`, strict CSP. Mobile tokens: `expo-secure-store`.
 
+### UI design references (web)
+Details: `docs/design/README.md`.
+- Designs are PNGs in `docs/design/<app>/` (`<NN>-<slug>.<en|ar>.png`). Read that folder's `INDEX.md` first, then open only the pages for the screen being built, one or two at a time. Never read the original PDFs.
+- Default to the `.en.png` for layout; open the `.ar.png` only to check RTL and Arabic copy.
+- PNGs define layout and structure; visual values come from `docs/design/DESIGN_TOKENS.md` (read only the needed sections).
+- Dark mode has no design pages: use the token doc's dark values.
+- A screen without a page is built from existing card/form styles and marked "no design, needs review" in the slice plan.
+- Before finishing a UI task, compare the running screen with its PNG (RTL and LTR, light and dark) and list the differences.
+
 ## 10. Rate limits & seeds (approved)
 
 Rate-limit table: `apps/api/CLAUDE.md` §Rate limits. Seed data: `docs/seed-proposal.md` (diff Arabic names/columns against `docs/srs.md` and `docs/erd_v1.1.dbml` before coding the seeder). 429 (`rate_limited` + `Retry-After`) is already documented for all `x-rate-limited: true` endpoints. `/me/location`, `/field/unit` and other non-flagged endpoints list no 429: pause and ask before adding it to `openapi.yaml`.

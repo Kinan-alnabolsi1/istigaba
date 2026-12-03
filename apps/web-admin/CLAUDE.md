@@ -16,6 +16,7 @@ Users, roles & permissions (RBAC), field units, report types, system settings, *
 - Tokens: access in memory, refresh in `sessionStorage`; strict CSP.
 - Arabic default (RTL) + English; strings from `packages/i18n`; test both.
 - Tests name FR/NFR IDs (FR-034..037, NFR-…).
+- Designs: `docs/design/web-admin/INDEX.md` (rules in root `CLAUDE.md` §9 "UI design references").
 
 ## Structure
 ```
