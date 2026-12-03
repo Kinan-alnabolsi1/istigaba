@@ -25,6 +25,7 @@
     "react-dom": "catalog:web",
     "react-i18next": "catalog:",
     "react-router": "catalog:web",
+    "tw-animate-css": "catalog:web",
     "zustand": "catalog:"
   },
   "devDependencies": {

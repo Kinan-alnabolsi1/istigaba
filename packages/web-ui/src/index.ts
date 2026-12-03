@@ -10,3 +10,28 @@ export { AuthLayout, type AuthLayoutProps } from './components/auth-layout';
 export { AppShell, type AppShellProps } from './components/app-shell';
 export { UserBlock, type UserBlockProps } from './components/user-block';
 export { cn } from './lib/utils';
+export { Badge, badgeVariants } from './components/ui/badge';
+export {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from './components/ui/dialog';
+export { NativeSelect } from './components/ui/native-select';
+export { Checkbox, ChoiceCard } from './components/ui/choice';
+export {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/ui/table';
+export { Pagination, type PaginationProps } from './components/pagination';
+export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog';

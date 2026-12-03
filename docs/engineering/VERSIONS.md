@@ -57,6 +57,7 @@ Evidence (2026-11-25/26): npm registry, Packagist `p2` metadata, `nodejs/Release
 | jest / jest-expo / @testing-library/react-native / test-renderer | 29.7.0 / ~57.0.6 / 14.1.0 / 1.2.0 | test-renderer 1.2.0 = reconciler 0.33 (React 19.2) |
 | shadcn (registry) / cn / class-variance-authority / radix-ui | new-york-v4 / 0.5.2 / 0.7.1 / 1.8.1 | |
 | lucide-react (web, `catalog:web`) | 1.75.0 | Owner-approved 2026-12-03 (S1 design fix). Newest release at least two weeks old (published 2026-11-18); peer `react ^16.5.1 \|\| … \|\| ^19`. The shadcn `iconLibrary` in `packages/web-ui/components.json` |
+| tw-animate-css (web, `catalog:web`) | 1.4.0 | Owner-approved 2026-12-03 (S2 Q16). Newest stable release at least two weeks old (published 2025-09-24); MIT, no dependencies. Imported in `apps/web-admin/src/styles/app.css` for dialog enter/exit (reduced motion respected) |
 | @hookform/resolvers | 7.0.6 | Owner-approved in S1; newest release at least two weeks old; peers `react-hook-form ^7.55`, `zod ^3.25 \|\| ^4` |
 
 Security overrides (owner decision 2026-11-26): `lodash` 4.18.1 and `decode-uri-component` 0.5.1. `@react-native/metro-config` is pinned to 0.86.3, the RN 0.86 peer. Ignored audit advisory: GHSA-qxc2-j82w-r537 (@faker-js/faker 5 inside Prism, dev-only; its fix is a breaking major).
