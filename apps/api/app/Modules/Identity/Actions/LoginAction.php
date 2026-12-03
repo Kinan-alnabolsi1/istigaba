@@ -8,6 +8,7 @@ use App\Modules\Identity\DTOs\TokenPairData;
 use App\Modules\Identity\Exceptions\AccountDeactivated;
 use App\Modules\Identity\Exceptions\InvalidCredentials;
 use App\Modules\Identity\Models\User;
+use App\Support\Http\PasswordRules;
 use App\Support\RateLimiting\LoginLockout;
 use Illuminate\Support\Facades\Hash;
 
@@ -32,23 +33,19 @@ final class LoginAction
 
         $user = User::query()->where('email', $email)->first();
 
+        // No password can be longer than the policy allows (S2 Q18), so refuse it before any hashing: the
+        // normal 401 for known and unknown emails alike, counted as a failed attempt.
+        if (mb_strlen($password) > PasswordRules::MAX) {
+            $this->failed($user, $email, $ip);
+        }
+
         if ($user === null) {
             // Unknown email: still run one Argon2id verify so timing does not reveal existence.
             Hash::check($password, self::$dummyHash ??= Hash::make(bin2hex(random_bytes(16))));
         }
 
         if ($user === null || ! Hash::check($password, $user->password_hash)) {
-            foreach ($this->lockout->recordFailure($email, $ip) as $lock) {
-                $this->audit->handle(new AuditEntryData(
-                    action: 'auth.lockout',
-                    entityType: $user !== null ? 'user' : 'login_identifier',
-                    entityId: $user?->id,
-                    newValue: $lock,
-                    ipAddress: $ip,
-                ));
-            }
-
-            throw new InvalidCredentials;
+            $this->failed($user, $email, $ip);
         }
 
         if (! $user->is_active) {
@@ -58,5 +55,21 @@ final class LoginAction
         $this->lockout->clearAccount($email);
 
         return $this->issueTokens->handle($user);
+    }
+
+    /** Counts the failure toward the lockout, audits a lock when one starts, and refuses the login. */
+    private function failed(?User $user, string $email, ?string $ip): never
+    {
+        foreach ($this->lockout->recordFailure($email, $ip) as $lock) {
+            $this->audit->handle(new AuditEntryData(
+                action: 'auth.lockout',
+                entityType: $user !== null ? 'user' : 'login_identifier',
+                entityId: $user?->id,
+                newValue: $lock,
+                ipAddress: $ip,
+            ));
+        }
+
+        throw new InvalidCredentials;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Identity\Http\Requests;
 
+use App\Support\Http\PasswordRules;
 use App\Support\Http\PhoneRule;
 use App\Support\Http\RejectsUnknownFields;
 use Illuminate\Foundation\Http\FormRequest;
@@ -18,7 +19,7 @@ final class RegisterCitizenRequest extends FormRequest
             'full_name' => ['required', 'string', 'min:1', 'max:150'],
             'email' => ['required', 'string', 'email:rfc', 'max:255'],
             'phone' => ['required', 'string', 'max:30', 'regex:'.PhoneRule::E164],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => PasswordRules::new(),
         ];
     }
 }
