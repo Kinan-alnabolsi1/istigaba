@@ -44,6 +44,18 @@
 
 All design frames are 1080 × 675, i.e. the 1440 × 900 web frame (§7.2) scaled by 0.75. Measurements below are converted back to the 1440 frame.
 
+> **2026-12-03: the PDFs are replaced by PNGs** (rules: `docs/design/README.md`; do not read the PDFs). The page numbers in this plan map to:
+>
+> | PDF pages | PNG (2880 × 1800, i.e. 1440 × 900 at 2×) |
+> |---|---|
+> | Ops p01 (ar) / p12 (en) | `docs/design/web-ops/01-login.ar.png` / `.en.png` |
+> | Ops p02 / p13 | `docs/design/web-ops/02-live-map-priority-queue.{ar,en}.png` (shell) |
+> | Admin p01 (ar) / p13 (en) | `docs/design/web-admin/01-login.ar.png` / `.en.png` |
+> | Admin p02 / p14 | `docs/design/web-admin/02-user-management.{ar,en}.png` (shell) |
+> | Admin p03 | `docs/design/web-admin/03-create-user.{ar,en}.png` (S2) |
+>
+> The login was re-compared against the PNGs on 2026-12-03; results and the control-height decision are in `docs/progress.md`.
+
 **Not in the designs:**
 - No dark-mode frame. Dark values come from the token doc's dark columns only.
 - No profile, change-password or register screen in either PDF. The only "إنشاء حساب" in the admin PDF (p03) is the S2 create-user dialog.

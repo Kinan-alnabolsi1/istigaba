@@ -225,3 +225,36 @@
 | 2026-12-03 | `pnpm tokens:check`, `api-types:check`, `traceability`, both web builds, `pnpm audit --audit-level high` | No diff; current; covered; build; no high (3 moderate, 1 ignored) |
 | 2026-12-03 | `tooling/brand-name.test.mjs` bite check | Red with a planted file containing the old spelling; green after removal |
 | 2026-12-03 | Browser, real API (test DB) | web-ops and web-admin login in ar/RTL light and en/LTR dark, compared with PDF p01/p12/p13; Dispatcher and Admin shells in light and dark; profile and password pages; 375 px login with no horizontal scroll. Found and fixed: the eye button sat over the text on an LTR password input in an RTL page, and the hero band stretched on phones |
+
+---
+
+# Design PNGs and S1 login re-check (web, Track A): 2026-12-03
+
+**Status: committed locally, not pushed.**
+
+## Done
+
+- The design exports are now `docs/design/web-ops/` (11 screens) and `docs/design/web-admin/` (12 screens), named `<NN>-<slug>.<en|ar>.png`. There is a per-app `INDEX.md` (screen, route/feature, slice) and a `docs/design/README.md`. Rules are in root `CLAUDE.md` §9 "UI design references", with a pointer in each web app's CLAUDE.md. The PDFs are no longer read.
+- `docs/plans/S1-design-fix.md` §0 maps the old PDF page numbers to the PNG files.
+- web-ops login was re-compared with `01-login.{ar,en}.png` at 1440 × 900 (PNGs are 2×). It was checked in ar/RTL and en/LTR in light mode, and in en/LTR in dark mode (token values; no dark PNG).
+
+## Decision
+
+- **Login control heights stay at the token values (owner, 2026-12-03).** `01-login` draws the inputs at about 48 px and the button at about 52 px. DESIGN_TOKENS §8.1 says `h-10` (40 px), and the S2 table filters in `web-admin/02-user-management` are 40 px. We keep 40 px; the PNG sizes are not used.
+
+## Login differences against the PNGs
+
+| Item | PNG | App | Status |
+|---|---|---|---|
+| Split, hero padding, hero heading 40/700, form heading 26/700, footer position | — | Match | OK |
+| Form width | en 400 px (ar ~429 px, export quirk) | 400 px | OK (en is the layout reference) |
+| Input / button height | ~48 / ~52 px | 40 / 40 px | Kept: token values (decision above) |
+| Language toggle | 148 × 38 px, 24 px from top, 48 px from the side | 114 × 36 px, 16 / 20 px | Open: shares the corner with the theme control (owner decision C4); not changed |
+| Form heading position | y ≈ 271 px | y ≈ 311 px | Brand mark above the form (owner decision) |
+| Brand tile | 48 px pulse tile | 34 px mobile PNG mark | Owner decision (brand mark) |
+| Dark mode | No page | Token dark values; computed input `#131C2B`, primary `#8AB4F8` | Needs review (no design) |
+
+## Not verified
+
+- **Signed-in shells against `02-*.png`.** The dev server on :5173 used the real API, and there was no Dispatcher or Admin test account. The Prism mock's example `/auth/login` user has neither role, so the role guard correctly refused it in both apps. The shells were last compared against the same frames in the PDFs (entry above).
+- web-admin login was not re-measured. It renders the same `AuthLayout`/`LoginForm`, and a visual check in en/light showed the same structure.
