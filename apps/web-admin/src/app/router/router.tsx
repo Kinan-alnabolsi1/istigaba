@@ -1,12 +1,15 @@
-import { createBrowserRouter } from 'react-router';
+import { Navigate, createBrowserRouter } from 'react-router';
 import { ChangePasswordPage, LoginPage, ProfilePage, RequireAuth } from '../../features/auth';
-import { HomePlaceholder } from '../layout/HomePlaceholder';
+import { AuditLogsPage } from '../../features/audit-logs';
+import { FieldUnitsPage } from '../../features/field-units';
+import { RolesPage } from '../../features/roles';
+import { SettingsPage } from '../../features/settings';
+import { UsersPage } from '../../features/users';
 import { RootLayout, type RouteTitle } from '../layout/RootLayout';
 
-// Feature routes are added per slice, importing pages only from each feature's index.ts.
-// Everything except /login requires a signed-in System Administrator (UX only; the API enforces it).
-// Paths are unchanged by the S1 design fix; only the layout grouping moved (/login has its own
-// split frame, the rest renders in the AppShell).
+// Feature routes import pages only from each feature's index.ts. Everything except /login requires a
+// signed-in System Administrator (UX only; the API enforces it). The console opens on Users (design
+// Admin p02).
 export function createAppRouter() {
   return createBrowserRouter([
     { path: 'login', element: <LoginPage /> },
@@ -16,12 +19,44 @@ export function createAppRouter() {
         {
           element: <RootLayout />,
           children: [
+            { index: true, element: <Navigate to="/users" replace /> },
             {
-              index: true,
-              element: <HomePlaceholder />,
+              path: 'users',
+              element: <UsersPage />,
               handle: {
-                titleKey: 'web:shell.home',
-                subtitleKey: 'web:shell.homeSubtitle',
+                titleKey: 'web:admin.users.title',
+                subtitleKey: 'web:admin.users.subtitle',
+                action: { labelKey: 'web:admin.users.newUser', to: '/users?new=1' },
+              } satisfies RouteTitle,
+            },
+            {
+              path: 'roles',
+              element: <RolesPage />,
+              handle: {
+                titleKey: 'web:admin.roles.title',
+                subtitleKey: 'web:admin.roles.subtitle',
+              } satisfies RouteTitle,
+            },
+            {
+              path: 'settings',
+              element: <SettingsPage />,
+              handle: { titleKey: 'web:admin.settings.title' } satisfies RouteTitle,
+            },
+            {
+              path: 'field-units',
+              element: <FieldUnitsPage />,
+              handle: {
+                titleKey: 'web:admin.fieldUnits.title',
+                subtitleKey: 'web:admin.fieldUnits.subtitle',
+              } satisfies RouteTitle,
+            },
+            {
+              path: 'audit-logs',
+              element: <AuditLogsPage />,
+              handle: {
+                titleKey: 'web:admin.audit.title',
+                subtitleKey: 'web:admin.audit.subtitle',
+                readOnly: true,
               } satisfies RouteTitle,
             },
             {

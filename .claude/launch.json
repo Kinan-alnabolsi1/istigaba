@@ -35,6 +35,16 @@
       "runtimeArgs": ["mock:api"],
       "port": 4010,
       "url": "http://127.0.0.1:4010"
+    },
+    {
+      "name": "api (test DB)",
+      "runtimeExecutable": "C:\\Program Files\\Git\\usr\\bin\\bash.exe",
+      "runtimeArgs": [
+        "-c",
+        "cd apps/api/public && APP_ENV=testing DB_DATABASE=istigaba_test php -S 127.0.0.1:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
+      ],
+      "port": 8000,
+      "url": "http://127.0.0.1:8000"
     }
   ]
 }

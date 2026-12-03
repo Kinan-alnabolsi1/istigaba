@@ -1,0 +1,43 @@
+// System settings (FR-036, design Admin p06): the setting cards and "Add a report type" on one side, the
+// report type table on the other. Composes the report-types feature through its index.ts.
+import { LoadError, Loading } from '../../../components/QueryState';
+import { AddReportTypeCard, ReportTypesTable, useReportTypes } from '../../report-types';
+import { SETTING_RANGES, isSettingKey, useSettings } from '../api/settings.api';
+import { SettingCard } from '../components/SettingCard';
+
+const ORDER = Object.keys(SETTING_RANGES);
+
+export function SettingsPage() {
+  const settings = useSettings();
+  const types = useReportTypes();
+  const categories = [...new Set((types.data ?? []).map((t) => t.category))];
+
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+      <div className="flex flex-col gap-4">
+        {settings.isLoading ? (
+          <Loading />
+        ) : settings.isError ? (
+          <LoadError error={settings.error} onRetry={() => void settings.refetch()} />
+        ) : (
+          (settings.data ?? [])
+            .filter((s) => isSettingKey(s.key))
+            .sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
+            .map((s) =>
+              isSettingKey(s.key) ? (
+                <SettingCard key={s.key} setting={s} settingKey={s.key} />
+              ) : null,
+            )
+        )}
+        {types.data ? <AddReportTypeCard categories={categories} /> : null}
+      </div>
+      {types.isLoading ? (
+        <Loading />
+      ) : types.isError ? (
+        <LoadError error={types.error} onRetry={() => void types.refetch()} />
+      ) : (
+        <ReportTypesTable types={types.data ?? []} />
+      )}
+    </div>
+  );
+}

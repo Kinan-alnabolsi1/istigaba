@@ -630,6 +630,9 @@ importers:
       '@fontsource/ibm-plex-sans-arabic':
         specifier: 5.3.0
         version: 5.3.0
+      '@hookform/resolvers':
+        specifier: 'catalog:'
+        version: 7.0.6(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(fp-ts@2.16.11)(io-ts@2.2.22(fp-ts@2.16.11))(react-hook-form@7.92.0(@types/react@19.2.18)(react@19.2.9))(zod@4.6.7)
       '@istigaba/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -651,12 +654,18 @@ importers:
       i18next:
         specifier: 'catalog:'
         version: 27.2.9(typescript@5.9.3)
+      lucide-react:
+        specifier: catalog:web
+        version: 1.75.0(@types/react@19.2.18)(react@19.2.9)
       react:
         specifier: catalog:web
         version: 19.2.9
       react-dom:
         specifier: catalog:web
         version: 19.2.9(react@19.2.9)
+      react-hook-form:
+        specifier: 'catalog:'
+        version: 7.92.0(@types/react@19.2.18)(react@19.2.9)
       react-i18next:
         specifier: 'catalog:'
         version: 18.0.3(@types/react@19.2.18)(i18next@27.2.9(typescript@5.9.3))(react@19.2.9)(typescript@5.9.3)
@@ -666,6 +675,9 @@ importers:
       tw-animate-css:
         specifier: catalog:web
         version: 1.4.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
       zustand:
         specifier: 'catalog:'
         version: 5.1.0(@types/react@19.2.18)(immer@11.2.10)(react@19.2.9)(use-sync-external-store@1.7.0(react@19.2.9))
