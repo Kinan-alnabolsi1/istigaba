@@ -1,11 +1,12 @@
 // Zod schemas mirroring the contract (docs/api/openapi.yaml). Messages come from the injected
 // translator and use the shared i18n `validation` / `password` namespaces (Track A), so mobile and
-// web show the same wording. Field rules (E.164 phone, D-06 password minimum, lengths) come from
-// @istigaba/config, which is pinned to openapi.yaml by Track A's tests.
+// web show the same wording. Field rules (E.164 phone, D-06 password minimum and the 128 maximum for
+// new passwords, lengths) come from @istigaba/config, which is pinned to openapi.yaml by Track A's tests.
 import {
   EMAIL_MAX_LENGTH,
   FULL_NAME_MAX_LENGTH,
   isE164Phone,
+  PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PHONE_MAX_LENGTH,
 } from '@istigaba/config';
@@ -28,11 +29,14 @@ function email(t: Translate) {
   return requiredText(t, EMAIL_MAX_LENGTH).refine(isEmail, { error: t('validation:email') });
 }
 
+// Register and change password only. Login has no maximum (S2 Q18): the server answers 401 for a
+// longer password, so the client never blocks sign-in on length.
 function newPassword(t: Translate) {
   return z
     .string()
     .min(1, { error: t('validation:required') })
-    .min(PASSWORD_MIN_LENGTH, { error: t('validation:passwordMin') });
+    .min(PASSWORD_MIN_LENGTH, { error: t('validation:passwordMin') })
+    .max(PASSWORD_MAX_LENGTH, { error: t('validation:passwordMax') });
 }
 
 export function createLoginSchema(t: Translate) {

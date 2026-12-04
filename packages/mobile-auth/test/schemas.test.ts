@@ -1,4 +1,4 @@
-import { PHONE_E164_PATTERN } from '@istigaba/config';
+import { PASSWORD_MAX_LENGTH, PHONE_E164_PATTERN } from '@istigaba/config';
 import { describe, expect, it } from 'vitest';
 import {
   createChangePasswordSchema,
@@ -118,5 +118,47 @@ describe('auth schemas', () => {
       new_password: 'validation:passwordMin',
       new_password_confirmation: 'password:mismatch',
     });
+  });
+
+  // S2 Q18 (CONTRACT_NOTES_TRACK_B "S2 A0"): maxLength 128 on RegisterRequest.password and
+  // ChangePasswordRequest.new_password only. Login has no maximum: the server answers 401.
+  it('FR-001 NFR-006 new passwords are capped at PASSWORD_MAX_LENGTH on register and change password, not on login', () => {
+    expect(PASSWORD_MAX_LENGTH).toBe(128);
+    const atMax = 'p'.repeat(PASSWORD_MAX_LENGTH);
+    const overMax = 'p'.repeat(PASSWORD_MAX_LENGTH + 1);
+
+    const register = createRegisterSchema(t);
+    expect(
+      register.safeParse({ ...validRegister, password: atMax, password_confirmation: atMax })
+        .success,
+    ).toBe(true);
+    expect(
+      issues(
+        register.safeParse({ ...validRegister, password: overMax, password_confirmation: overMax }),
+      ),
+    ).toEqual({ password: 'validation:passwordMax' });
+
+    const change = createChangePasswordSchema(t);
+    const current = 'p'.repeat(PASSWORD_MAX_LENGTH + 20);
+    expect(
+      change.safeParse({
+        current_password: current,
+        new_password: atMax,
+        new_password_confirmation: atMax,
+      }).success,
+    ).toBe(true);
+    expect(
+      issues(
+        change.safeParse({
+          current_password: current,
+          new_password: overMax,
+          new_password_confirmation: overMax,
+        }),
+      ),
+    ).toEqual({ new_password: 'validation:passwordMax' });
+
+    expect(
+      createLoginSchema(t).safeParse({ email: 'sara@example.com', password: overMax }).success,
+    ).toBe(true);
   });
 });
