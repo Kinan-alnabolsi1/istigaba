@@ -162,7 +162,7 @@ export function UsersPage() {
                     <TableRow key={user.id}>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <span className="font-bold">{user.full_name}</span>
+                          <bdi className="font-bold">{user.full_name}</bdi>
                           {isSelf ? <Badge tone="neutral">{t('web:admin.users.you')}</Badge> : null}
                         </div>
                         <span className="text-xs text-muted-foreground" dir="ltr">
@@ -172,7 +172,9 @@ export function UsersPage() {
                       <TableCell>
                         {role ? <Badge tone={role.tone}>{t(role.labelKey)}</Badge> : user.role.name}
                       </TableCell>
-                      <TableCell>{user.field_unit?.name ?? t('web:admin.none')}</TableCell>
+                      <TableCell>
+                        <bdi>{user.field_unit?.name ?? t('web:admin.none')}</bdi>
+                      </TableCell>
                       <TableCell>
                         <span className="num" dir="ltr">
                           {user.phone ?? t('web:admin.none')}

@@ -168,9 +168,15 @@ export function ReportTypesTable({ types }: { types: ReportType[] }) {
               const sos = type.name === SOS_TYPE_NAME;
               return (
                 <TableRow key={type.id} className={sos ? 'bg-muted' : undefined}>
-                  <TableCell className="text-muted-foreground">{type.category}</TableCell>
-                  <TableCell className="font-bold">{type.name}</TableCell>
-                  <TableCell>{type.responsible_authority}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    <bdi>{type.category}</bdi>
+                  </TableCell>
+                  <TableCell className="font-bold">
+                    <bdi>{type.name}</bdi>
+                  </TableCell>
+                  <TableCell>
+                    <bdi>{type.responsible_authority}</bdi>
+                  </TableCell>
                   <TableCell>
                     <div className="flex justify-end">
                       {sos ? (

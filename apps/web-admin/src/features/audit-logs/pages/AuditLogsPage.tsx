@@ -124,7 +124,7 @@ function Details({ entry }: { entry: AuditLogEntry | undefined }) {
           <div key={key} className="flex flex-col gap-1.5">
             <p className="text-xs font-bold">{t(`web:admin.audit.${key}`)}</p>
             <pre
-              className="code overflow-x-auto rounded-md bg-codeblock p-3 text-xs text-codeblock-fg"
+              className="code overflow-x-auto rounded-md bg-codeblock-bg p-3 text-xs text-codeblock-fg"
               dir="ltr"
             >
               {JSON.stringify(value, null, 2)}
@@ -252,7 +252,7 @@ export function AuditLogsPage() {
         />
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <Card className="gap-0 overflow-hidden p-0">
           {logs.isLoading ? (
             <Loading />
@@ -309,7 +309,7 @@ export function AuditLogsPage() {
                                 set({ actorId: actor.id });
                               }}
                             >
-                              {entry.actor.full_name}
+                              <bdi>{entry.actor.full_name}</bdi>
                             </button>
                           ) : (
                             <span className="text-muted-foreground">
@@ -321,12 +321,22 @@ export function AuditLogsPage() {
                           <ActionPill action={entry.action} />
                         </TableCell>
                         <TableCell>
-                          <span className="code text-xs" dir="ltr">
+                          <span
+                            className="code block max-w-40 truncate text-xs"
+                            dir="ltr"
+                            title={`${entry.entity_type} · ${entry.entity_id ?? '—'}`}
+                          >
                             {entry.entity_type} · {shortId(entry.entity_id)}
                           </span>
                         </TableCell>
-                        <TableCell className="max-w-64 truncate text-muted-foreground">
-                          {summary(entry)}
+                        <TableCell className="text-muted-foreground">
+                          <span
+                            className="block max-w-40 truncate"
+                            dir="auto"
+                            title={summary(entry)}
+                          >
+                            {summary(entry)}
+                          </span>
                         </TableCell>
                       </TableRow>
                     );

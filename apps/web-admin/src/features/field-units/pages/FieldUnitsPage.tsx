@@ -315,8 +315,12 @@ export function FieldUnitsPage() {
             <TableBody>
               {(units.data ?? []).map((unit) => (
                 <TableRow key={unit.id}>
-                  <TableCell className="font-bold">{unit.name}</TableCell>
-                  <TableCell>{unit.unit_type}</TableCell>
+                  <TableCell className="font-bold">
+                    <bdi>{unit.name}</bdi>
+                  </TableCell>
+                  <TableCell>
+                    <bdi>{unit.unit_type}</bdi>
+                  </TableCell>
                   <TableCell>
                     <AvailabilityBadge value={unit.availability} />
                   </TableCell>

@@ -10,7 +10,9 @@ const ORDER = Object.keys(SETTING_RANGES);
 export function SettingsPage() {
   const settings = useSettings();
   const types = useReportTypes();
-  const categories = [...new Set((types.data ?? []).map((t) => t.category))];
+  // Seed (FR-008) order, new types last, as in design Admin p06. The API orders by category and name.
+  const ordered = [...(types.data ?? [])].sort((a, b) => a.id - b.id);
+  const categories = [...new Set(ordered.map((t) => t.category))];
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
@@ -36,7 +38,7 @@ export function SettingsPage() {
       ) : types.isError ? (
         <LoadError error={types.error} onRetry={() => void types.refetch()} />
       ) : (
-        <ReportTypesTable types={types.data ?? []} />
+        <ReportTypesTable types={ordered} />
       )}
     </div>
   );
