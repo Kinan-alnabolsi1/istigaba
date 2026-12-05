@@ -1,4 +1,4 @@
-// Citizen home (design 01-home). S3 shows the report entries only: the SOS banner (S5), AI assistant
+// Citizen home (design 01-home). S3 shows the report entries and the active report card: the SOS banner (S5), AI assistant
 // (S8), area alerts (S10) and notification bell (S6) are added by their slices (S3-mobile D2).
 import {
   Activity,
@@ -14,6 +14,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
+import { ActiveReportCard } from '../features/my-reports';
 import { auth } from '../lib/api';
 import { Screen } from './Screen';
 
@@ -111,6 +112,7 @@ export function HomeScreen() {
         body={t('mobile:reports.home.manualBody')}
         onPress={() => router.push('/reports/new')}
       />
+      <ActiveReportCard />
     </Screen>
   );
 }

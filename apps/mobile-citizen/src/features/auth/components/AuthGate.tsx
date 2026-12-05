@@ -52,6 +52,7 @@ export function AuthGate({ onReady }: { onReady: () => void }) {
           options={{ headerShown: true, title: t('mobile:profile.passwordTitle') }}
         />
         <Stack.Screen name="reports/new" />
+        <Stack.Screen name="reports/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

@@ -4,6 +4,7 @@ import { ThemeProvider, useTokens } from '@istigaba/ui';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { HomeScreen } from '../src/components/HomeScreen';
+import { api } from '../src/lib/api';
 import { useLanguageStore } from '../src/stores/language.store';
 import { renderApp, resetAll, signInAs } from './fixtures';
 
@@ -17,6 +18,10 @@ beforeEach(async () => {
   await resetAll();
   mockRouter.push.mockClear();
   await signInAs('Citizen');
+  // The active report card (S3 P4) reads GET /me/reports; no open report here.
+  jest
+    .spyOn(api, 'request')
+    .mockResolvedValue({ data: [], meta: { page: 1, per_page: 1, total: 0 } } as never);
 });
 
 describe('mobile-citizen home', () => {

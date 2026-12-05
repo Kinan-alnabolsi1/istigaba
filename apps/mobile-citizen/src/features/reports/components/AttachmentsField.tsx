@@ -4,20 +4,12 @@ import type { Message } from '@istigaba/mobile-auth';
 import { ImageIcon, Text, useTokens, Video, X, type LucideIcon } from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';
 import { Image, Pressable, View } from 'react-native';
+import { useFileSize } from '../../../lib/format';
 import { useMessageText } from '../../../lib/messages';
 import type { MediaKind } from '../../../services/media';
 import { ATTACHMENT_LIMITS, type LocalAttachment } from '../attachment-limits';
 
 const TILE = 72;
-const MB = 1024 * 1024;
-
-export function useFileSize(): (bytes: number) => string {
-  const { t } = useTranslation();
-  return (bytes) =>
-    bytes >= MB
-      ? t('mobile:reports.detail.sizeMb', { size: (bytes / MB).toFixed(1) })
-      : t('mobile:reports.detail.sizeKb', { size: Math.max(1, Math.round(bytes / 1024)) });
-}
 
 function AddTile({
   icon: Icon,
