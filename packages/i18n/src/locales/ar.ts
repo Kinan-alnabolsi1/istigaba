@@ -202,6 +202,7 @@ export const ar = {
         securityBody: 'سرقة، نشاط مشبوه، تحرش، ابتزاز، مفقود',
         manualTitle: 'بلاغ يدوي',
         manualBody: 'حريق، حادث مروري، خطر صحي وغيرها',
+        activeReport: 'بلاغك النشط',
       },
       form: {
         title: 'بلاغ جديد',
@@ -281,6 +282,10 @@ export const ar = {
         loadError: 'تعذّر تحميل بلاغاتك.',
         anonymous: 'مخفي الهوية',
         loadingMore: 'جارٍ تحميل المزيد…',
+        filterOpen: 'قيد المعالجة',
+        filterClosed: 'مغلقة',
+        identityHidden: 'هوية مخفية',
+        today: 'اليوم {{time}}',
       },
       detail: {
         title: 'تفاصيل البلاغ',
@@ -298,6 +303,18 @@ export const ar = {
         loadError: 'تعذّر تحميل البلاغ.',
         sizeKb: '{{size}} كيلوبايت',
         sizeMb: '{{size}} ميغابايت',
+        tracking: 'تتبع البلاغ',
+        currentStatus: 'الحالة الحالية',
+        severity: 'الخطورة: {{level}}',
+        via: 'عبر {{source}}',
+        todayDate: 'اليوم، {{date}}',
+        reference: 'رقم البلاغ {{id}}',
+      },
+      severity: {
+        low: 'منخفضة',
+        medium: 'متوسطة',
+        high: 'عالية',
+        critical: 'حرجة',
       },
     },
     // In-app explanation shown before each system permission prompt (the native text is English).

@@ -207,6 +207,7 @@ export const en = {
         securityBody: 'Theft, suspicious activity, harassment, extortion, missing person',
         manualTitle: 'Manual report',
         manualBody: 'Fire, traffic accident, health hazard and more',
+        activeReport: 'Your active report',
       },
       form: {
         title: 'New report',
@@ -287,6 +288,10 @@ export const en = {
         loadError: 'Your reports could not be loaded.',
         anonymous: 'Anonymous',
         loadingMore: 'Loading more…',
+        filterOpen: 'In progress',
+        filterClosed: 'Closed',
+        identityHidden: 'Identity hidden',
+        today: 'Today {{time}}',
       },
       detail: {
         title: 'Report details',
@@ -304,6 +309,18 @@ export const en = {
         loadError: 'The report could not be loaded.',
         sizeKb: '{{size}} KB',
         sizeMb: '{{size}} MB',
+        tracking: 'Report tracking',
+        currentStatus: 'Current status',
+        severity: 'Severity: {{level}}',
+        via: 'via {{source}}',
+        todayDate: 'Today, {{date}}',
+        reference: 'Report number {{id}}',
+      },
+      severity: {
+        low: 'Low',
+        medium: 'Medium',
+        high: 'High',
+        critical: 'Critical',
       },
     },
     // In-app explanation shown before each system permission prompt (the native text is English).
