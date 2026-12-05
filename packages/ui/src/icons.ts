@@ -15,6 +15,7 @@ export {
   Flame,
   Globe,
   HeartPulse,
+  Image as ImageIcon,
   House,
   Info,
   KeyRound,
@@ -26,5 +27,7 @@ export {
   SunMoon,
   User,
   UserPen,
+  Video,
+  X,
 } from 'lucide-react-native';
 export type { LucideIcon } from 'lucide-react-native';
