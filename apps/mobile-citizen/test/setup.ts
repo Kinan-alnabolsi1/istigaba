@@ -44,6 +44,11 @@ jest.mock('expo-location', () => ({
 }));
 
 jest.mock('expo-image-picker', () => ({
+  UIImagePickerPreferredAssetRepresentationMode: {
+    Automatic: 'automatic',
+    Compatible: 'compatible',
+    Current: 'current',
+  },
   PermissionStatus: { GRANTED: 'granted', DENIED: 'denied', UNDETERMINED: 'undetermined' },
   getMediaLibraryPermissionsAsync: jest.fn(async () => ({
     status: 'granted',
@@ -113,3 +118,8 @@ jest.mock('expo-file-system', () => {
     Paths: { cache: { uri: 'file:///cache/' }, document: { uri: 'file:///document/' } },
   };
 });
+
+// Multipart bodies: use React Native's FormData (as on the device) instead of Node's, which would
+// turn the { uri, name, type } file descriptors into strings.
+(globalThis as { FormData: unknown }).FormData =
+  require('react-native/Libraries/Network/FormData').default;

@@ -1,6 +1,6 @@
 // New manual report (FR-007, FR-008, FR-009): step 1 picks the type, step 2 holds the details.
-// Sent as JSON while there are no attachments (photo and video arrive in S3 P3). A manual report is
-// never queued offline: the user retries.
+// JSON without attachments, multipart with photos or videos (D-24 limits checked first). A manual
+// report is never queued offline: the user retries.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toFormErrors, type Message } from '@istigaba/mobile-auth';
 import { Button, FormMessage, Send, TextField } from '@istigaba/ui';
@@ -13,11 +13,13 @@ import { Screen } from '../../../components/Screen';
 import { useMessageText, useTranslate } from '../../../lib/messages';
 import type { ReportType } from '../api/reports.api';
 import { AnonymousField } from '../components/AnonymousField';
+import { AttachmentsField } from '../components/AttachmentsField';
 import { SECURITY_CATEGORY } from '../components/categoryIcon';
 import { LocationField } from '../components/LocationField';
 import { ReportFlowHeader } from '../components/ReportFlowHeader';
 import { TypeStep } from '../components/TypeStep';
 import { TypeSummary } from '../components/TypeSummary';
+import { useAttachments } from '../hooks/useAttachments';
 import { useCreateReport } from '../hooks/useCreateReport';
 import {
   createReportSchema,
@@ -39,6 +41,12 @@ const FIELDS: readonly ReportFormField[] = [
 /** Server codes that belong under the type field rather than above the button. */
 const TYPE_CODES = new Set(['sos_type_not_allowed', 'report_type_required']);
 
+/** `attachments.2` → 2 (gap G2); null for any other key. */
+function attachmentIndex(key: string): number | null {
+  const match = /^attachments\.(\d+)/.exec(key);
+  return match ? Number(match[1]) : null;
+}
+
 /** `location.latitude` → `location`; anything that is not a form field stays form-level. */
 function formField(key: string): ReportFormField | null {
   const root = key.split('.')[0] as ReportFormField;
@@ -55,6 +63,9 @@ export function NewReportScreen() {
   const [step, setStep] = useState<1 | 2>(1);
   const [type, setType] = useState<ReportType | null>(null);
   const [formError, setFormError] = useState<Message | null>(null);
+  const attachments = useAttachments();
+  const [itemErrors, setItemErrors] = useState<Record<number, string>>({});
+  const [attachmentsError, setAttachmentsError] = useState<Message | null>(null);
 
   // Rebuilt on language change so validation messages follow the UI language.
   const schema = useMemo(() => createReportSchema(translate), [translate, i18n.language]);
@@ -85,16 +96,32 @@ export function NewReportScreen() {
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
+    setItemErrors({});
+    setAttachmentsError(null);
     try {
-      await create.mutateAsync(toCreateRequest(values));
+      await create.mutateAsync({
+        body: toCreateRequest(values),
+        attachments: attachments.items,
+      });
       router.back();
       Alert.alert(t('mobile:reports.form.submitted'));
     } catch (error) {
       const result = toFormErrors(error, 'other');
+      const perItem: Record<number, string> = {};
       for (const [key, message] of Object.entries(result.fields)) {
+        const index = attachmentIndex(key);
+        if (index !== null) {
+          perItem[index] = text(message);
+          continue;
+        }
+        if (key === 'attachments') {
+          setAttachmentsError(message);
+          continue;
+        }
         const field = formField(key);
         if (field) setError(field, { message: text(message) });
       }
+      setItemErrors(perItem);
       const code = (error as { code?: unknown }).code;
       if (typeof code === 'string' && TYPE_CODES.has(code) && result.form) {
         setError('report_type_id', { message: text(result.form) });
@@ -188,6 +215,21 @@ export function NewReportScreen() {
             />
           )}
         />
+        <AttachmentsField
+          items={attachments.items}
+          error={attachmentsError ?? attachments.error}
+          itemErrors={itemErrors}
+          onAdd={(kind) => {
+            setAttachmentsError(null);
+            setItemErrors({});
+            void attachments.add(kind);
+          }}
+          onRemove={(id) => {
+            setItemErrors({});
+            attachments.remove(id);
+          }}
+          disabled={create.isPending}
+        />
         <Controller
           control={control}
           name="is_anonymous"
@@ -203,7 +245,11 @@ export function NewReportScreen() {
         {formError ? <FormMessage tone="danger" message={text(formError)} /> : null}
         <Button
           icon={Send}
-          label={t('mobile:reports.form.submit')}
+          label={
+            create.progress !== null
+              ? t('mobile:reports.form.uploading', { percent: create.progress })
+              : t('mobile:reports.form.submit')
+          }
           onPress={onSubmit}
           loading={create.isPending}
         />

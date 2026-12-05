@@ -484,3 +484,30 @@ Not verified: a manual run on a device or emulator (needs an EAS development bui
 ### Next
 
 - P3: photo and video attachments (picker with `exif: false`, D-24 limits, multipart G1, upload progress).
+
+## 2026-12-06 — S3 mobile P3: photo and video attachments
+
+- `features/reports/attachment-limits.ts`: D-24 limits (≤ 5 files; image jpeg/png/webp ≤ 10 MB; video mp4 ≤ 50 MB; voice note limits ready for P6) and `checkAttachment` with localized messages. The server stays authoritative.
+- `src/services/media.ts`: gallery picker with `exif: false`, multiple selection limited to the free slots, and compatible output (JPEG / mp4 where the OS supports it). Size falls back to the file on disk.
+- `useAttachments` and `AttachmentsField` (design 03): photo thumbnails and video tiles with size, remove button per item, "N of 5" counter, Photo / Video add tiles disabled when full or sending, per-item errors (`attachments.N`, G2) and a field error. Placed above the hide-identity card as in the design.
+- Submit: JSON without attachments, multipart with them (`createWithAttachments`, G1 names: `location[latitude]`, `location[longitude]`, `is_anonymous` = `1`/`0`, `attachments[]`). The send button shows the upload percentage and stays disabled until the upload ends.
+- `packages/i18n`: `mobile.reports.form.removeAttachmentNamed` appended (ar/en). `packages/ui`: icons `Image`, `Video`, `X`. Track A is to be told.
+- Tests: `test/setup.ts` uses React Native's `FormData` so the multipart parts can be checked; the progress test finishes the upload itself so Jest no longer hangs. Jest is run with `--forceExit` (owner request).
+
+### Verification
+
+| Check | Result |
+|---|---|
+| citizen / ui typecheck | clean |
+| citizen Jest (`--forceExit`) | 77 passed + 10 skipped (13 suites) |
+| i18n parity, ESLint, Prettier, traceability | clean |
+| Emulator (Pixel_8, Expo Go, mock target, Arabic RTL, light) | photo picked → thumbnail tile with size; video picked → video tile with size; counter 2 of 5; send reached Prism as multipart |
+
+- Prism returned 422 on the multipart send: `is_anonymous must be boolean`. Prism coerces multipart values (`report_type_id` passed) but accepts only `true`/`false` for booleans. The plan's assumption that Prism does not check multipart bodies was wrong and is corrected.
+- Owner decision: keep `is_anonymous` = `1`/`0` (Laravel `boolean` rule). G1 stays open for Track A (confirm, or add an `encoding` block to `openapi.yaml`). Until then a send with attachments cannot succeed against the mock; the JSON send without attachments still does.
+- Not checked on the device: the success dialog after a multipart send (blocked by G1), English and dark mode. Jest covers them.
+
+### Next
+
+- Tell Track A: the new i18n key and gap G1.
+- P4: my reports list and detail (with the home "active report" card and the My reports tab).
