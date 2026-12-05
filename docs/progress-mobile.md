@@ -430,3 +430,27 @@ Not verified: a manual run on a device or emulator (needs an EAS development bui
 - Install an EAS development build on the emulator, so that `android:*` and `start:*` open the app directly.
 - Request for Track A: add `**/expo-env.d.ts` to `.prettierignore` (ESLint already ignores it).
 - Confirm the hook is silent in a fresh Claude Code session.
+
+## 2026-12-05 — S3 mobile: phased plan, design pages, P1 (native modules)
+
+- The S3 plan (`docs/plans/S3-mobile.md`) is now split into phases P0–P7 (owner request). Each phase ends with its tests and checks, a report, and the owner's yes before commit and push.
+- P0 is done: `2140a11` (password max 128) and `e3b4daa` (`reports.status.*`, `mobile.reports.*`, `mobile.permissions.*`). `e3b4daa` touches `packages/i18n`: Track A must be told about the new shared `reports.status` block.
+- Design pages: the owner's ten mockups (home, report type, new report, my reports, report tracking; en and ar) are in `apps/mobile-citizen/design/` with `INDEX.md`. Plan section "Design pages" maps them to S3. Owner answers D1–D4: stored Arabic type names in both languages (S2 Q12); parts of S5/S6/S8/S9/S10 hidden; no map in step 2; pages kept in the app folder.
+- P1 (T2):
+  - `expo-image-picker`, `expo-location`, `expo-audio`, `expo-file-system` (SDK 57 versions) in `package.json` and `pnpm-lock.yaml`; rows appended to `docs/engineering/VERSIONS.md`.
+  - `app.json` plugins with neutral English permission texts. Location is foreground only (no background location, no foreground service); no camera permission; audio background playback and recording off. `npx expo config --type introspect` shows no `ACCESS_BACKGROUND_LOCATION`, no `CAMERA` and no `UIBackgroundModes`.
+  - Jest mocks for the four modules in `test/setup.ts`; new `test/native-config.test.ts` (FR-007, D-32).
+
+### Verification
+
+| Check | Result |
+|---|---|
+| mobile-citizen typecheck | clean |
+| mobile-citizen Jest | 41 passed + 8 skipped (10 suites). Jest prints a "worker failed to exit gracefully" warning at the end |
+| ESLint (citizen tests), Prettier (touched paths), traceability | clean |
+| `npx expo export --platform android` | bundle built |
+| Emulator | not run (no emulator was running) |
+
+### Next
+
+- P2: report form (types, description, address, current location, anonymous, JSON submit, error mapping), routes, tabs and home.

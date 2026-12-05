@@ -59,6 +59,10 @@ Evidence (2026-11-25/26): npm registry, Packagist `p2` metadata, `nodejs/Release
 | lucide-react (web, `catalog:web`) | 1.75.0 | Owner-approved 2026-12-03 (S1 design fix). Newest release at least two weeks old (published 2026-11-18); peer `react ^16.5.1 \|\| … \|\| ^19`. The shadcn `iconLibrary` in `packages/web-ui/components.json` |
 | tw-animate-css (web, `catalog:web`) | 1.4.0 | Owner-approved 2026-12-03 (S2 Q16). Newest stable release at least two weeks old (published 2025-09-24); MIT, no dependencies. Imported in `apps/web-admin/src/styles/app.css` for dialog enter/exit (reduced motion respected) |
 | @hookform/resolvers | 7.0.6 | Owner-approved in S1; newest release at least two weeks old; peers `react-hook-form ^7.55`, `zod ^3.25 \|\| ^4` |
+| expo-image-picker (mobile-citizen) | ~57.0.22 (57.0.22) | Owner-approved 2026-12-04 (S3-mobile decision 2). SDK 57 `bundledNativeModules.json` version, installed with `npx expo install`. Library pick only (`cameraPermission: false`), `exif: false` |
+| expo-location (mobile-citizen) | ~57.0.24 (57.0.24) | Owner-approved 2026-12-04 (S3-mobile decision 2). Foreground only: no background location or foreground service in the plugin options (D-32) |
+| expo-audio (mobile-citizen) | ~57.0.5 (57.0.5) | Owner-approved 2026-12-04 (S3-mobile decision 2). Voice note recorder; background playback and recording off |
+| expo-file-system (mobile-citizen) | ~57.0.7 (57.0.7) | Owner-approved 2026-12-04 (S3-mobile Q1). Already in the tree through `expo`; direct so `services/audio` can delete the local recording |
 
 Security overrides (owner decision 2026-11-26): `lodash` 4.18.1 and `decode-uri-component` 0.5.1. `@react-native/metro-config` is pinned to 0.86.3, the RN 0.86 peer. Ignored audit advisory: GHSA-qxc2-j82w-r537 (@faker-js/faker 5 inside Prism, dev-only; its fix is a breaking major).
 

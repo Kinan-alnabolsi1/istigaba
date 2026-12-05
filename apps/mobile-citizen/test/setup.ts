@@ -22,3 +22,94 @@ jest.mock('expo', () => ({
   ...jest.requireActual('expo'),
   reloadAppAsync: jest.fn(async () => {}),
 }));
+
+// S3 native modules. Each export is a jest.fn so a test can override the result it needs.
+jest.mock('expo-location', () => ({
+  Accuracy: { Lowest: 1, Low: 2, Balanced: 3, High: 4, Highest: 5, BestForNavigation: 6 },
+  PermissionStatus: { GRANTED: 'granted', DENIED: 'denied', UNDETERMINED: 'undetermined' },
+  getForegroundPermissionsAsync: jest.fn(async () => ({
+    status: 'undetermined',
+    granted: false,
+    canAskAgain: true,
+  })),
+  requestForegroundPermissionsAsync: jest.fn(async () => ({
+    status: 'granted',
+    granted: true,
+    canAskAgain: true,
+  })),
+  getCurrentPositionAsync: jest.fn(async () => ({
+    coords: { latitude: 33.5138, longitude: 36.2765, accuracy: 10 },
+    timestamp: 0,
+  })),
+}));
+
+jest.mock('expo-image-picker', () => ({
+  PermissionStatus: { GRANTED: 'granted', DENIED: 'denied', UNDETERMINED: 'undetermined' },
+  getMediaLibraryPermissionsAsync: jest.fn(async () => ({
+    status: 'granted',
+    granted: true,
+    canAskAgain: true,
+  })),
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({
+    status: 'granted',
+    granted: true,
+    canAskAgain: true,
+  })),
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+}));
+
+jest.mock('expo-audio', () => {
+  const recorder = {
+    uri: null as string | null,
+    isRecording: false,
+    prepareToRecordAsync: jest.fn(async () => {}),
+    record: jest.fn(),
+    stop: jest.fn(async () => {}),
+  };
+  return {
+    RecordingPresets: { HIGH_QUALITY: { extension: '.m4a' }, LOW_QUALITY: { extension: '.m4a' } },
+    requestRecordingPermissionsAsync: jest.fn(async () => ({
+      status: 'granted',
+      granted: true,
+      canAskAgain: true,
+    })),
+    getRecordingPermissionsAsync: jest.fn(async () => ({
+      status: 'granted',
+      granted: true,
+      canAskAgain: true,
+    })),
+    setAudioModeAsync: jest.fn(async () => {}),
+    useAudioRecorder: jest.fn(() => recorder),
+    useAudioRecorderState: jest.fn(() => ({
+      isRecording: false,
+      durationMillis: 0,
+      canRecord: true,
+    })),
+  };
+});
+
+jest.mock('expo-file-system', () => {
+  class File {
+    uri: string;
+    constructor(uri: string) {
+      this.uri = uri;
+    }
+    get exists() {
+      return File.existing.has(this.uri);
+    }
+    get size() {
+      return File.sizes.get(this.uri) ?? 0;
+    }
+    delete() {
+      File.existing.delete(this.uri);
+      File.deleted.push(this.uri);
+    }
+    static existing = new Set<string>();
+    static sizes = new Map<string, number>();
+    static deleted: string[] = [];
+  }
+  return {
+    File,
+    Paths: { cache: { uri: 'file:///cache/' }, document: { uri: 'file:///document/' } },
+  };
+});
