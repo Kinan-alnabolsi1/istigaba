@@ -249,6 +249,7 @@ export const en = {
         incidentDescription: 'Incident description (required)',
         myCurrentLocation: 'My current location',
         locationDescription: 'Location description',
+        removeAttachmentNamed: 'Remove {{kind}} {{index}}',
       },
       attachmentKind: {
         image: 'Photo',

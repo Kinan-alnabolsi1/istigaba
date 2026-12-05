@@ -243,6 +243,7 @@ export const ar = {
         incidentDescription: 'وصف الحادثة (إلزامي)',
         myCurrentLocation: 'موقعي الحالي',
         locationDescription: 'وصف الموقع',
+        removeAttachmentNamed: 'إزالة {{kind}} {{index}}',
       },
       attachmentKind: {
         image: 'صورة',
