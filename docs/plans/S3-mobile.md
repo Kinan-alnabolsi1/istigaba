@@ -153,6 +153,28 @@ src/
 - New primitives go to `packages/ui` only if they are generic (likely none; `Badge` and `SettingsRow` cover most of it). Everything report-specific stays in the app.
 - RTL with logical properties, and Light/Dark with tokens only (no hard-coded colours).
 
+### B2. Design pages (owner, 2026-12-05)
+
+The mockups are in `apps/mobile-citizen/design/` (`INDEX.md`). The `.en.png` pages set the layout, the `.ar.png` pages are checked for RTL and Arabic copy, and dark mode uses the token doc. They replace the plain layout described in B where they differ.
+
+**Owner answers (2026-12-05):**
+- D1: type, category and authority names stay as the stored Arabic text in both languages (S2 Q12), even though the English mockups translate them.
+- D2: parts of other slices are **hidden** in S3, not shown disabled: SOS banner (S5), AI assistant card (S8), area alerts card and Alerts tab (S10), notification bell (S6), chat button (S9).
+- D3: no map in step 2. A location card holds the "My current location" button. After a fix it shows "location attached", the coordinates (LRM) and "Remove".
+- D4: the pages are kept in `apps/mobile-citizen/design/` (Track B).
+
+| Page | S3 build |
+|---|---|
+| 01 Home | "Welcome" plus `me.full_name`; "Security report" card (opens step 1 showing only the `البلاغات الأمنية` category; all categories if it is missing); "Manual report" row (opens step 1); "Your active report" card = the newest non-closed report from `GET /me/reports` (status badge, type · location text; hidden when there is none; tap → tracking). Tabs: Home, My reports, Account. |
+| 02 Step 1 | Cards per `category` with an icon chosen from the category text (fire, car, shield, pulse; a generic icon for any other category) and "Suggested authority: …"; type chips (selected = filled + check icon); "Continue" disabled until a type is picked. |
+| 03 Step 2 | Header "New report · Step 2 of 2"; selected-type card with "Change" (back to step 1, keeps the form); description (required); location card (D3); location description (`location_text`); attachment tiles (Photo, Video, Voice; added items show a photo thumbnail, a video icon, or the voice duration, each removable); "Hide my identity" card with the switch and the Q3 note when on; "Send report" with progress. |
+| 04 My reports | Chips All / In progress (`status` = every state except `closed`) / Closed (`status=closed`); card = type name, category, status badge (dot + label), location text, date · source label, "Identity hidden" badge when `is_anonymous`; pull-to-refresh, infinite scroll, empty state. |
+| 05 Tracking | Header "Report tracking" plus the short id (first 8 characters of the UUID, upper case, LRM); summary card: type, category · source, severity badge when `severity` is not null, location text, description; timeline card: the `timeline[]` entries in order with their times, the last one marked "Current status", then the remaining forward states greyed out (none after `closed`). |
+
+**Not in the mockups, built from the existing card style (no design, needs review):** a close-reason card when closed (D-26), an attachments metadata card, the loading, error and empty states, the location-permission explanation.
+
+**New i18n keys** (appended under `mobile.reports`, no existing key changed): step labels, "Continue", "Change", "Report tracking", "Current status", "Severity: {{level}}" and `severity.{low,medium,high,critical}`, "In progress", "Closed", "Identity hidden", "Location description", the attachments caption, the home texts (welcome, security report, manual report, your active report). Added in P2 / P4 with the screens that use them.
+
 ### C. Submit
 
 - With no attachments: JSON body (typed `api.request('post', '/me/reports', { body })`).
@@ -246,6 +268,31 @@ Original questions:
 | T9 | **Voice note (last):** record ≤ 60 s, m4a, 5 MB, deletion rules | FR-007 |
 | T10 | Gates, Prism smoke, emulator run (Expo Go for everything except native-only checks), progress entry | — |
 
+## Phases (owner request 2026-12-05)
+
+The tasks above are delivered in phases. Every phase ends with the same gate, and work on the next phase starts only after the owner answers.
+
+**Phase gate (every phase):**
+1. Tests for the phase written first (red), then the code (green).
+2. Checks: `pnpm --filter @istigaba/mobile-citizen typecheck`, ESLint and Prettier on the touched paths, citizen Jest, the `packages/i18n` parity test when i18n changed, `pnpm traceability`.
+3. Prism smoke for the operations the phase uses (`pnpm mock:api`, `PRISM_URL`), where listed.
+4. Emulator check in Expo Go (`start:mock`) for UI phases: ar/RTL and en/LTR, Light and Dark.
+5. A short report to the owner: what was built, test counts, anything that failed or was skipped. Then the question: **commit and push?**
+6. On "yes": a `docs/progress-mobile.md` entry, explicit `git add <paths>`, one commit, `git pull --rebase origin main` (re-run the checks if it brought `packages/*`, `pnpm-lock.yaml` or `eslint.config.js` changes), then `git push origin main`. On "no": fix what the owner asks and repeat the gate.
+
+| Phase | Tasks | Tests (names carry the IDs) | Prism smoke | Emulator | Commit |
+|---|---|---|---|---|---|
+| P0 (done) | T0, T1 | password max 128; i18n parity, `NFR-022` status labels | — | — | `2140a11` (pushed), `e3b4daa` (committed, **not pushed yet**) |
+| P1 | T2: finish the `app.json` plugins (`expo-image-picker`, `expo-location` with neutral English texts; `expo-audio` is in), Jest mocks in `test/setup.ts`, VERSIONS.md rows | existing suites stay green with the new mocks; `npx expo config` resolves all plugins | — | the app still opens | `build(mobile-citizen): add image picker, location and audio modules [FR-007]` |
+| P2 | T3, T4: `services/location` (one-shot), type field, schema, description, address, anonymous, JSON submit, error mapping, routes, tabs, home CTA | FR-008 grouped types; FR-007 required fields; FR-007 JSON body; FR-009 `is_anonymous`; FR-007 location denied; FR-007 422 / `sos_type_not_allowed` / 429 / offline | `listReportTypes`, `createManualReport` (JSON) | create a report with and without GPS; permission denied | `feat(mobile-citizen): manual report form [FR-007,FR-008,FR-009]` |
+| P3 | T5, T6: photo and video attachments, limits, multipart (G1), upload progress | FR-007 attachment limits (6th file, oversize image, non-mp4 video); FR-007 multipart field names | — (Prism does not check multipart bodies) | pick a photo and a video, send | `feat(mobile-citizen): photo and video attachments [FR-007,NFR-013]` |
+| P4 | T7: my reports list and detail | FR-010 list, empty state, next page; FR-010 detail timeline, close reason, attachments metadata; FR-009 anonymous badge | `listMyReports`, `getMyReport` | list, filter, refresh, detail | `feat(mobile-citizen): my reports list and detail [FR-010,FR-009]` |
+| P5 | T8: foreground periodic location | FR-027 runs only with consent while active; stops on revoke, background, 409 | — | consent on/off, background the app | `feat(mobile-citizen): foreground location updates [FR-027]` |
+| P6 | T9: voice note (last) | FR-007 61 s note refused; FR-007 file deleted on cancel, remove, successful submit | — | record, stop at 60 s, remove, send | `feat(mobile-citizen): voice note attachment [FR-007]` |
+| P7 | T10: full gates, full emulator pass, S3 closing entry | the whole citizen, i18n, ui and mobile-auth suites | all four operations | the full flow from the Verification section | `docs: S3 mobile progress [FR-007,FR-008,FR-009,FR-010]` |
+
+This replaces the single commit 3 of the original series: the form (P2) and photo/video (P3) are now two commits, so each one can be tested and pushed on its own.
+
 ## Tests first (red → green), IDs in names
 
 **Jest + RNTL (`apps/mobile-citizen/test/`), with the API, pickers, location and audio mocked:**
@@ -273,11 +320,13 @@ Original questions:
   0. `fix(mobile-auth): cap new passwords at 128 characters [FR-001,NFR-006]` (T0)
   1. `feat(i18n): shared report status labels and mobile report strings [FR-010,NFR-022]`
   2. `build(mobile-citizen): add image picker, location and audio modules [FR-007]` (with `pnpm-lock.yaml` and VERSIONS.md)
-  3. `feat(mobile-citizen): manual report form with photo and video attachments [FR-007,FR-008,FR-009]`
-  4. `feat(mobile-citizen): my reports list and detail [FR-010,FR-009]`
-  5. `feat(mobile-citizen): foreground location updates [FR-027]`
-  6. `feat(mobile-citizen): voice note attachment [FR-007]`
-  7. `docs: S3 mobile progress [FR-007,FR-008,FR-009,FR-010]` (the plan itself was committed on approval)
+  3. `feat(mobile-citizen): manual report form [FR-007,FR-008,FR-009]`
+  4. `feat(mobile-citizen): photo and video attachments [FR-007,NFR-013]`
+  5. `feat(mobile-citizen): my reports list and detail [FR-010,FR-009]`
+  6. `feat(mobile-citizen): foreground location updates [FR-027]`
+  7. `feat(mobile-citizen): voice note attachment [FR-007]`
+  8. `docs: S3 mobile progress [FR-007,FR-008,FR-009,FR-010]` (the plan itself was committed on approval)
+- Each commit is made and pushed only after its phase gate and the owner's "yes" (see "Phases").
 - Commit 1 touches a shared package (`packages/i18n`), so Track A is told about the new `reports.status` block.
 
 ## Risks
