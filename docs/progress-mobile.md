@@ -454,3 +454,33 @@ Not verified: a manual run on a device or emulator (needs an EAS development bui
 ### Next
 
 - P2: report form (types, description, address, current location, anonymous, JSON submit, error mapping), routes, tabs and home.
+
+## 2026-12-06 — S3 mobile P2: manual report form
+
+- Home (`src/components/HomeScreen.tsx`, design 01): welcome + `me.full_name`, "Security report" card (opens step 1 on `البلاغات الأمنية`), "Manual report" row. SOS, AI assistant, alerts and the bell stay hidden (D2). `HomePlaceholder` removed.
+- `features/reports`: `reportsApi` (`listTypes` with `purpose=manual_report`, `create` JSON), `useReportTypes`, `useCreateReport` (invalidates `['my-reports']`), `report.schema.ts`, and `NewReportScreen` with two steps:
+  - step 1 (design 02): types grouped by category, category icon, suggested authority, selected chip filled with a check icon, Continue disabled until a type is picked;
+  - step 2 (design 03): type card with "Change", required description, location card without a map (D3), location description (≤ 255), hide-identity card with the Q3 note when a point is attached, Send.
+  - Errors: 422 fields under their fields, `sos_type_not_allowed` / `report_type_required` under the type, 429 retry time, offline `network_error`. Not queued offline. On success: back to home with "Your report was sent".
+- `src/services/location.ts`: foreground permission (granted / undetermined / denied / blocked), one balanced fix with a 15 s timeout, typed errors. The in-app explanation is shown before the system prompt; blocked shows a message and "Open settings".
+- Route `app/reports/new.tsx`, protected in `AuthGate`.
+- `packages/i18n`: 13 new keys appended to `mobile.reports.home` and `mobile.reports.form` (no existing key changed). Track A is to be told.
+- `packages/ui`: icons `ArrowLeft`, `ArrowRight`, `Car`, `Check`, `Crosshair`, `FileText`, `Flame`, `HeartPulse`, `Pencil`, `Send` added to `icons.ts`.
+- Bug found on the emulator: Prism returned a type with `id: 0` and the form refused it because the schema required a positive id. The contract types `report_type_id` as a plain integer, so the rule was removed (regression test added first).
+
+### Verification
+
+| Check | Result |
+|---|---|
+| citizen / ui typecheck | clean |
+| citizen Jest | 65 passed + 10 skipped (Prism and real-API suites are opt-in) |
+| i18n parity, ESLint, Prettier, traceability | clean |
+| Prism smoke (`PRISM_URL`, `test/reports.prism.test.ts`, Node environment) | 2/2 |
+| Emulator (Pixel_8, Expo Go, mock target, Arabic RTL, light) | home, step 1, step 2, permission explanation, "location unavailable" message, and a sent report (Prism logged `POST /me/reports`, success dialog, back to home) |
+
+- Not checked on the device: a successful GPS fix (the emulator showed Google's "Location Accuracy" consent dialog, which was declined), English and dark mode. Jest covers them.
+- `pnpm start:mock` adds `--dev-client`, so it cannot be combined with `--go`. Expo Go was started with `EXPO_PUBLIC_API_TARGET=mock npx expo start --go --offline --clear`.
+
+### Next
+
+- P3: photo and video attachments (picker with `exif: false`, D-24 limits, multipart G1, upload progress).

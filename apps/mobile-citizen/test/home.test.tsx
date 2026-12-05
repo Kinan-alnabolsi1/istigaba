@@ -1,24 +1,55 @@
 import { colorsFor } from '@istigaba/config';
 import { resources } from '@istigaba/i18n';
 import { ThemeProvider, useTokens } from '@istigaba/ui';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
-import { HomePlaceholder } from '../src/components/HomePlaceholder';
-import { AppProviders } from '../src/components/AppProviders';
+import { HomeScreen } from '../src/components/HomeScreen';
 import { useLanguageStore } from '../src/stores/language.store';
+import { renderApp, resetAll, signInAs } from './fixtures';
 
-describe('NFR-022 mobile-citizen shell', () => {
-  it('NFR-022 renders the citizen shell in Arabic by default and in English after switching', async () => {
-    await render(
-      <AppProviders>
-        <HomePlaceholder />
-      </AppProviders>,
-    );
-    expect(await screen.findByText(resources.ar.apps.citizen)).toBeTruthy();
-    expect(screen.getByText(resources.ar.common.foundationReady)).toBeTruthy();
+const mockRouter = { push: jest.fn(), back: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+
+const ar = resources.ar.mobile.reports.home;
+const en = resources.en.mobile.reports.home;
+
+beforeEach(async () => {
+  await resetAll();
+  mockRouter.push.mockClear();
+  await signInAs('Citizen');
+});
+
+describe('mobile-citizen home', () => {
+  it('FR-007 home greets the citizen and opens the manual report', async () => {
+    await renderApp(<HomeScreen />);
+
+    expect(await screen.findByText(ar.welcome)).toBeTruthy();
+    expect(await screen.findByText('Sara Ahmad')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: ar.manualTitle }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/reports/new');
+  });
+
+  it('FR-008 the security report card opens the type step on the security category', async () => {
+    await renderApp(<HomeScreen />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: ar.securityTitle }));
+
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/reports/new',
+      params: { focus: 'security' },
+    });
+  });
+
+  it('NFR-022 home shows no entry for later slices (SOS, AI assistant, alerts) and switches to English', async () => {
+    await renderApp(<HomeScreen />);
+    await screen.findByText(ar.welcome);
+
+    expect(screen.queryByText('SOS')).toBeNull();
 
     await act(async () => useLanguageStore.getState().setLanguage('en'));
-    expect(await screen.findByText(resources.en.apps.citizen)).toBeTruthy();
+    expect(await screen.findByText(en.manualTitle)).toBeTruthy();
+    expect(screen.getByText(en.securityBody)).toBeTruthy();
   });
 
   it('NFR-022 ThemeProvider exposes the dark tokens when dark is chosen', async () => {
