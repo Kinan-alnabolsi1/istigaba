@@ -16,6 +16,12 @@ every diff by hand. Ownership rules are in root `CLAUDE.md` §12. This document 
 | Integration | `.claude/commands/sync-track-a.md` (`/sync-track-a`) | A writes, B runs | Analyses the changes and updates **Track B files only** |
 | Environments | `docs/engineering/API_ENVIRONMENTS.md` | A | Prism mock vs real Laravel API |
 
+## Track A: start a Codex session
+
+Start in the primary checkout on `main`. The root `AGENTS.md` directs Codex to `CLAUDE.md`, the clone's `CLAUDE.local.md`, and the rules for each app in scope. Confirm Track A and read the approved plan and Track A progress log before implementation. Use the same plan approval, testing, Git, and handoff requirements below.
+
+Use `pnpm sync:status` to inspect relevant changes without updating the sync marker. Track B continues to use Claude Code's SessionStart notice and `/sync-track-a`.
+
 ## Track A: every time a contract or shared package changes
 
 1. Contract change (needs explicit approval):
@@ -60,13 +66,14 @@ every diff by hand. Ownership rules are in root `CLAUDE.md` §12. This document 
 - **State.** One local file, `<git common dir>/istigaba-track-sync.json`, holds `lastSynced` (set by `/sync-track-a` after green checks, or by `pnpm sync:mark`) and `lastNotifiedHead`.
   - The file sits inside `.git/`, so it is never committed.
   - It is shared by all worktrees of the clone.
+  - `pnpm sync:status` reads the marker. The SessionStart hook sets `lastNotifiedHead` when it emits a notice. The `mark` subcommand advances `lastSynced` after a completed integration or when invoked manually through `pnpm sync:mark`.
 - **Which track.** The hook acts only when `ISTIGABA_TRACK=B` is set, or `CLAUDE.local.md` contains `Active developer track on this machine: **Track B**`. On Track A, or when the track is unknown, it prints nothing.
 - **What counts as relevant:** `scripts/track-sync/lib.mjs` `WATCHED`. That covers `docs/api/`, `packages/{api-types,api-client,config,i18n}/`, `docs/plans/` (except `*-mobile.md`), `docs/engineering/`, `docs/progress.md`, `docs/srs.md`, the ERD, root `CLAUDE.md`, tooling, the lockfile and CI. Track B's own paths never count.
 - **Notifies at most once per HEAD.** It stays silent when nothing relevant changed since the baseline. It asks for a first sync when no baseline exists, and for a new one when the baseline left the history.
 - **When it runs.** Claude Code has no "after git pull" event. The hook runs when a session starts, resumes, clears or compacts.
   - A pull made in a terminal during a running session is detected at the next session start.
   - You can run `/sync-track-a` at any time without waiting for the notice.
-- **What it does not do.** The hook only reads git and prints a notice. It cannot understand or integrate code. All analysis and edits happen in `/sync-track-a`, under its ownership rules, and are reviewed by the developer.
+- **Integration.** The hook reads Git state, records the notification marker, and emits a notice. `/sync-track-a` handles analysis and edits under its ownership rules, with developer review.
 - **Prerequisites.**
   - Node on `PATH`. The hook command uses `$CLAUDE_PROJECT_DIR`, so Claude Code must run hooks through Git Bash (the project default on Windows).
   - The hook comes from the shared `.claude/settings.json`, which Claude Code applies only after the developer trusts the project folder.

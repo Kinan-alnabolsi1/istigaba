@@ -49,3 +49,26 @@ Contract, shared packages, tooling and docs go in separate commits (CLAUDE.md §
 5. `docs: contract notes for Track B, sync and environment guides [track-sync]`.
 
 Tell Track B after the push.
+
+## Codex onboarding for Track A
+
+The owner approved this tooling change on 2026-12-06. Track A uses Codex and Track B continues to use Claude Code. Both tracks work on the shared `main` branch under `CLAUDE.md` §12, including its ownership rules and the scoped exceptions approved in the existing plans.
+
+- Replace the imported root `AGENTS.md` with a short entry point that directs Codex to the canonical `CLAUDE.md`, the clone's `CLAUDE.local.md`, the applicable app rules, and the current plan and progress log.
+- Document Track A startup and the distinction between the read-only status command, the notification marker, and the completed-sync baseline in `docs/engineering/TRACK_SYNC.md`.
+- Keep the imported Codex hook in a verified local quarantine outside the repository. Copy the historical worktree hooks to the backup and leave those checkouts intact.
+
+The migration diff is limited to `AGENTS.md`, this plan, and `docs/engineering/TRACK_SYNC.md`. The existing Claude Code `/sync-track-a` command and hook continue to serve Track B.
+
+### Acceptance checks
+
+- Verify that `main` advanced to the reviewed commit, the audit-log edit was restored unstaged, and the migration diff contains only the approved paths.
+- Check Markdown and diff integrity, run the existing track-sync tests, verify that `pnpm sync:status` leaves the sync marker unchanged, and verify the preserved Claude Code files, contract, app files, and progress logs.
+- In fresh Codex sessions at the root and in a Track A app, verify instruction discovery, track recognition, and context reconstruction from the repository. Use read-only scenarios to verify the stop conditions for ownership conflicts, protected paths, and shared-contract changes, along with the plan approval, TDD, validation, and Git rules.
+- Confirm the SessionStart notice and `/sync-track-a` in a real Claude Code session on Track B using an agreed baseline or fixture. Record local validation and Track B runtime validation independently.
+
+### Runtime validation for the initial rollout
+
+- **Root-level Codex startup — PASS.** The owner verified a fresh session started from the repository root.
+- **Independent app-directory startup — PARTIAL PASS, accepted for the initial rollout.** Codex discovered and interpreted `apps/web-admin/CLAUDE.md` in a session started from the repository root. Starting a fresh session directly in `apps/web-admin` remains unverified.
+- **Track B Claude Code runtime — PENDING.** Track B will verify the SessionStart notice and `/sync-track-a` on the teammate's installation.
