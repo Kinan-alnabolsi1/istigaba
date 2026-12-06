@@ -39,8 +39,10 @@ export function SwitchRow({
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
-        trackColor={{ false: tokens.input, true: tokens.primary }}
-        thumbColor={tokens.card}
+        // DESIGN_TOKENS.md: track `toggle-off` / `toggle-on`, thumb #FFFFFF in both modes
+        // (`text-on-chrome` is #FFFFFF in both). A card-coloured thumb vanished on dark cards.
+        trackColor={{ false: tokens['toggle-off'], true: tokens['toggle-on'] }}
+        thumbColor={tokens['text-on-chrome']}
       />
     </View>
   );

@@ -31,8 +31,9 @@ export function LocationConsentRow({ value }: { value: boolean }) {
           value={shown}
           onValueChange={(next) => consent.mutate(next)}
           disabled={consent.isPending}
-          trackColor={{ false: tokens.input, true: tokens.primary }}
-          thumbColor={tokens.card}
+          // Same switch colours as the packages/ui SwitchRow (DESIGN_TOKENS.md toggle tokens).
+          trackColor={{ false: tokens['toggle-off'], true: tokens['toggle-on'] }}
+          thumbColor={tokens['text-on-chrome']}
         />
       }
     />

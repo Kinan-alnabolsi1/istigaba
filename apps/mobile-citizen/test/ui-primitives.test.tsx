@@ -1,5 +1,6 @@
 // packages/ui form primitives are exercised here (the package has no test runner of its own).
-import { Button, ChoiceGroup, TextField, ThemeProvider } from '@istigaba/ui';
+import { colorsFor } from '@istigaba/config';
+import { Button, ChoiceGroup, SwitchRow, TextField, ThemeProvider } from '@istigaba/ui';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
@@ -66,4 +67,26 @@ describe('NFR-022 mobile form primitives', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Dark' }));
     expect(onChange).toHaveBeenCalledWith('dark');
   });
+
+  // DESIGN_TOKENS.md §5.3: switch track `toggle-off` / `toggle-on`, thumb #FFFFFF in both modes.
+  // A card-coloured thumb disappears on a dark card when the switch is off.
+  it.each(['light', 'dark'] as const)(
+    'NFR-022 SwitchRow uses the toggle tokens and a white thumb in %s mode',
+    async (scheme) => {
+      const tokens = colorsFor(scheme, 'citizen');
+      await render(
+        <ThemeProvider preference={scheme} app="citizen" lang="ar">
+          <SwitchRow label="Hide my identity" value={false} onValueChange={jest.fn()} />
+        </ThemeProvider>,
+      );
+
+      // Jest renders the iOS switch: trackColor.true → onTintColor, trackColor.false → tintColor,
+      // thumbColor → thumbTintColor.
+      const toggle = screen.getByRole('switch', { name: 'Hide my identity' });
+      expect(toggle.props.accessibilityState.checked).toBe(false);
+      expect(toggle.props.tintColor).toBe(tokens['toggle-off']);
+      expect(toggle.props.onTintColor).toBe(tokens['toggle-on']);
+      expect(toggle.props.thumbTintColor).toBe('#FFFFFF');
+    },
+  );
 });

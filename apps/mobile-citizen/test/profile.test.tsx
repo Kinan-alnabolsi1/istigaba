@@ -1,3 +1,4 @@
+import { colorsFor } from '@istigaba/config';
 import { resources } from '@istigaba/i18n';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -65,6 +66,20 @@ describe('mobile-citizen profile', () => {
     await fireEvent(await screen.findByTestId('location-consent'), 'valueChange', true);
 
     await waitFor(() => expect(consent).toHaveBeenCalledWith(true));
+  });
+
+  it('NFR-022 the location consent switch uses the toggle tokens and a white thumb in Dark mode', async () => {
+    await signInAs('Citizen');
+    await act(async () => useThemeStore.getState().setPreference('dark'));
+    await renderApp(<ProfileScreen />);
+
+    const toggle = await screen.findByTestId('location-consent');
+    const dark = colorsFor('dark', 'citizen');
+    // Jest renders the iOS switch: trackColor.false/true → tintColor/onTintColor, thumbColor →
+    // thumbTintColor.
+    expect(toggle.props.tintColor).toBe(dark['toggle-off']);
+    expect(toggle.props.onTintColor).toBe(dark['toggle-on']);
+    expect(toggle.props.thumbTintColor).toBe('#FFFFFF');
   });
 
   it('NFR-022 profile renders in Dark mode and in English (LTR)', async () => {
