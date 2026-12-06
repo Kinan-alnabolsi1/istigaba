@@ -1,6 +1,6 @@
 # mobile-field design pages
 
-Owner-provided mockups from the field-unit UI/UX PDF ("Estijaba — UI UX-field-unit", 22 pages: 1–11 Arabic, 12–22 English). Each exported page has an English (`.en.png`, layout reference) and an Arabic (`.ar.png`, RTL and Arabic copy) version. Light mode only: dark mode uses the dark values in `docs/design/DESIGN_TOKENS.md`.
+Owner-provided mockups from the field-unit UI/UX PDF ("Istigaba — UI UX-field-unit", 22 pages: 1–11 Arabic, 12–22 English). Each exported page has an English (`.en.png`, layout reference) and an Arabic (`.ar.png`, RTL and Arabic copy) version. Light mode only: dark mode uses the dark values in `docs/design/DESIGN_TOKENS.md`.
 
 File numbers follow the Arabic page number in the PDF, so pages exported in later slices keep their place.
 
