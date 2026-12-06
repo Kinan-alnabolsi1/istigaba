@@ -17,4 +17,6 @@ Pages 06–07 were exported (2026-12-06) from the original citizen mockup PDF: p
 
 Page 08 was exported (2026-12-06) from the same PDF: page 13 (ar) and page 29 (en), rendered at 1x. Page 01 (home) also shows the S6 notification bell with its unread badge (top end of the header).
 
+S7 (assignments and field missions) adds no citizen page: the original citizen PDF has no S7-only screen. The mission statuses the field unit sets ("Unit en route", "On site", "Mission completed") already appear on pages 01 (active report card), 04 (report cards), 05 (status timeline) and 08 (notification rows), reused as they are (`docs/plans/S7-mobile.md` §7).
+
 How each page is used is in `docs/plans/S3-mobile.md` (01–05, section "Design pages"), `docs/plans/S5-mobile.md` (01, 04, 05, 06, 07) and `docs/plans/S6-mobile.md` (01 bell, 05, 08).

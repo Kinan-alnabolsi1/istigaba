@@ -1194,3 +1194,35 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `apps/mobile-field/app/(tabs)/notifications.tsx`; `apps/mobile-field/src/features/notifications/{api/notifications.api.ts,hooks/useNotifications.ts,hooks/useDayTime.ts,components/NotificationRow.tsx,components/NotificationIcon.tsx,screens/NotificationsScreen.tsx,textDirection.ts}`; `apps/mobile-field/src/lib/{dates.ts,foregroundRefetch.ts}`; `apps/mobile-field/test/{notifications.test.tsx,notifications.prism.test.ts}`.
 - Modified: `apps/mobile-field/app/(tabs)/_layout.tsx`, `src/components/AppBar.tsx`, `src/components/AppProviders.tsx`, `src/features/notifications/index.ts`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
 - Proposed commits (on approval): `feat(i18n): mobile field notification strings [FR-011,NFR-022]`, `feat(mobile-field): notification centre [FR-011,NFR-013]`. The `packages/i18n` change is announced to Track A.
+
+## 2026-12-07 — S7 mobile P0: design pages and plan (uncommitted)
+
+- Sync: `git fetch` showed `main` = `origin/main` (0/0) at `cf5ea00`. The last Track A commit is still `fd3c083` (synced in S6 P3); the later i18n commit `ed90455` is Track B's own. `/sync-track-a` was not needed.
+- S6: still **suspended at P3**, waiting for Track A on RT-G1, RT-G2, RT-G3 and N-G7 (no answer in the repo; all open). Nothing in S6 was changed.
+- Scope (from `docs/plans/SLICES.md` S7 and `/field/*` in `openapi.yaml`): the field app only (missions, three transitions, field action report, unit availability and location). No new citizen feature; citizen gets regression checks only.
+- Plan `docs/plans/S7-mobile.md` **approved by the owner** with the recommended answers to Q1–Q13. Packages `expo-location` ~57.0.24 and `expo-image-picker` ~57.0.22 approved for `mobile-field`, to be installed at the start of P5a and P4 (nothing installed, `VERSIONS.md` unchanged).
+- Phases: P1 → P2 → P3 → P4 → P5a → P8a on Prism; P5b waits for S7-G1, P6 for N-G4 (Q12 fallback approved), P7 for RT-G1..G3 and S6 P4; P8b closes the slice.
+
+### Design pages
+
+- Exported from the field-unit PDF, pages 2–9 (ar) and 13–20 (en), at 1x (488 × 1055) with the built-in Windows PDF renderer (a re-render of page 10/21 is byte-identical to the S6 files): `apps/mobile-field/design/{02-missions,03-mission-assigned,04-mission-en-route,05-mission-on-site,06-field-action-report,07-mission-completed,08-mission-history,09-unit}.{ar,en}.png`. No existing file replaced.
+- `apps/mobile-field/design/INDEX.md`: rows 02–09 added, row 10 kept. `apps/mobile-citizen/design/INDEX.md`: one note that S7 adds no citizen page (statuses already on 01, 04, 05, 08).
+- The citizen PDF (32 pages) was checked on a contact sheet: no S7-only screen.
+
+### Track A requests (new, approved to send; all open)
+
+- S7-G1 field read of the own unit state; S7-G2 incomplete `getFieldAssignment` example; S7-G3 `active=false` and list order; S7-G4 `completed_at`/`cancelled_at` in `FieldAssignmentSummary`; S7-G5 reassignment vs early-close cause; S7-G6 unit informed on early close (D-03); S7-G7 field action attachment limits, `action_taken` max length, rate limit; S7-G8 voice duration; S7-G9 `/field/*` backend. Details in the plan §6.2.
+
+### Verification
+
+- Only allowed files changed (design PNGs, two `INDEX.md`, the plan, this entry). No code, `package.json`, lockfile, contract or Track A file touched. Every design reference in the plan and the field `INDEX.md` resolves to an existing file.
+
+### Next
+
+- P1 (tabs and missions list, FR-031) on Prism.
+
+### Files
+
+- Created: `docs/plans/S7-mobile.md`; the 16 PNGs above.
+- Modified: `apps/mobile-field/design/INDEX.md`, `apps/mobile-citizen/design/INDEX.md`, `docs/progress-mobile.md` (this entry).
+- Proposed commit (on approval): `docs(mobile): S7 design pages and plan [FR-021,FR-031,FR-032,FR-033]`.
