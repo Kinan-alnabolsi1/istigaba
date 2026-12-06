@@ -71,4 +71,4 @@ The migration diff is limited to `AGENTS.md`, this plan, and `docs/engineering/T
 
 - **Root-level Codex startup — PASS.** The owner verified a fresh session started from the repository root.
 - **Independent app-directory startup — PARTIAL PASS, accepted for the initial rollout.** Codex discovered and interpreted `apps/web-admin/CLAUDE.md` in a session started from the repository root. Starting a fresh session directly in `apps/web-admin` remains unverified.
-- **Track B Claude Code runtime — PENDING.** Track B will verify the SessionStart notice and `/sync-track-a` on the teammate's installation.
+- **Track B Claude Code runtime — DONE.** The Track B developer confirmed the SessionStart notice, successful `/sync-track-a` completion, and a valid recorded baseline at `9d33d6a`. All executed Track B checks passed. Integration tests requiring an unavailable Prism mock or real API target were skipped. [Track B rollout evidence](../engineering/TRACK_SYNC.md#track-b-rollout-evidence)

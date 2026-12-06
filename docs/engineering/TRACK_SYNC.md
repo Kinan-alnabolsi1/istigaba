@@ -61,6 +61,31 @@ Use `pnpm sync:status` to inspect relevant changes without updating the sync mar
 
 `pnpm sync:status` prints the same change summary without Claude. `pnpm sync:mark [ref]` records a baseline by hand.
 
+### Track B rollout evidence
+
+The Track B developer verified that the Claude Code SessionStart notice appeared and `/sync-track-a` completed successfully. All executed Track B checks passed. The run required no Track B application edits and found no compatibility issues. Some integration tests were skipped because neither Prism nor the real API was running.
+
+The Track B developer supplied the following fields from `pnpm sync:status --json` on the teammate's clone.
+
+```json
+{
+  "track": "B",
+  "branch": "main",
+  "upstream": "origin/main",
+  "behindUpstream": 0,
+  "head": "9d33d6aefbc40c7ec09ceb305f261e9340c24638",
+  "baseline": "9d33d6aefbc40c7ec09ceb305f261e9340c24638",
+  "baselineSource": "marker",
+  "baselineValid": true,
+  "commits": []
+}
+```
+
+The output confirms that the valid recorded baseline matched Track B's `HEAD` at the time of verification. Other Claude Code runtime scenarios remain unverified.
+
+- **Independently verified on GitHub.** `9d33d6a` corrected the retired product name in the field app's design index. All four CI jobs passed at that commit, and the JS job log shows `tooling/brand-name.test.mjs` passed for NFR-022. [Naming correction](https://github.com/Kinan-alnabolsi1/istigaba/commit/9d33d6aefbc40c7ec09ceb305f261e9340c24638) · [CI results](https://github.com/Kinan-alnabolsi1/istigaba/actions/runs/47693411019) · [JS test log](https://github.com/Kinan-alnabolsi1/istigaba/actions/runs/47693411019/job/146220824283)
+- **Verified in Git.** The shared Claude Code configuration, `/sync-track-a` command, and `scripts/track-sync/` match the versions before the migration.
+
 ## Change detection: how it works and its limits
 
 - **State.** One local file, `<git common dir>/istigaba-track-sync.json`, holds `lastSynced` (set by `/sync-track-a` after green checks, or by `pnpm sync:mark`) and `lastNotifiedHead`.
