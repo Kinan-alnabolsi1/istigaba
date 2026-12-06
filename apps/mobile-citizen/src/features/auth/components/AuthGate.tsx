@@ -57,6 +57,8 @@ export function AuthGate({ onReady }: { onReady: () => void }) {
         <Stack.Screen name="sos/index" options={{ animation: 'fade' }} />
         {/* S5 P3: replaces the countdown after a send, so Back never returns to it. */}
         <Stack.Screen name="sos/sent/[id]" />
+        {/* S6: notification centre (FR-011); opened from the home bell in S6 P2. */}
+        <Stack.Screen name="notifications" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

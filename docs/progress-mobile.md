@@ -1025,3 +1025,62 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 
 - Track B code: complete for FR-006 against Prism; all gates green.
 - **S5 is not closed:** S5-G1..G4 are open (Track A); the GPS-available case was only partly seen on the device; no real-backend run. Proposed commits on approval: `fix(mobile-citizen): theme status bar and sent-screen back after SOS [FR-006,NFR-022]`, then `docs: S5 mobile progress [FR-006]`.
+
+## 2026-12-06 — S6 mobile P1: citizen notification centre (FR-011, FR-038) (uncommitted)
+
+- Sync: `git fetch` brought nothing; `main` = `origin/main` (`7935074`), clean tree at the start. The session-start hook flagged two commits since `b22c645` (`2cccc7f` i18n, `b1b8b61` lockfile); both, like every commit after `b22c645`, are this track's own S5 commits. No Track A commit, so `/sync-track-a` was not run.
+- Scope: plan `docs/plans/S6-mobile.md` §7 P1 only (decisions Q4, Q5, Q8, Q9, Q10). No bell, badge, foreground refetch (P2), field app (P3) or realtime (P4/P5). No contract, Track A file or package change.
+
+### Built
+
+- `features/notifications`: `api/notifications.api.ts` (`listMyNotifications`, `markNotificationRead`, `markAllNotificationsRead`; 204 → `undefined`), `hooks/useNotifications.ts` (infinite list under `['notifications','list']`, 20 per page; optimistic mark read / mark all read with rollback, then a non-blocking invalidation of `['notifications']`; `meta.unread_count` lowered optimistically), `components/NotificationRow.tsx`, `components/NotificationIcon.tsx`, `screens/NotificationsScreen.tsx`, `textDirection.ts`.
+- Route `app/notifications.tsx`, registered in `AuthGate` (signed-in only). No entry point until the P2 bell; reachable today by deep link (`exp://…/--/notifications`).
+- Tap (Q5): an unread row is marked read (fire and forget); a row with `report_id` opens `/reports/[id]` at once; a row without one stays on the list and shows an in-app info callout (`FormMessage`, not a native `Alert`). A failed mark read restores the dot and never blocks opening; a 404 refetches the list.
+- Mark all read: disabled while nothing is unread (`meta.unread_count`, or the loaded rows when the count is missing) and while pending; on failure the dots come back and a localized error shows.
+- Text (Q8): `title` and `body` are rendered exactly as returned (no trim, no translation); `writingDirection` from the first strong character, laid out from the UI start edge (`text-start`). A null or blank body draws no line.
+- Unread (Q10): dot (`--link`) + `surface-raised` background + "unread" in the row's accessible name; read rows on `--background`. Each row is one button (title, body, time, unread).
+- Icons by type (design 08, plan §5.1): `status_update` clock, `assignment` document, `closure` check-circle (muted tile), `geographic_alert` triangle (danger tint). Decorative (hidden from screen readers).
+- Times: "Today 22:47" / "12 Nov 14:20" (Latin digits) through a new `dayTime` in `my-reports` `useReportDates` (exported through the my-reports index, which the row imports).
+- `BackHeader` gained an optional `action` slot (used for "Mark all read"); existing callers unchanged.
+- `packages/ui` `icons.ts`: `Bell` (empty state), `CircleCheck`, `Clock`. `packages/i18n`: new `mobile.notifications.*` keys in ar and en (append only): `title`, `markAllRead`, `markAllFailed`, `unread`, `emptyTitle`, `emptyBody`, `loadError`, `loadingMore`, `noReport`. The bell label, plural count and "9+" keys are left for P2.
+
+### No design, needs review
+
+- Empty state (bell tile + title + body), first load ("Loading…"), load error with retry, next-page text, the gentle notice and the mark-all-read failure callout (both at the top of the list), the disabled "Mark all read" colour (`text-disabled`).
+
+### Differences from page 08
+
+- Mockup rows come from later slices or real data; Prism returns one read `status_update` row with placeholder text ("string", 2019 date), so unread rows, the dot and the `surface-raised` background were only checked in tests, not on the device.
+- Notification text is shown as stored by the server (§5.5, N-G1).
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `npx jest test/notifications.test.tsx --forceExit` (in `apps/mobile-citizen`), before any code | suite failed: `Cannot find module '../src/features/notifications/api/notifications.api'` |
+| Green | same command | 18/18 |
+| Mutation | rollback removed from `onError`; `writingDirection` removed from the title | after hanging the post-failure refetch in the two failure tests, both rollback tests fail; the direction test fails. Restored. The stricter test also exposed a real defect: `onSettled` returned the invalidation promise, so a slow refetch kept the mutation pending (error not shown, "Mark all read" disabled). Fixed: the invalidation is no longer awaited |
+| Citizen Jest + Prism smoke | `PRISM_URL=http://127.0.0.1:4010 npx jest --forceExit` (in `apps/mobile-citizen`) | 34 suites passed, 1 skipped; 351 passed, 8 skipped (opt-in real API); 21 new (18 + 3 Prism) |
+| Re-run after formatting | `PRISM_URL=… npx jest test/notifications.test.tsx test/notifications.prism.test.ts test/my-reports.test.tsx test/sos-sent-screen.test.tsx --forceExit` | 4 suites, 52 passed |
+| Prism smoke | `test/notifications.prism.test.ts` against the owner's Prism (4010) | 3/3: list (with `meta.unread_count`), mark read 204, mark all read 204 |
+| Field Jest | `npx jest --forceExit` (in `apps/mobile-field`) | 24 passed, 4 skipped (unchanged; `packages/ui` icons added) |
+| i18n | `pnpm --filter @istigaba/i18n test` | 8/8 (parity) |
+| mobile-auth | `pnpm --filter @istigaba/mobile-auth test` | 55 passed, 16 skipped |
+| tsc | `pnpm --filter mobile-citizen typecheck`; `@istigaba/ui`, `@istigaba/i18n`, `mobile-field` typecheck | clean (one `InfiniteData` page-param type error fixed first) |
+| ESLint | `npx eslint <touched paths>`; `pnpm lint` (whole repo) | clean, after a regex with raw non-ASCII characters (`no-irregular-whitespace`) was rewritten with `\u` escapes |
+| Prettier | `npx prettier --check <touched paths>`; part of `pnpm lint` | clean (3 files formatted with `--write` first) |
+| Traceability | `pnpm traceability` | exit 0; FR-011 and FR-038 list `notifications.test.tsx` and `notifications.prism.test.ts`; NFR-022 lists `notifications.test.tsx` |
+
+- Emulator (owner's Expo Go + Metro 8081 + Prism, reused; nothing restarted): opened by deep link. Arabic / Light: RTL header (back arrow on the right, title at the start, "تعليم الكل كمقروء" on the end side, disabled because Prism sends no unread row), round clock tile, read row on the page background, time "24 آب 2019 14:15". Android Back returned to home. Dark and English **not verified on the device**: the app's saved theme is not "system" (the system night mode did not change it) and switching theme or language in the app would have changed the owner's saved preferences.
+- Jest prints "a worker process has failed to exit gracefully" on the full citizen run (with `--forceExit`), as in earlier phases.
+
+### Open
+
+- N-G1 (text language), N-G2 (`unread_count` optional), N-G3 (mark read semantics), N-G5 (backend): unchanged, Track A. Real-API run waits for the S6 backend.
+- Screen focus refetch: the screen fetches on every open (stack push); refetch on app foreground is P2 (`focusManager` + `AppState`).
+
+### Files
+
+- Created: `apps/mobile-citizen/app/notifications.tsx`; `apps/mobile-citizen/src/features/notifications/{api/notifications.api.ts,hooks/useNotifications.ts,components/NotificationRow.tsx,components/NotificationIcon.tsx,screens/NotificationsScreen.tsx,textDirection.ts}`; `apps/mobile-citizen/test/notifications.test.tsx`, `apps/mobile-citizen/test/notifications.prism.test.ts`.
+- Modified: `apps/mobile-citizen/src/features/notifications/index.ts`, `src/features/auth/components/AuthGate.tsx`, `src/components/BackHeader.tsx`, `src/features/my-reports/hooks/useReportDates.ts`; `packages/ui/src/icons.ts`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
+- Proposed commits (on approval): `feat(i18n): mobile notification strings [FR-011,NFR-022]`, `feat(mobile-citizen): notification centre [FR-011,FR-038]`. The `packages/i18n` and `packages/ui` changes are announced to Track A with N-G1..G7.

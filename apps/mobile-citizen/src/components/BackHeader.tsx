@@ -1,5 +1,7 @@
-// Stack screen header: back arrow (mirrored for RTL), title, optional subtitle and trailing text.
+// Stack screen header: back arrow (mirrored for RTL), title, optional subtitle, trailing text or a
+// trailing action (e.g. "Mark all read" on notifications).
 import { ArrowLeft, ArrowRight, Text, useLang, useTokens } from '@istigaba/ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +12,7 @@ export function BackHeader({
   trailing,
   trailingLabel,
   backLabel,
+  action,
   onBack,
 }: {
   title: string;
@@ -19,6 +22,8 @@ export function BackHeader({
   trailingLabel?: string | undefined;
   /** Accessible name of the arrow when it does more than go back (e.g. "Back to home"). */
   backLabel?: string | undefined;
+  /** A control at the end of the bar (a button), in place of trailing text. */
+  action?: ReactNode;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
@@ -62,6 +67,7 @@ export function BackHeader({
             {trailing}
           </Text>
         ) : null}
+        {action}
       </View>
     </SafeAreaView>
   );
