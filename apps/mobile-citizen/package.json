@@ -12,7 +12,8 @@
     "android:api": "node scripts/start-target.mjs api --android",
     "export": "expo export --platform android --output-dir dist",
     "test": "jest",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "routes:types": "node scripts/generate-route-types.mjs",
+    "typecheck": "pnpm run routes:types && tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@expo-google-fonts/ibm-plex-sans-arabic": "0.4.2",

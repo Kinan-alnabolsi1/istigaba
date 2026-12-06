@@ -1226,3 +1226,37 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `docs/plans/S7-mobile.md`; the 16 PNGs above.
 - Modified: `apps/mobile-field/design/INDEX.md`, `apps/mobile-citizen/design/INDEX.md`, `docs/progress-mobile.md` (this entry).
 - Proposed commit (on approval): `docs(mobile): S7 design pages and plan [FR-021,FR-031,FR-032,FR-033]`.
+
+## 2026-12-07 — Tooling: Expo Router route types generated before typecheck (uncommitted)
+
+- Cause (found while checking Track A's S2 Part C report): `.expo/types/router.d.ts` is git-ignored and only written by `expo start` or `expo customize tsconfig.json`. A copy older than the pulled routes made `tsc` fail on valid hrefs (Track A: 12 errors on `/reports/new`, `/register`, `/notifications`). On a clean checkout (CI) the file is missing, `Href` falls back to `string` and hrefs were **not checked at all**. Owner approved the fix below.
+- `routes:types` script in both apps runs `scripts/generate-route-types.mjs`; `typecheck` is now `pnpm run routes:types && tsc --noEmit -p tsconfig.json` (tsc options unchanged). The script deletes the old file, runs `expo customize tsconfig.json` (no Metro, stdin closed) and fails unless the new file declares every route file under `app/` (layouts and `+` files excluded).
+- Why a wrapper and not plain `expo customize`: Expo writes the file on a 1 s debounce and only logs generator errors. With a route conflict (`app/dup.tsx` + `app/dup.jsx`) plain `expo customize` exits 0 and leaves an empty 767-byte declaration file.
+- No new dependency. The two scripts are identical (like `start-target.mjs`). No Track A file, CI workflow or contract changed. Root CI (`pnpm typecheck` = `pnpm -r --if-present typecheck`) runs the new step with no CI change.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Clean checkout (throwaway `git worktree`, no `.expo`, no `.env`, `CI=true`, stdin closed, `pnpm install --frozen-lockfile --offline`) | citizen 12 routes, field 6 routes generated (all route files); typecheck exit 0; ~12 s per app; process exits by itself (no Metro) |
+| Tracked files after generation | none changed (`tsconfig.json`, `.gitignore` untouched; `expo-env.d.ts` is ignored) |
+| Repeatable | two runs give byte-identical `router.d.ts` |
+| Failure: route conflict | `routes:types` exit 1 (missing routes listed), old file removed, `tsc` not run; `typecheck` exit 1 |
+| Failure: `expo customize` errors (invalid `app.json`) | `routes:types` exit 1 |
+| Route probe, clean state (temporary `src/route-probe.ts`, deleted) | citizen: `/reports/new` and `{ pathname: '/reports/[id]', params: { id: '42' } }` pass; `/report/new` (TS2322) and `/profile/delete` (TS2820) fail. Field: `/notifications`, `/profile/edit` pass; `/reports/does-not-exist` fails. Old script (plain tsc, no types) accepted all of them |
+| Root `pnpm typecheck` | exit 0 (all packages and apps) |
+| `pnpm --filter mobile-citizen typecheck` / `mobile-field` | exit 0 / exit 0 |
+| Jest | citizen 33 suites, 353 passed, 16 skipped; field 9 suites, 44 passed, 7 skipped (opt-in Prism / real-API suites) |
+| ESLint, Prettier (both apps) | clean |
+
+- Note: in citizen `/reports/does-not-exist` is a **valid** href (`app/reports/[id].tsx`), so the citizen probe uses paths that match no route.
+
+### Open
+
+- Track A to be told: after this commit, `pnpm typecheck` regenerates the mobile route types itself; no manual step after a pull.
+
+### Files
+
+- Created: `apps/mobile-citizen/scripts/generate-route-types.mjs`, `apps/mobile-field/scripts/generate-route-types.mjs`.
+- Modified: `apps/mobile-citizen/package.json`, `apps/mobile-field/package.json`, `docs/progress-mobile.md` (this entry).
+- Proposed commit (on approval): `build(mobile): generate Expo Router route types before typecheck [NFR-022]`.
