@@ -9,5 +9,9 @@ Owner-provided mockups (2026-12-05). Each page has an English (`.en.png`, layout
 | 03 | `03-new-report` | S3 | New report, step 2 of 2: type card, description, location, location description, attachments, hide identity, send. The map waits for an EAS dev build. |
 | 04 | `04-my-reports` | S3 | My reports: All / In progress / Closed filter, report cards. The Alerts tab comes in S10. |
 | 05 | `05-report-tracking` | S3 | Report tracking: summary card, status timeline. The chat button comes in S9. |
+| 06 | `06-sos-countdown` | S5 | SOS countdown: "SOS" label, heading, countdown ring and digit, location panel ("Location found" state), identity and severity note, "Cancel request" button and its footnote. |
+| 07 | `07-sos-sent` | S5 | SOS sent: back header, success mark, summary card (type, short id, severity, status, time), location card, "Track report status". The map waits for an EAS dev build; the chat button comes in S9. |
 
-How each page is used in S3 is in `docs/plans/S3-mobile.md`, section "Design pages".
+Pages 06–07 were exported (2026-12-06) from the original citizen mockup PDF: pages 4–5 (ar) and 20–21 (en), rendered at 1x.
+
+How each page is used is in `docs/plans/S3-mobile.md` (01–05, section "Design pages") and `docs/plans/S5-mobile.md` (01, 04, 05, 06, 07).
