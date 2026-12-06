@@ -748,3 +748,84 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 ### Next
 
 - P2: `features/sos` API and settings hooks, routes, the countdown flow and screen (page 06).
+
+## 2026-12-06 — S5 mobile P2: settings, SOS API, route, countdown flow and screen (uncommitted)
+
+- Sync: `HEAD` = `origin/main` (`2cccc7f`), clean tree. The 5 commits after `b22c645` are this track's own S5 P0/P1 commits (same author; `mobile.*` i18n keys, `expo-crypto` lockfile row, plan), so `/sync-track-a` was not run.
+- Scope: plan tasks T3, T4, T5 only. No P3 work (sent screen, error panels, retry) and no P4 work (home banner, tracking line). Q1–Q7 and the plan are unchanged.
+
+### Done
+
+- **Settings (T3, Q2):** `usePublicSettings` (TanStack Query `['public-settings']`, `GET /settings/public`) and `useSosTimeout`. `resolveSosTimeout` keeps only an integer from 3 to 30; anything else (missing, null, 0 from Prism, out of range, string, fraction, NaN) gives 5 s. The countdown never waits for the request: its length is fixed when the screen opens, so a later answer never changes a running countdown.
+- **SOS API (T3):** `sosApi.create(body, key)` → `POST /me/reports/sos` through `api.withIdempotencyKey({}, key)`. The body is rebuilt as `{ location }` only, so `is_anonymous` (or a type) can never be sent, even if a caller passes it. 200 and 201 both resolve with the report; errors reject with the client's `ApiError`. `src/lib/api.ts` now exports `newIdempotencyKey` (expo-crypto), which the client and the SOS flow share; one key per attempt, created when the screen opens.
+- **Route (T3):** `app/sos/index.tsx` (thin), registered in `AuthGate` inside the signed-in guard (fade animation). Not reachable from the UI until the home banner (P4).
+- **Countdown and lifecycle (T4, decision 5):** `countdown.ts` (pure): deadline = start + length; states counting → expired → fired, or cancelled; `fire()` is true exactly once. `useSosFlow` refreshes the digit at each whole second from the wall clock and re-checks the deadline on `AppState` `active`. If zero passes in the background (timers suspended or not), the SOS is sent when the app is active again, once. Cancel button, Android Back and leaving the screen (gesture, sign-out) cancel before the send starts; Back is swallowed while the request is in flight. A failed send is never retried or queued by itself.
+- **Location (T4, decision 2, Q7):** `useSosLocation` reads the existing permission only (no prompt, no settings dialog: `silent: true`), then runs the live fix and `getLastKnownPosition()` beside the countdown. At send time: live fix, else a cached fix strictly younger than 2 minutes at that moment (`isFreshFix`), else `location: null`. `services/location.ts` gains `getLastKnownPosition`, `isFreshFix`, `LAST_KNOWN_MAX_AGE_MS` (malformed fixes and timestamps 2 min or more in the future are rejected).
+- **Screen (T5, page 06):** `SosCountdownScreen` with `CountdownRing` (SVG; white arc for the time left over `sos-ring-track`, `display-sos` digit with Latin tabular digits, plural "seconds", arc mirrored in RTL), `LocationPanel`, `SosNote`, the white 64 px "Cancel request" and its footnote, light status bar, `sos-*` tokens only. Accessibility: the timer is a polite live region labelled "N seconds"; the start is announced. Reduced motion (`useReducedMotion`, `AccessibilityInfo`): the arc steps once per second; otherwise it animates linearly through each second. Before the setting is known it does not animate.
+
+### No design, needs review
+
+- Location panel states other than "Location found": **locating** (spinner + text), **access off** and **unavailable** (alert icon, title, "will be sent without a location", no check mark).
+- The **sending** state: full ring without the digit, heading "Sending your emergency request…", a disabled white button with a spinner (no text, so the heading is not repeated) in place of "Cancel request"; the footnote is hidden.
+
+### Differences from page 06
+
+- No place name ("Mazzeh, Damascus"): coordinates only, four decimals, LRM (S3 D3, no reverse geocoding).
+- The arc starts at 12 o'clock and shrinks anticlockwise (LTR; mirrored in RTL); the mockup's arc is drawn rotated.
+- Sizes come from the tokens and the 1x export by eye (ring 216 px, stroke 8, panel radius 12); not compared on a device.
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `npx jest test/sos-countdown.test.ts test/sos-location.test.ts test/sos-api.test.ts test/sos-countdown-screen.test.tsx --forceExit` (in `apps/mobile-citizen`) before any code | 4 of 4 suites failed: missing `features/sos/countdown` and `sos.api` modules, `isFreshFix` / `getLastKnownPosition` not functions |
+| Citizen Jest | `npx jest --forceExit` (in `apps/mobile-citizen`) | 24 suites passed, 2 skipped; 225 passed, 12 skipped (78 new) |
+| tsc | `pnpm --filter mobile-citizen typecheck` | clean |
+| ESLint | `npx eslint apps/mobile-citizen` | clean (exit 0) |
+| Prettier | `npx prettier --check apps/mobile-citizen docs/progress-mobile.md` | clean (2 new test files were formatted with `--write` first) |
+| Traceability | `pnpm traceability` | exit 0; FR-006 lists the 4 new test files |
+
+- Not run in P2: the Prism smoke for `getPublicSettings` and the emulator pass listed in the plan (countdown, cancel, Back, background and return, location off; ar/en, Light/Dark). The running screen has not been compared with page 06 on a device.
+- Test note: RNTL 14 `render` / `unmount` are async and must be awaited for timer-driven updates to render.
+
+### Known limits (P2)
+
+- After the send, the screen stays on the "sending" view (spinner only while the request is in flight) until P3 adds the sent screen and the error panels.
+- Settings are prefetched only by the SOS screen itself until the home banner (P4) prefetches them, so the first SOS of a session uses 5 s unless the settings were cached earlier.
+- Accessibility focus is not moved to "Cancel request" (plan §F); the start announcement names the button instead.
+- If the OS kills the app in the background during the countdown, nothing is sent (plan Risks, decision 5).
+
+### Files
+
+- Created: `apps/mobile-citizen/app/sos/index.tsx`; `src/features/sos/countdown.ts`, `api/sos.api.ts`, `hooks/{usePublicSettings,useSosTimeout,useSosLocation,useSosFlow,useReducedMotion}.ts`, `components/{CountdownRing,LocationPanel,SosNote}.tsx`, `screens/SosCountdownScreen.tsx`; `test/{sos-countdown,sos-location,sos-api}.test.ts`, `test/sos-countdown-screen.test.tsx`.
+- Modified: `apps/mobile-citizen/src/features/sos/index.ts`, `src/features/auth/components/AuthGate.tsx`, `src/lib/api.ts`, `src/services/location.ts`, `test/setup.ts` (`getLastKnownPositionAsync` mock); `docs/progress-mobile.md` (this entry).
+- Deleted: none. No change to `packages/*`, i18n, the contract or other tracks.
+
+### Next
+
+- Owner: review P2; proposed commit `feat(mobile-citizen): SOS countdown [FR-006]` (plus this entry).
+- P3 (T6): sent screen, error panels, retry with the same key.
+
+## 2026-12-06 — Arabic plural forms on the device (Hermes has no Intl.PluralRules) (uncommitted)
+
+- Found during the owner's manual P2 test in Expo Go (Pixel_8, Prism): the SOS countdown showed "4 ثانية" instead of "4 ثوانٍ". A temporary probe on the device (removed) logged `Intl` = object, `Intl.PluralRules` = undefined. i18next then uses its built-in one/other rule, so Arabic loses "two" and "few" (and "zero") in every plural key: `mobile:sos.countdown.seconds`, `sos.home.body`, `sos.errors.rateLimited`, `reports.form.attachmentsCount`, `auth:lockedMinutes` (both apps). English was not affected. Jest never showed it because Node has full ICU. Hermes is also the engine of dev and release builds, so this was not limited to Expo Go.
+- Owner decision: a local ar/en fallback, no new dependency.
+- Fix: `packages/mobile-auth/src/plural-rules.ts`: `FallbackPluralRules` (CLDR cardinal and ordinal rules for ar and en; other languages use en) and `installPluralRules()`, which sets it on `Intl.PluralRules` only when the engine has none. Both apps call it at the start of `initI18n` (`apps/mobile-citizen/src/i18n/init.ts`, `apps/mobile-field/src/i18n/init.ts`). `mobile-auth` is used because it is the shared Track B package both apps already load; the S5 plan only mentioned it for Q1, so this is an addition outside that plan.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Tests first (red) | `plural-rules.test.ts` in mobile-auth: module missing; citizen and field wiring tests: 1 of 2 failed each (`Intl.PluralRules` undefined after init) |
+| mobile-auth vitest | 55 passed, 16 skipped (11 new: ar/en cardinal 0..1200 + negatives + fractions and ordinal 0..1200 compared with Node ICU; categories; regional codes; install only when missing) |
+| citizen Jest (`--forceExit`) | 227 passed, 12 skipped (2 new) |
+| field Jest (`--forceExit`) | 24 passed, 4 skipped (2 new) |
+| i18n tests | 8/8 |
+| `tsc` (mobile-auth, citizen, field), ESLint and Prettier (`packages/mobile-auth`, both apps), `pnpm traceability` | clean |
+| Emulator (Expo Go, Prism) after a cold restart | countdown shows "5 ثوانٍ", "2 ثانيتان" |
+
+### Files
+
+- Created: `packages/mobile-auth/src/plural-rules.ts`, `packages/mobile-auth/test/plural-rules.test.ts`, `apps/mobile-citizen/test/plural-rules.test.ts`, `apps/mobile-field/test/plural-rules.test.ts`.
+- Modified: `packages/mobile-auth/src/index.ts`, `apps/mobile-citizen/src/i18n/init.ts`, `apps/mobile-field/src/i18n/init.ts`, `docs/progress-mobile.md` (this entry).
+- Proposed commit (separate from P2): `fix(mobile-auth): Arabic plural forms on Hermes [NFR-022]`.
