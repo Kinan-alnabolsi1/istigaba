@@ -1,13 +1,13 @@
-// Field app header bar (design: navy "Account" bar) drawn under the status bar with the
-// field-header tokens.
+// Field app header bar (design: navy "Account" and "Notifications" bars) drawn under the status bar
+// with the field-header tokens. An optional action sits on the end side (design 10: "Mark all read").
 import { Text, useTokens } from '@istigaba/ui';
 import { useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { useCallback } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-export function AppBar({ title }: { title: string }) {
+export function AppBar({ title, action }: { title: string; action?: ReactNode }) {
   const tokens = useTokens();
   // Light status-bar icons over the navy bar while this screen is focused; back to auto after.
   useFocusEffect(
@@ -18,15 +18,16 @@ export function AppBar({ title }: { title: string }) {
   );
   return (
     <SafeAreaView edges={['top']} style={{ backgroundColor: tokens['field-header'] }}>
-      <View className="px-4 py-4">
+      <View className="flex-row items-center justify-between gap-3 px-4 py-4">
         <Text
           variant="title-md"
           accessibilityRole="header"
-          className="text-start"
+          className="flex-shrink text-start"
           style={{ color: tokens['field-header-foreground'] }}
         >
           {title}
         </Text>
+        {action}
       </View>
     </SafeAreaView>
   );

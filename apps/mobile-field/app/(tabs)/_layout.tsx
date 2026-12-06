@@ -1,4 +1,4 @@
-import { House, User, useTokens, type LucideIcon } from '@istigaba/ui';
+import { Bell, House, User, useTokens, type LucideIcon } from '@istigaba/ui';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View, type ColorValue } from 'react-native';
@@ -38,6 +38,11 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{ title: t('mobile:tabs.home'), tabBarIcon: tabIcon(House) }}
+      />
+      {/* S6 (owner Q1): Home, Notifications, Account; Missions and Unit replace Home in S7. */}
+      <Tabs.Screen
+        name="notifications"
+        options={{ title: t('mobile:tabs.notifications'), tabBarIcon: tabIcon(Bell) }}
       />
       <Tabs.Screen
         name="profile"

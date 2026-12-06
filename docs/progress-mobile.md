@@ -1139,3 +1139,58 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `apps/mobile-citizen/src/features/notifications/{hooks/useUnreadCount.ts,components/NotificationBell.tsx}`, `apps/mobile-citizen/src/lib/foregroundRefetch.ts`, `apps/mobile-citizen/test/notification-bell.test.tsx`.
 - Modified: `apps/mobile-citizen/src/features/notifications/index.ts`, `src/components/HomeScreen.tsx`, `src/components/AppProviders.tsx`; `apps/mobile-citizen/test/{home.test.tsx,sos-home.test.tsx,notifications.prism.test.ts}`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
 - Proposed commits (on approval): `feat(i18n): mobile notification bell strings [FR-011,NFR-022]`, `feat(mobile-citizen): notification bell and foreground refresh [FR-011,FR-010]`. The `packages/i18n` change is announced to Track A.
+
+## 2026-12-07 — S6 mobile P3: field notification centre (FR-011, NFR-013) (uncommitted)
+
+- Sync: `git fetch` showed `main` one commit behind `origin/main`: `fd3c083` (Track A, docs only: `docs/engineering/TRACK_SYNC.md`, `docs/plans/track-sync.md`). Fast-forwarded with `git pull --rebase origin main`, then ran `/sync-track-a`: baseline `9d33d6a` → `fd3c083`; areas `engineering-docs`, `plans` (Track A docs) and `i18n` (this track's own `71ab31a`). No contract, api-types, api-client or config change, no Track B edit needed. All Track B checks green, baseline marked at `fd3c083`.
+- P1/P2 state: committed (`2f17135`, `eb04f8d`, `d5243f8`; `71ab31a`, `e937432`). P3 reuses the same contract operations and the P1 pattern (optimistic marks, row anatomy, bidi rule); apps never import each other, so the field app has its own copies.
+- Scope: plan `docs/plans/S6-mobile.md` §7 P3 only (owner Q1, Q4, Q5, Q7, Q8, Q10). No realtime, no package install (P4/P5), no Missions/Unit tabs (S7). No contract, Track A file or `packages/ui` change.
+
+### Built
+
+- `features/notifications`: `api/notifications.api.ts` (`listMyNotifications`, `markNotificationRead`, `markAllNotificationsRead`; 204 → `undefined`), `hooks/useNotifications.ts` (infinite list under `['notifications','list']`, 20 per page; optimistic mark read / mark all read with rollback, then a non-blocking invalidation of `['notifications']`), `hooks/useDayTime.ts`, `components/NotificationRow.tsx`, `components/NotificationIcon.tsx`, `screens/NotificationsScreen.tsx`, `textDirection.ts`.
+- Route `app/(tabs)/notifications.tsx` (inside `(tabs)`, already guarded by `AuthGate`). Tab bar (Q1): Home (placeholder), Notifications (Lucide `Bell`), Account.
+- Navy app bar (design 10): `AppBar` gained an optional `action` slot on the end side; "Mark all read" is underlined `field-header-foreground` text, disabled (muted, no underline, `accessibilityState.disabled`) while nothing is unread or a request is pending. Account screen unchanged.
+- Tap (Q5): an unread row is marked read (fire and forget); nothing opens before S7 (missions, N-G4), so every tap shows the in-app info notice `notOpenable` (`FormMessage`, not a native `Alert`). A failed mark read restores the dot; a 404 refetches the list.
+- Refetch (Q4): when the tab is focused again (`useFocusEffect`, the first focus is the initial load) and when the app returns to the foreground (`src/lib/foregroundRefetch.ts` + `AppProviders`: TanStack `focusManager` follows `AppState`; nothing in the background). Pull-to-refresh. No polling, no connection indicator.
+- Text (Q8): `title`/`body` exactly as returned, `writingDirection` from the first strong character, laid out from the start edge. Unread (Q10): dot (`--link`) + `surface-raised` row + "unread" in the row's accessible name.
+- Privacy (H1, NFR-013): the row reads only `type`, `title`, `body`, `created_at`, `is_read`; extra payload fields are never drawn or announced (tested with identity-like fields).
+- Icons (plan §5.2, N-G4): document for every `assignment` (a cancellation cannot be told apart from `type`), triangle in the danger tint for `geographic_alert`; `status_update`/`closure` keep the citizen look.
+- `src/lib/dates.ts`: field date helpers (Latin digits, "Today 22:52" / "12 Nov 14:20").
+- `packages/i18n` (append only, ar + en): `mobile.tabs.notifications`; `mobile.notifications.fieldEmptyBody`, `notOpenable`, `today`.
+
+### No design, needs review
+
+- Empty state (bell tile + `emptyTitle` + `fieldEmptyBody`), first load, load error with retry, next-page text, the `notOpenable` notice and the mark-all-read failure callout (top of the list), the disabled "Mark all read" look, the app bar while the list is empty (title + disabled action). Dark mode from tokens only.
+
+### Differences from page 10
+
+- Tab bar: Home, Notifications, Account instead of Missions, Unit, Notifications, Account (Q1; S7 replaces Home).
+- "Assignment cancelled" uses the document icon, not the mockup's X (N-G4). Mockup rows (missions, area alert) come from S7/S10; Prism returns one read `status_update` row with placeholder text.
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `npx jest test/notifications.test.tsx --forceExit` (in `apps/mobile-field`), before any code | suite failed: `Cannot find module '../app/(tabs)/notifications'` |
+| Green | same command | 20/20 (the tab test first failed because the layout rendered twice; the test helper now lists each tab once) |
+| Mutation | tab-focus refetch removed; `<RefetchOnForeground />` removed; rollback removed; the notice removed | 1, 2, 2 and 2 tests fail respectively. Restored (byte-compared with backups) |
+| Field Jest + Prism smoke | `PRISM_URL=http://127.0.0.1:4010 npx jest --forceExit` (in `apps/mobile-field`) | 10 suites passed, 1 skipped; 47 passed, 4 skipped (opt-in real API); 23 new (20 + 3 Prism) |
+| Prism smoke | `test/notifications.prism.test.ts` against the owner's Prism (4010) | 3/3: list (with `meta.unread_count`), mark read 204, mark all read 204 |
+| Citizen Jest + Prism (regression) | same command in `apps/mobile-citizen` | 35 suites passed, 1 skipped; 361 passed, 8 skipped (unchanged) |
+| mobile-auth / i18n | `pnpm --filter @istigaba/mobile-auth test`; `pnpm --filter @istigaba/i18n test` | 55 passed, 16 skipped; 8/8 (parity) |
+| tsc | `pnpm --filter <ws> typecheck` for `mobile-field`, `mobile-citizen`, `@istigaba/i18n`, `@istigaba/ui` | exit 0 |
+| ESLint + Prettier | `pnpm exec eslint` / `pnpm exec prettier --check` on `apps/mobile-field packages/i18n`; `pnpm lint` (whole repo) | exit 0, after `textDirection.ts` was replaced by the citizen file's escaped form (raw characters had been written: `no-irregular-whitespace`), an `import()` type in the test was replaced, and the test was formatted |
+| Traceability | `pnpm traceability` | exit 0; FR-011 lists `apps/mobile-field/test/notifications.test.tsx` and `notifications.prism.test.ts`; NFR-013 and NFR-022 list `notifications.test.tsx` |
+
+- Emulator: **not verified**. Metro 8081 was the owner's running session (not restarted) and `adb` is not on the PATH of this shell; ar/en × Light/Dark against page 10 is left for the P6 pass. Covered in Jest: ar/en strings, RTL/LTR text direction, light tokens.
+
+### Open
+
+- N-G1, N-G2, N-G3, N-G5: unchanged, Track A. N-G4 (field target, cancellation icon): affects S7. Real field data only from S7 (N-G5).
+
+### Files
+
+- Created: `apps/mobile-field/app/(tabs)/notifications.tsx`; `apps/mobile-field/src/features/notifications/{api/notifications.api.ts,hooks/useNotifications.ts,hooks/useDayTime.ts,components/NotificationRow.tsx,components/NotificationIcon.tsx,screens/NotificationsScreen.tsx,textDirection.ts}`; `apps/mobile-field/src/lib/{dates.ts,foregroundRefetch.ts}`; `apps/mobile-field/test/{notifications.test.tsx,notifications.prism.test.ts}`.
+- Modified: `apps/mobile-field/app/(tabs)/_layout.tsx`, `src/components/AppBar.tsx`, `src/components/AppProviders.tsx`, `src/features/notifications/index.ts`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
+- Proposed commits (on approval): `feat(i18n): mobile field notification strings [FR-011,NFR-022]`, `feat(mobile-field): notification centre [FR-011,NFR-013]`. The `packages/i18n` change is announced to Track A.
