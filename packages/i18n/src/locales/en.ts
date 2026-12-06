@@ -412,6 +412,18 @@ export const en = {
         backHome: 'Back to home',
       },
     },
+    // S6 notification centre (FR-011, FR-038). Notification titles and bodies are server text.
+    notifications: {
+      title: 'Notifications',
+      markAllRead: 'Mark all read',
+      markAllFailed: 'Your notifications could not be marked as read. Try again.',
+      unread: 'Unread',
+      emptyTitle: 'No notifications yet',
+      emptyBody: 'Updates about your reports will appear here.',
+      loadError: 'Your notifications could not be loaded',
+      loadingMore: 'Loading more…',
+      noReport: 'This notification has no report to open.',
+    },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).
   web: {

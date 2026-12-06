@@ -400,6 +400,18 @@ export const ar = {
         backHome: 'العودة إلى الرئيسية',
       },
     },
+    // S6 notification centre (FR-011, FR-038). Notification titles and bodies are server text.
+    notifications: {
+      title: 'الإشعارات',
+      markAllRead: 'تعليم الكل كمقروء',
+      markAllFailed: 'تعذّر تعليم الإشعارات كمقروءة. حاول مجدداً.',
+      unread: 'غير مقروء',
+      emptyTitle: 'لا توجد إشعارات بعد',
+      emptyBody: 'ستظهر هنا تحديثات بلاغاتك.',
+      loadError: 'تعذّر تحميل الإشعارات',
+      loadingMore: 'جارٍ تحميل المزيد…',
+      noReport: 'لا يرتبط هذا الإشعار ببلاغ يمكن فتحه.',
+    },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).
   // Keys above that the mobile apps read are never changed for web needs; web copy lives here.
