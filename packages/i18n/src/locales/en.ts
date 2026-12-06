@@ -423,6 +423,15 @@ export const en = {
       loadError: 'Your notifications could not be loaded',
       loadingMore: 'Loading more…',
       noReport: 'This notification has no report to open.',
+      // S6 P2: home bell (design 01). Accessible name with the unread count; the badge shows
+      // badgeMax above 9 (owner Q10). English uses only _zero/_one/_other.
+      bell_zero: 'Notifications, none unread',
+      bell_one: 'Notifications, {{count}} unread',
+      bell_two: 'Notifications, {{count}} unread',
+      bell_few: 'Notifications, {{count}} unread',
+      bell_many: 'Notifications, {{count}} unread',
+      bell_other: 'Notifications, {{count}} unread',
+      badgeMax: '9+',
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).

@@ -411,6 +411,15 @@ export const ar = {
       loadError: 'تعذّر تحميل الإشعارات',
       loadingMore: 'جارٍ تحميل المزيد…',
       noReport: 'لا يرتبط هذا الإشعار ببلاغ يمكن فتحه.',
+      // S6 P2: home bell (design 01). Accessible name with the unread count; the badge shows
+      // badgeMax above 9 (owner Q10).
+      bell_zero: 'الإشعارات، لا إشعارات غير مقروءة',
+      bell_one: 'الإشعارات، إشعار واحد غير مقروء',
+      bell_two: 'الإشعارات، إشعاران غير مقروءين',
+      bell_few: 'الإشعارات، {{count}} إشعارات غير مقروءة',
+      bell_many: 'الإشعارات، {{count}} إشعاراً غير مقروء',
+      bell_other: 'الإشعارات، {{count}} إشعار غير مقروء',
+      badgeMax: '9+',
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).
