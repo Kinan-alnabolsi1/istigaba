@@ -1,10 +1,21 @@
-// Photo and video attachments (FR-007, D-24): added items as tiles with a remove button, then the add
-// tiles. Limit and server errors are shown as text; an item with an error also gets a red border.
+// Photo, video and voice note attachments (FR-007, D-24): added items as tiles with a remove button,
+// then the add tiles. Limit and server errors are shown as text; an item with an error also gets a
+// red border. A voice note tile shows its length (design 03).
 import type { Message } from '@istigaba/mobile-auth';
-import { ImageIcon, Text, useTokens, Video, X, type LucideIcon } from '@istigaba/ui';
+import {
+  Button,
+  FormMessage,
+  ImageIcon,
+  Mic,
+  Text,
+  useTokens,
+  Video,
+  X,
+  type LucideIcon,
+} from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, View } from 'react-native';
-import { useFileSize } from '../../../lib/format';
+import { Image, Linking, Pressable, View } from 'react-native';
+import { formatDuration, useFileSize } from '../../../lib/format';
 import { useMessageText } from '../../../lib/messages';
 import type { MediaKind } from '../../../services/media';
 import { ATTACHMENT_LIMITS, type LocalAttachment } from '../attachment-limits';
@@ -70,6 +81,17 @@ function ItemTile({
             style={{ width: TILE, height: TILE }}
             accessibilityLabel={`${kind} ${index + 1}`}
           />
+        ) : item.kind === 'audio' ? (
+          <View className="items-center gap-0.5">
+            <Mic size={22} color={tokens['callout-info-fg']} strokeWidth={2} />
+            <Text
+              variant="caption"
+              weight={600}
+              style={{ color: tokens['callout-info-fg'], writingDirection: 'ltr' }}
+            >
+              {formatDuration(item.durationMs ?? 0)}
+            </Text>
+          </View>
         ) : (
           <Video size={26} color={tokens['callout-info-fg']} strokeWidth={2} />
         )}
@@ -98,7 +120,10 @@ export function AttachmentsField({
   error,
   itemErrors,
   onAdd,
+  onAddVoice,
   onRemove,
+  notice = null,
+  microphoneBlocked = false,
   disabled = false,
 }: {
   items: LocalAttachment[];
@@ -106,7 +131,12 @@ export function AttachmentsField({
   /** Server messages per item index (`attachments.N`, gap G2). */
   itemErrors: Record<number, string>;
   onAdd: (kind: MediaKind) => void;
+  onAddVoice: () => void;
   onRemove: (id: string) => void;
+  /** Information that is not an error, e.g. the recorder stopped itself at the cap. */
+  notice?: Message | null;
+  /** Microphone access is off: show the message and a settings link. */
+  microphoneBlocked?: boolean;
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
@@ -150,6 +180,12 @@ export function AttachmentsField({
           onPress={() => onAdd('video')}
           disabled={addDisabled}
         />
+        <AddTile
+          icon={Mic}
+          label={t('mobile:reports.form.addVoice')}
+          onPress={onAddVoice}
+          disabled={addDisabled}
+        />
       </View>
       {items.map((item, index) =>
         itemErrors[index] !== undefined ? (
@@ -168,6 +204,17 @@ export function AttachmentsField({
           </View>
         ) : null,
       )}
+      {notice ? <FormMessage tone="info" message={text(notice)} /> : null}
+      {microphoneBlocked ? (
+        <View className="gap-2">
+          <FormMessage tone="info" message={t('mobile:permissions.microphone.denied')} />
+          <Button
+            variant="outline"
+            label={t('mobile:permissions.openSettings')}
+            onPress={() => void Linking.openSettings()}
+          />
+        </View>
+      ) : null}
       {error ? (
         <Text
           variant="caption"

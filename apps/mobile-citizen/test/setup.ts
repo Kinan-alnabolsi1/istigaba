@@ -65,13 +65,26 @@ jest.mock('expo-image-picker', () => ({
 
 jest.mock('expo-audio', () => {
   const recorder = {
+    id: 'recorder-1',
     uri: null as string | null,
     isRecording: false,
+    currentTime: 0,
     prepareToRecordAsync: jest.fn(async () => {}),
     record: jest.fn(),
     stop: jest.fn(async () => {}),
+    getStatus: jest.fn(() => ({
+      canRecord: true,
+      isRecording: false,
+      durationMillis: 0,
+      mediaServicesDidReset: false,
+      url: null,
+    })),
   };
+  // The status listener the app passed to useAudioRecorder, so a test can emit native events.
+  const statusListener: { current: ((status: unknown) => void) | null } = { current: null };
   return {
+    __recorder: recorder,
+    __statusListener: statusListener,
     RecordingPresets: { HIGH_QUALITY: { extension: '.m4a' }, LOW_QUALITY: { extension: '.m4a' } },
     requestRecordingPermissionsAsync: jest.fn(async () => ({
       status: 'granted',
@@ -84,7 +97,10 @@ jest.mock('expo-audio', () => {
       canAskAgain: true,
     })),
     setAudioModeAsync: jest.fn(async () => {}),
-    useAudioRecorder: jest.fn(() => recorder),
+    useAudioRecorder: jest.fn((_options: unknown, listener?: (status: unknown) => void) => {
+      statusListener.current = listener ?? null;
+      return recorder;
+    }),
     useAudioRecorderState: jest.fn(() => ({
       isRecording: false,
       durationMillis: 0,

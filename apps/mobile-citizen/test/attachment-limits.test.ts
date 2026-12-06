@@ -72,4 +72,16 @@ describe('FR-007 attachment limits (D-24)', () => {
       params: { max: 5 },
     });
   });
+
+  it('FR-007 voice note length is checked in whole seconds (the recorder stops at 60 s)', () => {
+    const audio = (durationMs: number) =>
+      file({ kind: 'audio', mimeType: 'audio/mp4', name: 'n.m4a', durationMs });
+    // Stopping exactly at the cap can overshoot by a few milliseconds.
+    expect(checkAttachment(audio(60_000))).toBeNull();
+    expect(checkAttachment(audio(60_400))).toBeNull();
+    expect(checkAttachment(audio(60_600))).toEqual({
+      key: 'mobile:reports.limits.audioDuration',
+      params: { max: 60 },
+    });
+  });
 });

@@ -44,10 +44,11 @@ export function checkAttachment(file: LocalAttachment): Message | null {
   if (file.size > limit.maxBytes) {
     return { key: SIZE_KEY[file.kind], params: { max: limit.maxBytes / MB } };
   }
+  // Whole seconds: the recorder stops itself at the cap and may overshoot it by a few milliseconds.
   if (
     file.kind === 'audio' &&
     file.durationMs !== undefined &&
-    file.durationMs > ATTACHMENT_LIMITS.audio.maxSeconds * 1000
+    Math.round(file.durationMs / 1000) > ATTACHMENT_LIMITS.audio.maxSeconds
   ) {
     return {
       key: 'mobile:reports.limits.audioDuration',

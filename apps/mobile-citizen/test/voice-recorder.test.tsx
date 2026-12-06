@@ -1,0 +1,282 @@
+// S3 P6 (T9): the voice note recorder in services/audio (FR-007, D-24, plan §E). expo-audio and
+// expo-file-system are mocked (test/setup.ts); the test drives the recorder and the native status
+// events, and checks that every path that does not attach the note deletes its file.
+import { act, renderHook } from '@testing-library/react-native';
+import * as Audio from 'expo-audio';
+import { File } from 'expo-file-system';
+import { AppState, type AppStateStatus } from 'react-native';
+import {
+  deleteRecording,
+  getMicrophonePermission,
+  requestMicrophonePermission,
+  useVoiceRecorder,
+  type VoiceRecording,
+} from '../src/services/audio';
+
+interface MockRecorder {
+  uri: string | null;
+  prepareToRecordAsync: jest.Mock;
+  record: jest.Mock;
+  stop: jest.Mock;
+  getStatus: jest.Mock;
+}
+interface MockFile {
+  existing: Set<string>;
+  sizes: Map<string, number>;
+  deleted: string[];
+}
+
+const audioMock = jest.requireMock('expo-audio') as {
+  __recorder: MockRecorder;
+  __statusListener: { current: ((status: unknown) => void) | null };
+};
+const recorder = audioMock.__recorder;
+const files = File as unknown as MockFile;
+
+const URI = 'file:///cache/recording-1.m4a';
+
+let appStateListeners: ((state: AppStateStatus) => void)[] = [];
+
+function resetRecorder({ durationMs = 18_000, size = 300_000 } = {}) {
+  recorder.uri = null;
+  recorder.prepareToRecordAsync.mockReset().mockImplementation(async () => {
+    recorder.uri = URI;
+    files.existing.add(URI);
+    files.sizes.set(URI, size);
+  });
+  recorder.record.mockReset();
+  recorder.stop.mockReset().mockResolvedValue(undefined);
+  recorder.getStatus.mockReset().mockReturnValue({
+    canRecord: true,
+    isRecording: true,
+    durationMillis: durationMs,
+    mediaServicesDidReset: false,
+    url: URI,
+  });
+  jest.mocked(Audio.setAudioModeAsync).mockClear();
+}
+
+beforeEach(() => {
+  jest.restoreAllMocks();
+  files.existing.clear();
+  files.sizes.clear();
+  files.deleted.length = 0;
+  resetRecorder();
+  appStateListeners = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+    const fn = listener as (state: AppStateStatus) => void;
+    appStateListeners.push(fn);
+    return {
+      remove: () => (appStateListeners = appStateListeners.filter((l) => l !== fn)),
+    } as never;
+  });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+async function setup(maxMs = 60_000) {
+  const onRecorded = jest.fn<void, [VoiceRecording, string]>();
+  const onFailed = jest.fn();
+  const hook = await renderHook(() => useVoiceRecorder({ maxMs, onRecorded, onFailed }));
+  return { ...hook, onRecorded, onFailed };
+}
+
+describe('FR-007 voice note recorder (services/audio)', () => {
+  it('FR-007 records m4a with the recorder capped at 60 seconds and attaches it on stop', async () => {
+    const { result, onRecorded, onFailed } = await setup();
+
+    await act(() => result.current.start());
+
+    expect(Audio.useAudioRecorder).toHaveBeenCalledWith(
+      Audio.RecordingPresets.HIGH_QUALITY,
+      expect.any(Function),
+    );
+    expect(Audio.setAudioModeAsync).toHaveBeenCalledWith({
+      allowsRecording: true,
+      playsInSilentMode: true,
+    });
+    expect(recorder.prepareToRecordAsync).toHaveBeenCalledTimes(1);
+    expect(recorder.record).toHaveBeenCalledWith({ forDuration: 60 });
+    expect(result.current.phase).toBe('recording');
+
+    await act(() => result.current.stop());
+
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(onRecorded).toHaveBeenCalledWith(
+      { uri: URI, size: 300_000, durationMs: 18_000 },
+      'user',
+    );
+    expect(onFailed).not.toHaveBeenCalled();
+    expect(Audio.setAudioModeAsync).toHaveBeenLastCalledWith({ allowsRecording: false });
+    expect(result.current.phase).toBe('idle');
+    expect(files.deleted).toEqual([]);
+  });
+
+  it('FR-007 the recorder stops itself at 60 seconds and keeps the note', async () => {
+    jest.useFakeTimers();
+    resetRecorder({ durationMs: 60_000 });
+    const { result, onRecorded } = await setup();
+    await act(() => result.current.start());
+
+    await act(() => jest.advanceTimersByTimeAsync(59_999));
+    expect(onRecorded).not.toHaveBeenCalled();
+    await act(() => jest.advanceTimersByTimeAsync(1));
+
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(onRecorded).toHaveBeenCalledWith(
+      expect.objectContaining({ durationMs: 60_000 }),
+      'limit',
+    );
+  });
+
+  it('FR-007 cancel stops the recording and deletes its file', async () => {
+    const { result, onRecorded } = await setup();
+    await act(() => result.current.start());
+
+    await act(() => result.current.cancel());
+
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(files.deleted).toEqual([URI]);
+    expect(onRecorded).not.toHaveBeenCalled();
+    expect(result.current.phase).toBe('idle');
+  });
+
+  it('FR-007 cancel while the recorder is still preparing never starts it and deletes the file', async () => {
+    let prepared: () => void = () => {};
+    recorder.prepareToRecordAsync.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          recorder.uri = URI;
+          files.existing.add(URI);
+          prepared = resolve;
+        }),
+    );
+    const { result, onRecorded } = await setup();
+    let starting: Promise<void> = Promise.resolve();
+    // The callback returns before `start` settles: preparing stays pending until `prepared()`.
+    await act(async () => {
+      starting = result.current.start();
+    });
+
+    await act(() => result.current.cancel());
+    await act(async () => {
+      prepared();
+      await starting;
+    });
+
+    expect(recorder.record).not.toHaveBeenCalled();
+    expect(files.deleted).toContain(URI);
+    expect(onRecorded).not.toHaveBeenCalled();
+    expect(result.current.phase).toBe('idle');
+  });
+
+  it('FR-007 a recorder that cannot start reports a failure and leaves no file', async () => {
+    recorder.prepareToRecordAsync.mockImplementation(async () => {
+      recorder.uri = URI;
+      files.existing.add(URI);
+      throw new Error('busy');
+    });
+    const { result, onRecorded, onFailed } = await setup();
+
+    await act(() => result.current.start());
+
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(onRecorded).not.toHaveBeenCalled();
+    expect(files.deleted).toEqual([URI]);
+    expect(result.current.phase).toBe('idle');
+  });
+
+  it('FR-007 a native recording error reports a failure and deletes the file', async () => {
+    const { result, onRecorded, onFailed } = await setup();
+    await act(() => result.current.start());
+
+    await act(async () =>
+      audioMock.__statusListener.current?.({
+        id: 'recorder-1',
+        isFinished: true,
+        hasError: true,
+        error: 'interrupted',
+        url: null,
+      }),
+    );
+
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(onRecorded).not.toHaveBeenCalled();
+    expect(files.deleted).toEqual([URI]);
+  });
+
+  it('FR-007 a recording the system stops (call, interruption) is kept', async () => {
+    const { result, onRecorded } = await setup();
+    await act(() => result.current.start());
+
+    await act(async () =>
+      audioMock.__statusListener.current?.({
+        id: 'recorder-1',
+        isFinished: true,
+        hasError: false,
+        error: null,
+        url: URI,
+      }),
+    );
+
+    expect(onRecorded).toHaveBeenCalledWith(expect.objectContaining({ uri: URI }), 'interrupted');
+  });
+
+  it('FR-007 leaving the app while recording stops and keeps the note (no background recording)', async () => {
+    const { result, onRecorded } = await setup();
+    await act(() => result.current.start());
+
+    await act(async () => appStateListeners.forEach((listener) => listener('background')));
+
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(onRecorded).toHaveBeenCalledWith(expect.objectContaining({ uri: URI }), 'interrupted');
+  });
+
+  it('FR-007 an empty recording is not attached and its file is deleted', async () => {
+    resetRecorder({ size: 0 });
+    const { result, onRecorded, onFailed } = await setup();
+    await act(() => result.current.start());
+
+    await act(() => result.current.stop());
+
+    expect(onRecorded).not.toHaveBeenCalled();
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(files.deleted).toEqual([URI]);
+  });
+
+  it('FR-007 unmounting while recording stops the recorder and deletes the file', async () => {
+    const { result, unmount, onRecorded } = await setup();
+    await act(() => result.current.start());
+
+    await act(async () => unmount());
+
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(files.deleted).toEqual([URI]);
+    expect(onRecorded).not.toHaveBeenCalled();
+  });
+
+  it('FR-007 deleteRecording removes the file and ignores one that is already gone', () => {
+    files.existing.add(URI);
+    deleteRecording(URI);
+    deleteRecording(URI);
+    expect(files.deleted).toEqual([URI]);
+    expect(files.existing.has(URI)).toBe(false);
+  });
+
+  it('FR-007 microphone permission states: granted, undetermined, denied, blocked', async () => {
+    const response = (status: string, canAskAgain = true) =>
+      ({ status, granted: status === 'granted', canAskAgain, expires: 'never' }) as never;
+    jest.mocked(Audio.getRecordingPermissionsAsync).mockResolvedValueOnce(response('granted'));
+    expect(await getMicrophonePermission()).toBe('granted');
+    jest.mocked(Audio.getRecordingPermissionsAsync).mockResolvedValueOnce(response('undetermined'));
+    expect(await getMicrophonePermission()).toBe('undetermined');
+    jest.mocked(Audio.requestRecordingPermissionsAsync).mockResolvedValueOnce(response('denied'));
+    expect(await requestMicrophonePermission()).toBe('denied');
+    jest
+      .mocked(Audio.requestRecordingPermissionsAsync)
+      .mockResolvedValueOnce(response('denied', false));
+    expect(await requestMicrophonePermission()).toBe('blocked');
+  });
+});

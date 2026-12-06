@@ -581,3 +581,46 @@ Not verified: a manual run on a device or emulator (needs an EAS development bui
 ### Next
 
 - P6: voice note (record ≤ 60 s, m4a, 5 MB, deletion rules).
+
+## 2026-12-06 — S3 mobile P6: voice note attachment
+
+- `src/services/audio.ts` (new; plan §E, D-24):
+  - microphone permission (`granted` / `undetermined` / `denied` / `blocked`), same shape as `services/location`;
+  - `useVoiceRecorder({ maxMs, onRecorded, onFailed })` over `expo-audio` (`RecordingPresets.HIGH_QUALITY` = AAC in MPEG-4, `.m4a`, `audio/mp4`). Phases `idle → starting → recording → stopping`;
+  - the recorder stops itself at 60 s twice over: native `record({ forDuration: 60 })` and a JS timer. A native "finished" event near the cap counts as the cap; earlier it counts as an interruption;
+  - interruptions keep what was recorded: leaving the app (no background recording) or a system stop. A native error, a start failure or an empty file is a failure;
+  - `deleteRecording(uri)` (`expo-file-system`). Every path that does not hand the file over deletes it: cancel, cancel while preparing, failure, empty file, unmount while recording (a layout cleanup, so it runs before `useAudioRecorder` releases the native recorder). A file handed over in an earlier session of the same recorder is never deleted by a later failed start.
+- `features/reports`:
+  - `useAttachments`: `addRecording` (named `voice-note-N.m4a`, checked against D-24; a refused note is deleted at once), `remove` deletes a voice note's file, `discardRecordings` after a successful send, and an unmount cleanup that deletes the remaining notes when the form is left. After a failed send the notes are kept for the retry (plan §E). Photo and video picking is unchanged.
+  - `useMicrophoneAccess`: the localized explanation (`mobile.permissions.microphone.*`) before the system prompt; "Not now" or dismissing the dialog shows nothing; blocked shows the "access is off" message and "Open settings" under the attachments.
+  - `VoiceRecorderSheet` (bottom sheet in a `Modal`, mounted only while open): title, "up to 60 s" hint, `display-timer` clock, "Recording m:ss / 1:00" with a dot (`recording-fg`, never colour alone), Start, "Stop and attach", Cancel. Android back = Cancel. A failed start shows a localized message and can be retried. **No design page: needs review.**
+  - `AttachmentsField`: "Voice note" add tile (Mic), voice item tile with the length (`m:ss`, design 03) and size, an info notice ("Recording stopped at 60 seconds") and the blocked-microphone block.
+  - `NewReportScreen`: wires the above; the voice note goes in the existing multipart send as `attachments[]` `{ uri, name: voice-note-N.m4a, type: audio/mp4 }`.
+  - `attachment-limits.ts`: the length is now checked in whole seconds (`Math.round(ms / 1000) > 60`), because a stop exactly at the cap can overshoot by a few milliseconds (60.4 s accepted, 60.6 s and 61 s refused). Track A to confirm the server rule (G3).
+- `src/lib/format.ts`: `formatDuration` (`m:ss`, Latin digits).
+- `packages/i18n`: `mobile.reports.voice.hint` and `mobile.reports.voice.failed` appended (ar/en). No existing key changed. Track A is to be told.
+- `test/setup.ts`: the `expo-audio` mock exposes the recorder (`getStatus`, `uri`) and the status listener the app registers, so tests can emit native events.
+- No new dependency, no `packages/ui`, contract or `app.json` change (the `expo-audio` plugin and microphone text were added in P1).
+
+### Verification
+
+| Check | Result |
+|---|---|
+| citizen typecheck, ESLint (citizen src/app/test), Prettier (citizen + i18n) | clean |
+| citizen Jest (`--forceExit`) | 138 passed + 12 skipped (20 suites; the skipped ones are the opt-in Prism and real-API suites). 26 new: `test/voice-recorder.test.tsx` (12), `test/voice-note.test.tsx` (13), `test/attachment-limits.test.ts` (+1) |
+| Mutation check | with the deletion on remove, after a successful send, or on leaving the form removed, the matching tests fail |
+| i18n tests, `pnpm traceability` | 8/8, passes |
+| `npx expo export --platform android` | bundle built |
+| Emulator (Pixel_8, Expo Go, mock target, Arabic RTL, light) | explanation dialog → system prompt ("Only this time") → sheet; a real recording attached (0:17, 208 KB); remove → 0 of 5; Android back while recording → nothing attached; home button while recording → note kept (0:05); 60 s cap → note kept at 1:00 (713 KB) with the notice. No JS errors in logcat |
+
+- Not checked on the device: deleting the files themselves (the Expo Go sandbox cannot be listed with `adb`; Jest covers every deletion path), English and dark mode, and a send with a voice note: any multipart send still gets 422 from Prism until Track A settles G1 (`is_anonymous` = `1`/`0`), as in P3.
+- The first sheet on the device showed the raw `reports.voice.hint` key: Expo Go was still running a bundle from before the i18n edit. After restarting Expo Go the hint rendered in Arabic.
+
+### Open
+
+- Track A: the two new i18n keys; G1 (multipart encoding) still blocks a real multipart send; confirm the server's voice note length rule (whole seconds vs. exact ms).
+- Voice note playback before sending is not in the plan and was not built.
+
+### Next
+
+- P7 (T10): full gates, full emulator pass (both languages, light and dark), S3 closing entry.

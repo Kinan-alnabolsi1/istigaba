@@ -1,0 +1,281 @@
+// Voice note recording (expo-audio) and guaranteed deletion of the local file (S3 plan §E, D-24).
+// The recorder writes AAC in an MPEG-4 container (.m4a, `audio/mp4`), stops itself at the cap and
+// never records in the background. Every path that does not hand the file to the caller (cancel,
+// failure, unmount) deletes it; once handed over, the caller deletes it with `deleteRecording`.
+import { AppState, type AppStateStatus } from 'react-native';
+import {
+  getRecordingPermissionsAsync,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+  type PermissionResponse,
+  type RecordingStatus,
+} from 'expo-audio';
+import { File } from 'expo-file-system';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+/** `blocked` = denied and the OS will not ask again; only the device settings can change it. */
+export type MicrophonePermission = 'granted' | 'undetermined' | 'denied' | 'blocked';
+
+function toPermission(response: PermissionResponse): MicrophonePermission {
+  if (response.granted) return 'granted';
+  if (response.status === 'undetermined') return 'undetermined';
+  return response.canAskAgain ? 'denied' : 'blocked';
+}
+
+export async function getMicrophonePermission(): Promise<MicrophonePermission> {
+  return toPermission(await getRecordingPermissionsAsync());
+}
+
+/** Shows the system prompt. Callers show the localized in-app explanation first (S3 Q2). */
+export async function requestMicrophonePermission(): Promise<MicrophonePermission> {
+  return toPermission(await requestRecordingPermissionsAsync());
+}
+
+/** HIGH_QUALITY is AAC in MPEG-4 on both platforms (~1 MB a minute, far below the 5 MB cap). */
+const RECORDING_OPTIONS = RecordingPresets.HIGH_QUALITY;
+export const VOICE_NOTE_MIME_TYPE = 'audio/mp4';
+export const VOICE_NOTE_EXTENSION = 'm4a';
+
+/** Deletes a local recording; a file that is already gone is ignored. */
+export function deleteRecording(uri: string): void {
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {
+    // Nothing else can be done: the file is in the app cache, which the OS clears.
+  }
+}
+
+function sizeOf(uri: string): number {
+  try {
+    const file = new File(uri);
+    return file.exists ? file.size : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export interface VoiceRecording {
+  uri: string;
+  size: number;
+  durationMs: number;
+}
+
+/** `limit` = the cap was reached; `interrupted` = the system or leaving the app stopped it. */
+export type VoiceStopReason = 'user' | 'limit' | 'interrupted';
+
+export type RecorderPhase = 'idle' | 'starting' | 'recording' | 'stopping';
+
+export interface VoiceRecorderOptions {
+  maxMs: number;
+  /** The caller now owns the file and must delete it when it is no longer needed. */
+  onRecorded: (recording: VoiceRecording, reason: VoiceStopReason) => void;
+  /** The recording could not be made; its file, if any, is already deleted. */
+  onFailed: () => void;
+}
+
+/** A native stop within this margin of the cap counts as the cap being reached. */
+const LIMIT_MARGIN_MS = 1_000;
+
+async function resetAudioMode(): Promise<void> {
+  try {
+    await setAudioModeAsync({ allowsRecording: false });
+  } catch {
+    // The next recording sets the mode again.
+  }
+}
+
+/**
+ * One recording session. Mount it only while the recorder UI is open: the native recorder is
+ * created on mount and released on unmount, and an unfinished recording is discarded.
+ */
+export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderOptions) {
+  const callbacks = useRef({ onRecorded, onFailed });
+  useEffect(() => {
+    callbacks.current = { onRecorded, onFailed };
+  });
+
+  const nativeStatus = useRef<(status: RecordingStatus) => void>(() => {});
+  const recorder = useAudioRecorder(RECORDING_OPTIONS, (status) => nativeStatus.current(status));
+  const state = useAudioRecorderState(recorder, 250);
+
+  const [phase, setPhaseState] = useState<RecorderPhase>('idle');
+  const phaseRef = useRef<RecorderPhase>('idle');
+  const uriRef = useRef<string | null>(null);
+  const startedAt = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
+
+  const setPhase = useCallback((next: RecorderPhase) => {
+    phaseRef.current = next;
+    if (mounted.current) setPhaseState(next);
+  }, []);
+
+  const clearTimer = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+
+  /** Length so far, read before stopping (some platforms reset it on stop). */
+  const measure = useCallback((): number => {
+    const reported = (() => {
+      try {
+        return recorder.getStatus().durationMillis;
+      } catch {
+        return 0;
+      }
+    })();
+    return reported > 0 ? reported : Date.now() - startedAt.current;
+  }, [recorder]);
+
+  const stopNative = useCallback(async () => {
+    try {
+      await recorder.stop();
+    } catch {
+      // Already stopped by the system or by the native cap.
+    }
+    await resetAudioMode();
+  }, [recorder]);
+
+  const discard = useCallback(() => {
+    const uri = uriRef.current;
+    uriRef.current = null;
+    if (uri) deleteRecording(uri);
+  }, []);
+
+  const fail = useCallback(async () => {
+    clearTimer();
+    const was = phaseRef.current;
+    setPhase('stopping');
+    if (was === 'recording' || was === 'starting') await stopNative();
+    discard();
+    setPhase('idle');
+    if (mounted.current) callbacks.current.onFailed();
+  }, [discard, setPhase, stopNative]);
+
+  const finish = useCallback(
+    async (reason: VoiceStopReason) => {
+      if (phaseRef.current !== 'recording') return;
+      clearTimer();
+      setPhase('stopping');
+      const durationMs = measure();
+      await stopNative();
+      const uri = recorder.uri ?? uriRef.current;
+      if (uri) uriRef.current = uri;
+      const size = uri ? sizeOf(uri) : 0;
+      if (!uri || size === 0 || !mounted.current) {
+        // Nothing usable, or the screen is gone and nobody would delete the file later.
+        discard();
+        setPhase('idle');
+        if (mounted.current) callbacks.current.onFailed();
+        return;
+      }
+      uriRef.current = null;
+      setPhase('idle');
+      callbacks.current.onRecorded({ uri, size, durationMs }, reason);
+    },
+    [discard, measure, recorder, setPhase, stopNative],
+  );
+
+  nativeStatus.current = (status) => {
+    if (phaseRef.current !== 'recording') return;
+    if (status.hasError) void fail();
+    else if (status.isFinished) {
+      void finish(measure() >= maxMs - LIMIT_MARGIN_MS ? 'limit' : 'interrupted');
+    }
+  };
+
+  const start = useCallback(async () => {
+    if (phaseRef.current !== 'idle') return;
+    setPhase('starting');
+    // A file from an earlier session of this recorder was handed over: never delete that one.
+    const previousUri = recorder.uri;
+    const newFile = () => (recorder.uri !== previousUri ? recorder.uri : null);
+    // Read through a function: cancel and unmount change the phase while this awaits.
+    const stillStarting = () => phaseRef.current === 'starting';
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      uriRef.current = newFile();
+      if (!stillStarting()) {
+        // Cancelled while preparing: never start, drop the prepared file.
+        discard();
+        await resetAudioMode();
+        return;
+      }
+      // The native cap stops the recorder even if the JS timer below is late.
+      recorder.record({ forDuration: maxMs / 1000 });
+      startedAt.current = Date.now();
+      setPhase('recording');
+      timer.current = setTimeout(() => void finish('limit'), maxMs);
+    } catch {
+      uriRef.current ??= newFile();
+      if (!stillStarting()) {
+        // Cancelled or unmounted meanwhile: clean up without reporting a failure.
+        discard();
+        await resetAudioMode();
+        return;
+      }
+      await fail();
+    }
+  }, [discard, fail, finish, maxMs, recorder, setPhase]);
+
+  const stop = useCallback(() => finish('user'), [finish]);
+
+  const cancel = useCallback(async () => {
+    clearTimer();
+    const was = phaseRef.current;
+    setPhase('idle');
+    if (was === 'recording' || was === 'stopping') await stopNative();
+    // While starting, `start` sees the phase change and cleans up after its pending step.
+    if (was !== 'starting') discard();
+  }, [discard, setPhase, stopNative]);
+
+  // No background recording (app.json): leaving the app ends the note and keeps what was recorded.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
+      if (next !== 'active' && phaseRef.current === 'recording') void finish('interrupted');
+    });
+    return () => sub.remove();
+  }, [finish]);
+
+  // A layout cleanup runs before useAudioRecorder releases the native recorder in its passive one.
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearTimer();
+      const was = phaseRef.current;
+      phaseRef.current = 'idle';
+      if (was === 'starting') return; // `start` discards after its pending step
+      const uri = uriRef.current;
+      uriRef.current = null;
+      let stopping: Promise<void> = Promise.resolve();
+      if (was === 'recording') {
+        try {
+          stopping = recorder.stop();
+        } catch {
+          stopping = Promise.resolve();
+        }
+      }
+      void stopping
+        .catch(() => {})
+        .finally(() => {
+          if (uri) deleteRecording(uri);
+          if (was === 'recording') void resetAudioMode();
+        });
+    };
+  }, [recorder]);
+
+  return {
+    phase,
+    /** Elapsed time while recording (polled from the native recorder). */
+    elapsedMs: phase === 'recording' ? state.durationMillis : 0,
+    start,
+    stop,
+    cancel,
+  };
+}

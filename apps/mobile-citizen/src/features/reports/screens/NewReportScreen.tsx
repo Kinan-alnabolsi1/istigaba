@@ -1,6 +1,7 @@
 // New manual report (FR-007, FR-008, FR-009): step 1 picks the type, step 2 holds the details.
-// JSON without attachments, multipart with photos or videos (D-24 limits checked first). A manual
-// report is never queued offline: the user retries.
+// JSON without attachments, multipart with photos, videos or a voice note (D-24 limits checked
+// first). A manual report is never queued offline: the user retries. Recorded voice notes are
+// deleted after a successful send or when the form is left (useAttachments, plan §E).
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toFormErrors, type Message } from '@istigaba/mobile-auth';
 import { Button, FormMessage, Send, TextField } from '@istigaba/ui';
@@ -19,8 +20,11 @@ import { LocationField } from '../components/LocationField';
 import { ReportFlowHeader } from '../components/ReportFlowHeader';
 import { TypeStep } from '../components/TypeStep';
 import { TypeSummary } from '../components/TypeSummary';
+import { VoiceRecorderSheet } from '../components/VoiceRecorderSheet';
+import { ATTACHMENT_LIMITS } from '../attachment-limits';
 import { useAttachments } from '../hooks/useAttachments';
 import { useCreateReport } from '../hooks/useCreateReport';
+import { useMicrophoneAccess } from '../hooks/useMicrophoneAccess';
 import {
   createReportSchema,
   LOCATION_TEXT_MAX_LENGTH,
@@ -66,6 +70,9 @@ export function NewReportScreen() {
   const attachments = useAttachments();
   const [itemErrors, setItemErrors] = useState<Record<number, string>>({});
   const [attachmentsError, setAttachmentsError] = useState<Message | null>(null);
+  const [attachmentsNotice, setAttachmentsNotice] = useState<Message | null>(null);
+  const microphone = useMicrophoneAccess();
+  const [recorderOpen, setRecorderOpen] = useState(false);
 
   // Rebuilt on language change so validation messages follow the UI language.
   const schema = useMemo(() => createReportSchema(translate), [translate, i18n.language]);
@@ -103,6 +110,7 @@ export function NewReportScreen() {
         body: toCreateRequest(values),
         attachments: attachments.items,
       });
+      attachments.discardRecordings();
       router.back();
       Alert.alert(t('mobile:reports.form.submitted'));
     } catch (error) {
@@ -221,14 +229,39 @@ export function NewReportScreen() {
           itemErrors={itemErrors}
           onAdd={(kind) => {
             setAttachmentsError(null);
+            setAttachmentsNotice(null);
             setItemErrors({});
             void attachments.add(kind);
           }}
+          onAddVoice={() => {
+            setAttachmentsError(null);
+            setAttachmentsNotice(null);
+            setItemErrors({});
+            void microphone.ensure().then((granted) => {
+              if (granted) setRecorderOpen(true);
+            });
+          }}
           onRemove={(id) => {
             setItemErrors({});
+            setAttachmentsNotice(null);
             attachments.remove(id);
           }}
+          notice={attachmentsNotice}
+          microphoneBlocked={microphone.blocked}
           disabled={create.isPending}
+        />
+        <VoiceRecorderSheet
+          visible={recorderOpen}
+          onClose={() => setRecorderOpen(false)}
+          onRecorded={(recording, reason) => {
+            const added = attachments.addRecording(recording);
+            if (added && reason === 'limit') {
+              setAttachmentsNotice({
+                key: 'mobile:reports.voice.maxReached',
+                params: { max: ATTACHMENT_LIMITS.audio.maxSeconds },
+              });
+            }
+          }}
         />
         <Controller
           control={control}
