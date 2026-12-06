@@ -120,6 +120,8 @@ export const en = {
       home: 'Home',
       profile: 'My account',
       reports: 'My reports',
+      // S6 P3: field app tab (design 10).
+      notifications: 'Notifications',
     },
     auth: {
       loginTitle: 'Sign in',
@@ -432,6 +434,10 @@ export const en = {
       bell_many: 'Notifications, {{count}} unread',
       bell_other: 'Notifications, {{count}} unread',
       badgeMax: '9+',
+      // S6 P3: field notification centre (design 10). No target opens before S7 (owner Q5).
+      fieldEmptyBody: 'New missions and updates will appear here.',
+      notOpenable: 'This notification cannot be opened here yet.',
+      today: 'Today {{time}}',
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).

@@ -115,6 +115,8 @@ export const ar = {
       home: 'الرئيسية',
       profile: 'حسابي',
       reports: 'بلاغاتي',
+      // S6 P3: field app tab (design 10).
+      notifications: 'الإشعارات',
     },
     auth: {
       loginTitle: 'تسجيل الدخول',
@@ -420,6 +422,10 @@ export const ar = {
       bell_many: 'الإشعارات، {{count}} إشعاراً غير مقروء',
       bell_other: 'الإشعارات، {{count}} إشعار غير مقروء',
       badgeMax: '9+',
+      // S6 P3: field notification centre (design 10). No target opens before S7 (owner Q5).
+      fieldEmptyBody: 'ستظهر هنا المهام الجديدة والتحديثات.',
+      notOpenable: 'لا يمكن فتح هذا الإشعار هنا بعد.',
+      today: 'اليوم {{time}}',
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).
