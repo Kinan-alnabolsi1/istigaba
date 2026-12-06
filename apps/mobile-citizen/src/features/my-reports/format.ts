@@ -62,3 +62,16 @@ export function sortTimeline(timeline: readonly TimelineEntry[]): TimelineEntry[
 export function forwardStatuses(current: ReportStatus): ReportStatus[] {
   return REPORT_STATUSES.slice(REPORT_STATUSES.indexOf(current) + 1);
 }
+
+/** A display string, or null when the value is missing, empty or only spaces (never "null" on screen). */
+export function presentText(value: string | null | undefined): string | null {
+  const text = value?.trim();
+  return text ? text : null;
+}
+
+const LRM = '‎';
+
+/** "33.5138, 36.2765": four decimals, Latin digits, always left to right (as on the SOS screens). */
+export function formatPoint(point: { latitude: number; longitude: number }): string {
+  return `${LRM}${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}`;
+}

@@ -4,6 +4,7 @@ import { MapPin, Text, useLang, useTokens } from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import type { CitizenReportSummary } from '../api/myReports.api';
+import { presentText } from '../format';
 import { useReportDates } from '../hooks/useReportDates';
 import { IdentityHiddenBadge } from './IdentityHiddenBadge';
 import { StatusBadge } from './StatusBadge';
@@ -20,6 +21,8 @@ export function ReportCard({
   const lang = useLang();
   const { day } = useReportDates();
   const separator = lang === 'ar' ? '، ' : ', ';
+  // An SOS has no location text; the summary has no coordinates either (S5 Q4), so no line is shown.
+  const address = presentText(report.location_text);
   return (
     <Pressable
       accessibilityRole="button"
@@ -42,11 +45,11 @@ export function ReportCard({
         </View>
         <StatusBadge status={report.status} />
       </View>
-      {report.location_text ? (
+      {address ? (
         <View className="flex-row items-center gap-1.5">
           <MapPin size={16} color={tokens['text-secondary']} strokeWidth={2} />
           <Text variant="body" className="flex-1 text-start" numberOfLines={1}>
-            {report.location_text}
+            {address}
           </Text>
         </View>
       ) : null}

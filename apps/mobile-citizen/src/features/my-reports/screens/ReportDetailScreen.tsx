@@ -1,5 +1,7 @@
 // Report tracking (FR-010, FR-009, design 05): summary, close reason (D-26), status timeline and the
 // attachments as metadata. Own reports only: anything else is 404 "not found".
+// S5: an SOS shows "Location attached" + coordinates or "No location" from `location` (decision 7).
+// A missing or blank address or description is left out, never shown as an empty row.
 import { toFormErrors } from '@istigaba/mobile-auth';
 import { Button, FormMessage, MapPin, Text, useTokens } from '@istigaba/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -11,9 +13,10 @@ import { useMessageText } from '../../../lib/messages';
 import type { CitizenReport } from '../api/myReports.api';
 import { AttachmentsCard } from '../components/AttachmentsCard';
 import { IdentityHiddenBadge } from '../components/IdentityHiddenBadge';
+import { LocationStatusLine } from '../components/LocationStatusLine';
 import { SeverityBadge } from '../components/SeverityBadge';
 import { Timeline } from '../components/Timeline';
-import { shortId } from '../format';
+import { presentText, shortId } from '../format';
 import { useMyReport } from '../hooks/useMyReports';
 import { useReportDates } from '../hooks/useReportDates';
 
@@ -23,8 +26,10 @@ function SummaryCard({ report }: { report: CitizenReport }) {
   const via = t('mobile:reports.detail.via', {
     source: t(`mobile:reports.source.${report.source}`),
   });
+  const address = presentText(report.location_text);
+  const description = presentText(report.description);
   return (
-    <View className="gap-2 rounded-lg border border-border bg-card p-4">
+    <View testID="report-summary" className="gap-2 rounded-lg border border-border bg-card p-4">
       <View className="flex-row items-start gap-3">
         <Text variant="title-md" className="flex-1 text-start">
           {report.report_type.name}
@@ -34,21 +39,23 @@ function SummaryCard({ report }: { report: CitizenReport }) {
       <Text variant="caption" className="text-start" style={{ color: tokens['text-secondary'] }}>
         {`${report.report_type.category} · ${via}`}
       </Text>
-      {report.location_text ? (
-        <View className="flex-row items-center gap-1.5">
+      {address ? (
+        <View testID="report-address" className="flex-row items-center gap-1.5">
           <MapPin size={16} color={tokens['text-secondary']} strokeWidth={2} />
           <Text
             variant="body"
             className="flex-1 text-start"
             style={{ color: tokens['text-secondary'] }}
           >
-            {report.location_text}
+            {address}
           </Text>
         </View>
       ) : null}
-      {report.description ? (
+      {/* Owner decision 7: an SOS has no address of its own, so it says whether coordinates were sent. */}
+      {report.source === 'sos' ? <LocationStatusLine location={report.location} /> : null}
+      {description ? (
         <Text variant="body" className="text-start">
-          {report.description}
+          {description}
         </Text>
       ) : null}
       {report.is_anonymous ? <IdentityHiddenBadge /> : null}

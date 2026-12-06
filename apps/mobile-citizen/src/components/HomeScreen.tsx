@@ -1,5 +1,6 @@
-// Citizen home (design 01-home). S3 shows the report entries and the active report card: the SOS banner (S5), AI assistant
-// (S8), area alerts (S10) and notification bell (S6) are added by their slices (S3-mobile D2).
+// Citizen home (design 01-home): the "Emergency now" SOS banner (S5), the report entries and the active report card.
+// The AI assistant (S8), area alerts (S10) and notification bell (S6) are added by their slices (S3-mobile D2).
+// Owner decision 6 (S5): while the area alerts card is hidden, the security report card stays full width (until S10).
 import {
   Activity,
   ChevronLeft,
@@ -15,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { ActiveReportCard } from '../features/my-reports';
+import { SosBanner } from '../features/sos';
 import { auth } from '../lib/api';
 import { Screen } from './Screen';
 
@@ -65,7 +67,7 @@ function EntryCard({
       accessibilityLabel={title}
       accessibilityHint={body}
       onPress={onPress}
-      className={`rounded-lg border border-border bg-card p-4 ${row ? 'flex-row items-center gap-3' : 'gap-3'}`}
+      className={`w-full rounded-lg border border-border bg-card p-4 ${row ? 'flex-row items-center gap-3' : 'gap-3'}`}
     >
       <HomeIcon icon={icon} />
       {copy}
@@ -99,6 +101,7 @@ export function HomeScreen() {
           ) : null}
         </View>
       </View>
+      <SosBanner />
       <EntryCard
         icon={Shield}
         title={t('mobile:reports.home.securityTitle')}

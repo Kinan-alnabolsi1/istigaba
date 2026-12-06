@@ -892,3 +892,57 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `apps/mobile-citizen/app/sos/sent/[id].tsx`; `src/features/sos/errors.ts`, `hooks/useRetryWait.ts`, `components/SosErrorPanel.tsx`, `screens/SosSentScreen.tsx`; `test/sos-errors.test.ts`, `test/sos-send-result.test.tsx`, `test/sos-sent-screen.test.tsx`.
 - Modified: `src/features/sos/hooks/useSosFlow.ts`, `src/features/sos/screens/SosCountdownScreen.tsx`, `src/features/sos/index.ts`, `src/features/auth/components/AuthGate.tsx`, `src/features/my-reports/index.ts`, `src/features/my-reports/hooks/useMyReports.ts`, `src/components/BackHeader.tsx`; `docs/progress-mobile.md` (this entry).
 - Proposed commit (on approval): `feat(mobile-citizen): SOS send and sent screen [FR-006,NFR-011]`.
+
+## 2026-12-06 — S5 mobile P4 (T7): SOS home entry and SOS report display (uncommitted)
+
+- Sync: `git fetch` brought nothing; `main` = `origin/main` (`d7ac5f3`), clean tree. The two commits after `b22c645` that the session-start hook counted (`2cccc7f` i18n, `b1b8b61` lockfile) are this track's own S5 commits, so `/sync-track-a` was not run.
+- CI for `d7ac5f3`: not checked. The `gh` CLI is not installed on this machine and no CI integration is connected.
+- Scope: plan task T7 only. No P5 work. Q1–Q7 and the plan are unchanged. No change to `packages/*`, i18n (every string already existed from P1), the contract or dependencies.
+
+### Done
+
+- **Home banner (`features/sos/components/SosBanner.tsx`, design 01):** "Emergency now" at the top of home, before the security card. `sos-surface` card (`rounded-2xl`), title and body on the start side, the white SOS circle (`sos-button-bg`, `sos-label` "SOS" in `sos-button-fg`) inside an 8 px `sos-button-ring` halo, 112 px in all (measured on page 01 at 1x). The whole card is one button: accessible name = title, hint = body + `mobile:sos.home.hint`. It pushes `/sos`; a second tap within 1 s does nothing (plan §B). It starts no countdown, reads no location and sends nothing.
+- **Countdown length in the copy:** `useSosTimeout()` → `usePublicSettings()` (the existing `['public-settings']` query, 5 min `staleTime`). Mounting home is the prefetch the SOS screen reads, with no second fetch mechanism. Q2: a valid integer 3–30, otherwise 5 s (missing, null, 0 from Prism, out of range, fraction, string, pending, failed), the same `resolveSosTimeout` as P2. The banner never waits: it shows 5 s and the button works while the request is pending or after it failed. Q3: the copy is "with your location when it is available" / «مع موقعك إن توفّر» (P1 strings, Arabic plural forms by count).
+- **Security report card (decision 6):** full width (`w-full`, in the home column, not in a row) while the area alerts card stays hidden until S10. The AI assistant card, area alerts card and bell stay hidden (S3 D2).
+- **My reports (design 04, Q4):** an SOS row already showed type, category, status badge and "date · SOS" (S3). It shows no location line: `CitizenReportSummary` has no coordinates (S5-G3) and nothing is inferred. A blank `location_text` (spaces) no longer draws an empty pin row.
+- **Active report card (Q4):** the title is the type name, plus " · address" only for a real, non-blank `location_text`. For an SOS there is no separator, no "Location attached / No location" and no coordinates. The card reads only summary fields: a `location` outside the summary contract is ignored (tested).
+- **Tracking (design 05, decision 7):** for `source === 'sos'` the summary card shows `LocationStatusLine` (`my-reports/components`): "Location attached" / «تم إرفاق الموقع» + coordinates (4 decimals, LRM) when `CitizenReport.location` is set, otherwise "No location" / «بدون موقع» (null or a missing key). It reads only `location`: an address or a description never decides it, and a missing address is not read as a missing location. The address line (when present) and the description stay as separate rows. A missing or blank address or description is left out (`presentText`), never shown as an empty row, "null" or "undefined". Manual and AI reports keep the S3 summary (address line, no status line).
+
+### No design, needs review
+
+- The tracking location status line (icon + text + coordinates on one row).
+
+### Differences from the design pages
+
+- Page 01: no bell, AI assistant or area alerts card (S6, S8, S10), so the security card is full width (decision 6) instead of half of a two-card row. The banner copy says "when it is available" (Q3) instead of "your current location".
+- Page 04: the "General SOS" row shows "Baramkeh, Damascus" in the mockup; a real SOS has no `location_text`, so no line (Q4).
+- Page 05: an SOS shows the location status line in place of the address (decision 7); the chat button stays hidden (S9).
+- Not compared on a device: no emulator pass in this phase (below), so sizes, RTL/LTR and Light/Dark were checked only through tests and the tokens.
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `npx jest test/sos-home.test.tsx test/sos-report-display.test.tsx --forceExit` (in `apps/mobile-citizen`), before any code | 2 of 2 suites failed, 37 of 44 tests (no banner, no `report-summary` / location line, blank text drawn). The 7 that passed are characterization tests of S3 behaviour already right for an SOS (row fields, no location line on the row and the active card) |
+| Green | same command + `test/home.test.tsx test/my-reports.test.tsx` | 4 suites, 65 tests pass |
+| Mutation | the double-tap lock removed; tracking made to infer a location from the address | the "second tap" and "never inferred" tests fail; restored |
+| Citizen Jest | `npx jest --forceExit` (in `apps/mobile-citizen`) | 30 suites passed, 2 skipped; 322 passed, 12 skipped (opt-in Prism and real-API suites); 44 new; all P2/P3 SOS suites green |
+| tsc | `pnpm --filter mobile-citizen typecheck` | clean |
+| ESLint | `npx eslint apps/mobile-citizen` | clean (exit 0) after two unused destructured names in a new test were fixed |
+| Prettier | `npx prettier --check apps/mobile-citizen docs/progress-mobile.md` | clean (4 new files formatted with `--write` first) |
+| Traceability | `pnpm traceability` | exit 0; FR-006, FR-008, FR-010, FR-036 and NFR-022 list the new files |
+| Prism (curl, 127.0.0.1:4010) | `GET /me/reports`, `GET /me/reports/{id}`, `GET /settings/public` | 200 in the contract shape (`source: "sos"`, `location` on the detail only); settings `0` (the banner then shows 5 s) |
+
+- Changed S3 test: `home.test.tsx` asserted that home had no "SOS" (right before S5). It now asserts the home buttons are exactly SOS, security and manual.
+- Not run: the emulator pass of the plan's P4 row (home in ar/en, Light/Dark; an SOS report in the list and tracking). No device was attached.
+
+### Open
+
+- S5-G3 (Track A, contract): a `location` or `has_location` on `CitizenReportSummary` would let the list and the active card show the same line; `LocationStatusLine` takes a location and can be reused there.
+- Prism returns placeholder `location_text: "string"` for SOS reports, so on the mock an SOS shows an address row as well as the status line. The real server stores none for an SOS.
+
+### Files
+
+- Created: `apps/mobile-citizen/src/features/sos/components/SosBanner.tsx`, `src/features/my-reports/components/LocationStatusLine.tsx`; `test/sos-home.test.tsx`, `test/sos-report-display.test.tsx`.
+- Modified: `apps/mobile-citizen/src/components/HomeScreen.tsx`, `src/features/sos/index.ts`, `src/features/my-reports/format.ts` (`presentText`, `formatPoint`), `components/ReportCard.tsx`, `components/ActiveReportCard.tsx`, `screens/ReportDetailScreen.tsx`; `test/home.test.tsx`; `docs/progress-mobile.md` (this entry).
+- Proposed commit (on approval): `feat(mobile-citizen): SOS home entry and SOS report display [FR-006,FR-010]`.

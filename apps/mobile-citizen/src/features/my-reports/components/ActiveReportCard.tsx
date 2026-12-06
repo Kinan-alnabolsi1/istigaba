@@ -4,6 +4,7 @@ import { Text, useTokens } from '@istigaba/ui';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
+import { presentText } from '../format';
 import { useActiveReport } from '../hooks/useMyReports';
 import { StatusBadge } from './StatusBadge';
 
@@ -15,7 +16,10 @@ export function ActiveReportCard() {
   const report = active.data;
   if (!report) return null;
 
-  const title = [report.report_type.name, report.location_text].filter(Boolean).join(' · ');
+  // Q4 (S5): the summary has no coordinates (gap S5-G3), so an SOS shows no location line here, and
+  // nothing is inferred from other fields. Only a real, non-blank location text joins the title.
+  const address = presentText(report.location_text);
+  const title = address ? `${report.report_type.name} · ${address}` : report.report_type.name;
   const label = t('mobile:reports.home.activeReport');
   return (
     <Pressable

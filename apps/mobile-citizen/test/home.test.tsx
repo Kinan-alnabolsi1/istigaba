@@ -46,11 +46,16 @@ describe('mobile-citizen home', () => {
     });
   });
 
-  it('NFR-022 home shows no entry for later slices (SOS, AI assistant, alerts) and switches to English', async () => {
+  it('NFR-022 home shows no entry for later slices (AI assistant, alerts, bell) and switches to English', async () => {
     await renderApp(<HomeScreen />);
     await screen.findByText(ar.welcome);
 
-    expect(screen.queryByText('SOS')).toBeNull();
+    // S5 adds the SOS banner; the AI assistant (S8), area alerts (S10) and bell (S6) stay hidden.
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
+      resources.ar.mobile.sos.home.title,
+      ar.securityTitle,
+      ar.manualTitle,
+    ]);
 
     await act(async () => useLanguageStore.getState().setLanguage('en'));
     expect(await screen.findByText(en.manualTitle)).toBeTruthy();
