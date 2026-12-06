@@ -324,6 +324,11 @@ export const en = {
         high: 'High',
         critical: 'Critical',
       },
+      // S5: an SOS report has no location text; tracking shows whether a location was sent.
+      location: {
+        attached: 'Location attached',
+        none: 'No location',
+      },
     },
     // In-app explanation shown before each system permission prompt (the native text is English).
     permissions: {
@@ -345,6 +350,67 @@ export const en = {
       continue: 'Continue',
       notNow: 'Not now',
       openSettings: 'Open settings',
+    },
+    // S5 SOS (FR-006). English uses only _one/_other; the other forms keep the key set identical to Arabic.
+    sos: {
+      home: {
+        title: 'Emergency now',
+        body_zero:
+          'One press sends an immediate help request with your location when it is available. You get {{count}} seconds to cancel.',
+        body_one:
+          'One press sends an immediate help request with your location when it is available. You get {{count}} second to cancel.',
+        body_two:
+          'One press sends an immediate help request with your location when it is available. You get {{count}} seconds to cancel.',
+        body_few:
+          'One press sends an immediate help request with your location when it is available. You get {{count}} seconds to cancel.',
+        body_many:
+          'One press sends an immediate help request with your location when it is available. You get {{count}} seconds to cancel.',
+        body_other:
+          'One press sends an immediate help request with your location when it is available. You get {{count}} seconds to cancel.',
+        hint: 'Opens the SOS countdown. You can cancel before it ends.',
+      },
+      countdown: {
+        label: 'SOS',
+        heading: 'Sending your emergency request in',
+        seconds_zero: 'seconds',
+        seconds_one: 'second',
+        seconds_two: 'seconds',
+        seconds_few: 'seconds',
+        seconds_many: 'seconds',
+        seconds_other: 'seconds',
+        note: 'SOS requests always carry your identity and the highest severity. Anonymous sending is not available for SOS.',
+        cancel: 'Cancel request',
+        cancelNote: 'Nothing is sent if you cancel before the countdown ends.',
+        sending: 'Sending your emergency request…',
+        a11yStart: 'SOS countdown started. Tap Cancel request to stop it.',
+      },
+      location: {
+        locating: 'Finding your location…',
+        found: 'Location found',
+        off: 'Location access is off',
+        unavailable: 'Your location could not be determined',
+        withoutLocation: 'Your request will be sent without a location.',
+      },
+      sent: {
+        header: 'SOS request',
+        title: 'Your SOS request was sent',
+        body: 'The operations room has your request. Stay somewhere safe.',
+        locationSent: 'Location sent',
+        noLocation: 'Sent without a location',
+        track: 'Track report status',
+      },
+      errors: {
+        offline: 'No connection. Your SOS request was not sent.',
+        rateLimited_zero: 'Too many requests. Try again in {{count}} seconds.',
+        rateLimited_one: 'Too many requests. Try again in {{count}} second.',
+        rateLimited_two: 'Too many requests. Try again in {{count}} seconds.',
+        rateLimited_few: 'Too many requests. Try again in {{count}} seconds.',
+        rateLimited_many: 'Too many requests. Try again in {{count}} seconds.',
+        rateLimited_other: 'Too many requests. Try again in {{count}} seconds.',
+        failed: 'Your SOS request could not be sent.',
+        retry: 'Try again',
+        backHome: 'Back to home',
+      },
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).

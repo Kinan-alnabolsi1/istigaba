@@ -715,3 +715,36 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 ### Next
 
 - Owner: review this P7 change and decide whether to commit it (proposed: `fix(ui): switch colours follow the toggle tokens [NFR-022]` for the two code files and tests, then `docs: S3 mobile progress [FR-007,FR-008,FR-009,FR-010]` for this entry).
+
+## 2026-12-06 — S5 mobile: design pages, plan, P1 (idempotency keys, SOS strings)
+
+- Roadmap check: S4 (FR-037) has only a web-admin frontend in `docs/plans/SLICES.md`, so Track B skips it. S5 (FR-006, SOS) targets `apps/mobile-citizen` only. `git fetch` and `pnpm sync:status` found no new Track A changes (baseline `b22c645`), so `/sync-track-a` was not run.
+- P0 (`bda7cd8`, pushed): pages 4–5 (ar) and 20–21 (en) of the original citizen PDF exported to `apps/mobile-citizen/design/06-sos-countdown.*` and `07-sos-sent.*`, listed in `INDEX.md`. Plan `docs/plans/S5-mobile.md` approved with the recommended answers to Q1–Q7.
+- P1 (T1, Q1): Idempotency-Key generator.
+  - The in-app runtime probe could not run: Metro's inspector endpoint answered 401. Source check instead: neither React Native 0.86.3 nor the Expo SDK 57 runtime polyfills (`expo/src/winter`) define `crypto.randomUUID`, so `api.withIdempotencyKey()` would throw on the device.
+  - `expo-crypto` `~57.0.4` (SDK 57 version, `npx expo install`); row appended to `docs/engineering/VERSIONS.md`.
+  - `packages/mobile-auth`: optional `generateId` in `MobileAuthOptions`, passed to `createApiClient`. `mobile-field` does not pass it and is unchanged.
+  - `apps/mobile-citizen/src/lib/api.ts`: `generateId: () => Crypto.randomUUID()`. Jest mock for `expo-crypto` in `test/setup.ts`.
+- P1 (T2): `packages/i18n` (append only, 126 lines added, no existing key touched): `mobile.sos.*` (home, countdown, location panel, sent, errors) and `mobile.reports.location.{attached,none}`. Copy from pages 01/06/07; the home body follows Q3 (b). The countdown length and the 429 retry time use `{{count}}` with all six plural forms, because the timeout can be 3–30 s ("5 ثوانٍ" but "12 ثانية").
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Tests written first | red before the code: `create-mobile-auth.test.ts` (1 of 2 failed), `idempotency.test.ts`, `sos-i18n.test.ts` (5 of 5 failed) |
+| mobile-auth vitest | 44 passed + 16 skipped (2 new FR-006 tests) |
+| citizen Jest (`--forceExit`) | 147 passed + 12 skipped (6 new) |
+| field Jest | 22 passed + 4 skipped (unchanged) |
+| i18n tests | 8/8 |
+| `tsc --noEmit` (mobile-auth, citizen, field, i18n), ESLint, Prettier (touched paths), `pnpm traceability` | clean |
+| Emulator (Pixel_8, Expo Go, `start:mock`) | the new bundle (4315 modules) launches; `lib/api.ts` imports `expo-crypto` at start-up; no JS or native-module errors in logcat |
+
+- Not checked on the device: a real `randomUUID()` call (no screen calls it yet). It runs with the first SOS send in P3.
+
+### Open
+
+- Track A is to be told: the new `mobile.sos.*` / `mobile.reports.location.*` keys and the S5 contract gaps S5-G1..G4 (plan, "API contract gaps").
+
+### Next
+
+- P2: `features/sos` API and settings hooks, routes, the countdown flow and screen (page 06).

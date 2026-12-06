@@ -318,6 +318,11 @@ export const ar = {
         high: 'عالية',
         critical: 'حرجة',
       },
+      // S5: an SOS report has no location text; tracking shows whether a location was sent.
+      location: {
+        attached: 'تم إرفاق الموقع',
+        none: 'بدون موقع',
+      },
     },
     // In-app explanation shown before each system permission prompt (the native text is English).
     permissions: {
@@ -339,6 +344,61 @@ export const ar = {
       continue: 'متابعة',
       notNow: 'ليس الآن',
       openSettings: 'فتح الإعدادات',
+    },
+    // S5 SOS (FR-006). Copy from the citizen mockups (design pages 01, 06, 07).
+    sos: {
+      home: {
+        title: 'طارئ الآن',
+        body_zero: 'زر واحد يرسل طلب مساعدة فوري مع موقعك إن توفّر. لديك {{count}} ثانية للإلغاء.',
+        body_one: 'زر واحد يرسل طلب مساعدة فوري مع موقعك إن توفّر. لديك {{count}} ثانية للإلغاء.',
+        body_two: 'زر واحد يرسل طلب مساعدة فوري مع موقعك إن توفّر. لديك {{count}} ثانيتان للإلغاء.',
+        body_few: 'زر واحد يرسل طلب مساعدة فوري مع موقعك إن توفّر. لديك {{count}} ثوانٍ للإلغاء.',
+        body_many: 'زر واحد يرسل طلب مساعدة فوري مع موقعك إن توفّر. لديك {{count}} ثانية للإلغاء.',
+        body_other: 'زر واحد يرسل طلب مساعدة فوري مع موقعك إن توفّر. لديك {{count}} ثانية للإلغاء.',
+        hint: 'يفتح العد التنازلي لنداء SOS. يمكنك الإلغاء قبل انتهائه.',
+      },
+      countdown: {
+        label: 'SOS',
+        heading: 'سيُرسل نداء الاستغاثة خلال',
+        seconds_zero: 'ثانية',
+        seconds_one: 'ثانية',
+        seconds_two: 'ثانيتان',
+        seconds_few: 'ثوانٍ',
+        seconds_many: 'ثانية',
+        seconds_other: 'ثانية',
+        note: 'يُرسل نداء SOS بهويتك دائماً وبأعلى درجة خطورة. لا يتاح إخفاء الهوية في نداءات الاستغاثة.',
+        cancel: 'إلغاء النداء',
+        cancelNote: 'لن يُرسل أي شيء إذا ألغيت قبل انتهاء العدّ.',
+        sending: 'جارٍ إرسال نداء الاستغاثة…',
+        a11yStart: 'بدأ العد التنازلي لنداء SOS. اضغط «إلغاء النداء» لإيقافه.',
+      },
+      location: {
+        locating: 'جارٍ تحديد موقعك…',
+        found: 'تم تحديد موقعك',
+        off: 'الوصول إلى الموقع متوقف',
+        unavailable: 'تعذّر تحديد موقعك',
+        withoutLocation: 'سيُرسل النداء دون موقع.',
+      },
+      sent: {
+        header: 'نداء استغاثة',
+        title: 'تم إرسال نداء الاستغاثة',
+        body: 'وصل النداء إلى غرفة العمليات. ابقَ في مكان آمن.',
+        locationSent: 'الموقع المرسل',
+        noLocation: 'أُرسل دون موقع',
+        track: 'متابعة حالة البلاغ',
+      },
+      errors: {
+        offline: 'لا يوجد اتصال. لم يُرسل نداء الاستغاثة.',
+        rateLimited_zero: 'طلبات كثيرة. حاول مجدداً بعد {{count}} ثانية.',
+        rateLimited_one: 'طلبات كثيرة. حاول مجدداً بعد {{count}} ثانية.',
+        rateLimited_two: 'طلبات كثيرة. حاول مجدداً بعد {{count}} ثانيتين.',
+        rateLimited_few: 'طلبات كثيرة. حاول مجدداً بعد {{count}} ثوانٍ.',
+        rateLimited_many: 'طلبات كثيرة. حاول مجدداً بعد {{count}} ثانية.',
+        rateLimited_other: 'طلبات كثيرة. حاول مجدداً بعد {{count}} ثانية.',
+        failed: 'تعذّر إرسال نداء الاستغاثة.',
+        retry: 'أعد المحاولة',
+        backHome: 'العودة إلى الرئيسية',
+      },
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).
