@@ -53,6 +53,8 @@ export function AuthGate({ onReady }: { onReady: () => void }) {
         />
         <Stack.Screen name="reports/new" />
         <Stack.Screen name="reports/[id]" />
+        {/* S5: full-screen SOS countdown; leaving it (Back, gesture, sign-out) cancels it. */}
+        <Stack.Screen name="sos/index" options={{ animation: 'fade' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

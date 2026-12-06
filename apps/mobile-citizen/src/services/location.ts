@@ -70,6 +70,51 @@ export async function getCurrentPosition({
   }
 }
 
+/** A fix with the time it was taken (ms since epoch, as the OS reports it). */
+export interface TimedGeoPoint extends GeoPoint {
+  timestamp: number;
+}
+
+/** S5 Q7: a cached fix may stand in for a live one only while it is younger than 2 minutes. */
+export const LAST_KNOWN_MAX_AGE_MS = 2 * 60_000;
+
+/**
+ * Strictly younger than `maxAgeMs` at `now`. A timestamp that is not a number, or that lies as far
+ * in the future as the limit (a wrong device clock), is never fresh.
+ */
+export function isFreshFix(
+  fix: TimedGeoPoint,
+  now: number,
+  maxAgeMs: number = LAST_KNOWN_MAX_AGE_MS,
+): boolean {
+  const age = now - fix.timestamp;
+  return Number.isFinite(age) && age < maxAgeMs && age > -maxAgeMs;
+}
+
+const isValidPoint = (latitude: number, longitude: number): boolean =>
+  Number.isFinite(latitude) &&
+  Number.isFinite(longitude) &&
+  Math.abs(latitude) <= 90 &&
+  Math.abs(longitude) <= 180;
+
+/**
+ * The device's cached fix (no GPS work, no system UI), or null when there is none, it is malformed,
+ * the call fails or the permission is not already granted. Never asks for permission. The caller
+ * still checks the age with `isFreshFix` at the moment it uses the point.
+ */
+export async function getLastKnownPosition(): Promise<TimedGeoPoint | null> {
+  try {
+    if ((await getLocationPermission()) !== 'granted') return null;
+    const position = await Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS });
+    if (!position) return null;
+    const { latitude, longitude } = position.coords;
+    if (!isValidPoint(latitude, longitude) || !Number.isFinite(position.timestamp)) return null;
+    return { latitude, longitude, timestamp: position.timestamp };
+  } catch {
+    return null;
+  }
+}
+
 /** FR-027: a citizen's location is sent every 60 s while the app is open (root CLAUDE.md §4). */
 export const LOCATION_UPDATE_INTERVAL_MS = 60_000;
 

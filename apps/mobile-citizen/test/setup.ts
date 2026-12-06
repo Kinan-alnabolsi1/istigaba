@@ -46,6 +46,8 @@ jest.mock('expo-location', () => ({
     coords: { latitude: 33.5138, longitude: 36.2765, accuracy: 10 },
     timestamp: 0,
   })),
+  // S5 Q7: the cached fix used by the SOS when no live fix is available. None by default.
+  getLastKnownPositionAsync: jest.fn(async () => null),
 }));
 
 jest.mock('expo-image-picker', () => ({

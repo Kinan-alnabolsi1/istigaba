@@ -19,13 +19,18 @@ export const apiTarget = resolveApiTarget(
   __DEV__,
 );
 
+/**
+ * A new UUID v4 for an `Idempotency-Key` (D-10, S5 Q1): Hermes has no crypto.randomUUID. The client
+ * uses it for keys it creates itself; the SOS flow calls it once per attempt to keep the key for retries.
+ */
+export const newIdempotencyKey = (): string => Crypto.randomUUID();
+
 export const auth = createMobileAuth({
   baseURL: apiTarget.baseURL,
   storage: secureStore,
   getLanguage: () => useLanguageStore.getState().language,
   allowedRole: 'Citizen',
-  // Idempotency-Key values for SOS (D-10, S5 Q1): Hermes has no crypto.randomUUID.
-  generateId: () => Crypto.randomUUID(),
+  generateId: newIdempotencyKey,
 });
 
 export const api = auth.api;
