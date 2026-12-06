@@ -9,6 +9,10 @@
 //   persisted).
 // - One Idempotency-Key per attempt, created when the screen opens; at most one request (`fire`).
 // - Leaving the screen before the send starts (cancel, Back, gesture, sign-out) cancels it.
+// - P3 (Q6): after a retryable failure, `retry()` resends at once with the same key and the same
+//   body (the location read at the first send), without a new countdown. One request at a time:
+//   a press while a request is in flight, or before a 429 `Retry-After` has passed, does nothing.
+//   Nothing is ever resent by itself or queued (offline fails fast).
 import { toApiError, type ApiError } from '@istigaba/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -16,12 +20,20 @@ import { newIdempotencyKey } from '../../../lib/api';
 import type { GeoPoint } from '../../../services/location';
 import { sosApi, type CitizenReport } from '../api/sos.api';
 import { createSosCountdown, type SosCountdown } from '../countdown';
+import { classifySosError, type SosFailure } from '../errors';
 
 export type SosFlowState =
   | { phase: 'counting'; remaining: number }
   | { phase: 'sending'; location: GeoPoint | null }
   | { phase: 'sent'; location: GeoPoint | null; report: CitizenReport }
-  | { phase: 'failed'; location: GeoPoint | null; error: ApiError };
+  | {
+      phase: 'failed';
+      location: GeoPoint | null;
+      error: ApiError;
+      failure: SosFailure;
+      /** Wall-clock time from which "Try again" is allowed (429 `Retry-After`; otherwise now). */
+      retryAt: number;
+    };
 
 export interface SosFlow {
   state: SosFlowState;
@@ -29,6 +41,12 @@ export interface SosFlow {
   totalSeconds: number;
   /** Cancels before the send starts. False when the send already started (it cannot be cancelled). */
   cancel(): boolean;
+  /**
+   * Resends the same attempt after a retryable failure (same key, same body). False, and nothing
+   * is sent, when the last result was not a retryable failure, a request is in flight, or the
+   * 429 wait has not passed.
+   */
+  retry(): boolean;
 }
 
 export function useSosFlow({
@@ -47,10 +65,48 @@ export function useSosFlow({
     countdown: createSosCountdown({ durationMs: timeoutSeconds * 1000, now }) as SosCountdown,
   }));
   const { countdown, key, totalSeconds } = attempt;
-  const [state, setState] = useState<SosFlowState>({ phase: 'counting', remaining: totalSeconds });
+  const [state, setStateValue] = useState<SosFlowState>({
+    phase: 'counting',
+    remaining: totalSeconds,
+  });
+  // The latest state, read synchronously by retry() so two quick presses cannot both send.
+  const stateRef = useRef(state);
+  const setState = useCallback((next: SosFlowState) => {
+    stateRef.current = next;
+    setStateValue(next);
+  }, []);
+  const inFlight = useRef(false);
   const mounted = useRef(true);
   const resolveRef = useRef(resolveLocation);
   resolveRef.current = resolveLocation;
+
+  /** One request with this attempt's key. A late answer after leaving the screen is ignored. */
+  const send = useCallback(
+    (location: GeoPoint | null) => {
+      inFlight.current = true;
+      setState({ phase: 'sending', location });
+      sosApi.create({ location }, key).then(
+        (report) => {
+          inFlight.current = false;
+          if (mounted.current) setState({ phase: 'sent', location, report });
+        },
+        (error: unknown) => {
+          inFlight.current = false;
+          if (!mounted.current) return;
+          const failure = classifySosError(error);
+          const waitMs = (failure.retryAfterSeconds ?? 0) * 1000;
+          setState({
+            phase: 'failed',
+            location,
+            error: toApiError(error),
+            failure,
+            retryAt: now() + waitMs,
+          });
+        },
+      );
+    },
+    [key, now, setState],
+  );
 
   /** Sends when the deadline has passed and the app is active; `fire` makes it happen only once. */
   const evaluate = useCallback(() => {
@@ -62,14 +118,16 @@ export function useSosFlow({
     if (status !== 'expired' || AppState.currentState !== 'active') return;
     if (!countdown.fire()) return;
 
-    const location = resolveRef.current(now());
-    setState({ phase: 'sending', location });
-    sosApi.create({ location }, key).then(
-      (report) => mounted.current && setState({ phase: 'sent', location, report }),
-      (error: unknown) =>
-        mounted.current && setState({ phase: 'failed', location, error: toApiError(error) }),
-    );
-  }, [countdown, key, now]);
+    send(resolveRef.current(now()));
+  }, [countdown, now, send, setState]);
+
+  const retry = useCallback(() => {
+    const current = stateRef.current;
+    if (current.phase !== 'failed' || !current.failure.retryable || inFlight.current) return false;
+    if (now() < current.retryAt) return false;
+    send(current.location);
+    return true;
+  }, [now, send]);
 
   // Refresh at each whole second until the deadline.
   useEffect(() => {
@@ -105,5 +163,5 @@ export function useSosFlow({
 
   const cancel = useCallback(() => countdown.cancel(), [countdown]);
 
-  return { state, totalSeconds, cancel };
+  return { state, totalSeconds, cancel, retry };
 }

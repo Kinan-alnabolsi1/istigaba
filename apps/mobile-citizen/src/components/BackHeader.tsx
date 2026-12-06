@@ -9,6 +9,7 @@ export function BackHeader({
   subtitle,
   trailing,
   trailingLabel,
+  backLabel,
   onBack,
 }: {
   title: string;
@@ -16,18 +17,22 @@ export function BackHeader({
   /** Short text at the end of the bar, e.g. a report number. */
   trailing?: string | undefined;
   trailingLabel?: string | undefined;
+  /** Accessible name of the arrow when it does more than go back (e.g. "Back to home"). */
+  backLabel?: string | undefined;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
   const tokens = useTokens();
-  const Back = useLang() === 'ar' ? ArrowRight : ArrowLeft;
+  const rtl = useLang() === 'ar';
+  const Back = rtl ? ArrowRight : ArrowLeft;
   return (
     <SafeAreaView edges={['top']} className="border-b border-border bg-card">
       <View className="flex-row items-center gap-2 px-2 py-2">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('mobile:reports.form.back')}
+          accessibilityLabel={backLabel ?? t('mobile:reports.form.back')}
           onPress={onBack}
+          testID={rtl ? 'back-arrow-right' : 'back-arrow-left'}
           hitSlop={8}
           className="min-h-11 min-w-11 items-center justify-center"
         >

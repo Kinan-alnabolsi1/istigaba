@@ -57,11 +57,13 @@ export function useActiveReport() {
   });
 }
 
-export function useMyReport(id: string | undefined) {
+/** `staleTime` lets a screen use a report just written to the cache without fetching it again. */
+export function useMyReport(id: string | undefined, { staleTime }: { staleTime?: number } = {}) {
   return useQuery({
     queryKey: myReportsKeys.detail(id ?? ''),
     queryFn: () => myReportsApi.get(id ?? ''),
     enabled: Boolean(id),
+    ...(staleTime !== undefined ? { staleTime } : {}),
     // A report that is not the caller's stays "not found"; retrying will not change that.
     retry: (count, error) => (error as { status?: number }).status !== 404 && count < 1,
   });

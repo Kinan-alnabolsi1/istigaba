@@ -55,6 +55,8 @@ export function AuthGate({ onReady }: { onReady: () => void }) {
         <Stack.Screen name="reports/[id]" />
         {/* S5: full-screen SOS countdown; leaving it (Back, gesture, sign-out) cancels it. */}
         <Stack.Screen name="sos/index" options={{ animation: 'fade' }} />
+        {/* S5 P3: replaces the countdown after a send, so Back never returns to it. */}
+        <Stack.Screen name="sos/sent/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

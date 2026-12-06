@@ -829,3 +829,66 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `packages/mobile-auth/src/plural-rules.ts`, `packages/mobile-auth/test/plural-rules.test.ts`, `apps/mobile-citizen/test/plural-rules.test.ts`, `apps/mobile-field/test/plural-rules.test.ts`.
 - Modified: `packages/mobile-auth/src/index.ts`, `apps/mobile-citizen/src/i18n/init.ts`, `apps/mobile-field/src/i18n/init.ts`, `docs/progress-mobile.md` (this entry).
 - Proposed commit (separate from P2): `fix(mobile-auth): Arabic plural forms on Hermes [NFR-022]`.
+
+## 2026-12-06 — S5 mobile P3 (T6): send result, sent screen, error states (uncommitted)
+
+- Sync: `git fetch` brought nothing; `main` = `origin/main` (`a5e8ba0`), clean tree. The commits after `b22c645` are this track's own S5 commits (the session-start hook counted their `mobile.*` i18n keys, `expo-crypto` lockfile row and VERSIONS row), so `/sync-track-a` was not run.
+- Scope: plan task T6 only. No P4 work (home banner, tracking location line, list rows). Q1–Q7 and the plan are unchanged. No change to `packages/*`, i18n (every string already existed from P1), the contract or dependencies.
+
+### Done
+
+- **Result handling (`features/sos/errors.ts`, `classifySosError`):**
+  - offline: status 0 `network_error`. api-client gives a timeout the same status and code, so a timeout also reads "No connection" and offers "Try again" (plan §D: status 0 = no connection or timeout);
+  - failed: 5xx, or an unexpected client-side error. Offers "Try again";
+  - rateLimited: 429. The wait comes only from `Retry-After` (NFR-011); without it (or with 0, as Prism sends), the general `errors:rate_limited` message and no wait;
+  - final: 401, 403, 422 (incl. `anonymous_sos_not_allowed`) and any other code. The localized `errors:<code>` message (`errors:unknown_error` for unknown codes), no "Try again". The server's text is never shown.
+- **Flow (`useSosFlow`):** `retry()` resends at once with the attempt's `Idempotency-Key` and the body of the first send (the location read then), without a countdown (Q6). It does nothing before a failure, after a final error, before the 429 wait passes, or while a request is in flight. Two guards: the state ref moves to `sending` synchronously, and an in-flight flag. A failure is never resent by itself and nothing is queued or persisted. A late answer after leaving the screen is ignored.
+- **Countdown screen after the send:**
+  - 201 or 200 (replay): the returned `CitizenReport` is written to the query cache (`['my-reports','detail',id]`), the lists and the home active report are invalidated (not the detail just written), and `router.replace('/sos/sent/[id]')`. Nothing goes to AsyncStorage or Zustand.
+  - Failure: the error panel replaces the ring, followed by the location panel (what a retry sends) and the note. Then "Try again" when it applies (disabled with the remaining seconds during a 429 wait; the wait follows the wall clock, also across background) and "Back to home" (`router.dismissTo('/')`). Android Back on an error goes home; while a request is in flight it does nothing.
+  - Accessibility: the panel is an assertive live region with role alert; the message is announced once when the error appears.
+- **Sent screen (`SosSentScreen`, route `app/sos/sent/[id].tsx`, registered in `AuthGate`):** design 07. "SOS request" header whose back arrow goes home (`dismissTo('/')`, accessible name "Back to home"), as does Android Back. Then the success mark (`callout-success-*`), title and body; a summary card with the stored type name, `#` + short id (LRM), the existing severity and status badges and "Today hh:mm"; a location card with "Location sent" + coordinates from the response's `location`; and "Track report status" (`router.push('/reports/[id]')`, the existing S3 tracking screen). It reads the cached report (`useMyReport(id, { staleTime })`), so it makes no request.
+- Small supporting changes: `my-reports/index.ts` exports the badges, `shortId`, `useReportDates`, `myReportsKeys` and `useMyReport` (the import boundary needs the index); `useMyReport` takes an optional `staleTime`; `BackHeader` takes an optional `backLabel` and a `testID` on the arrow (start-edge check).
+
+### Hidden on purpose
+
+- The map on the sent screen (S3 D3) and the chat button (S9). Tests check that the only buttons are back and track.
+
+### No design, needs review
+
+- The four error states on the red screen (offline, 429 with and without a wait, server error / timeout, final 401/422/other): the `sos-panel` callout with an alert icon and text, a white "Try again" (64 px) and an outlined "Back to home" (52 px).
+- The sent screen's location card without a location: alert icon, "Sent without a location", "Your location could not be determined".
+
+### Differences from page 07
+
+- No map and no chat button (above). No place name ("Mazzeh, Damascus"): coordinates only, four decimals, LRM (S3 D3).
+- No separate "home" button: the header arrow is the way home, as in the design (plan: "back → home"); its accessible name says "Back to home".
+- Sizes are taken from the tokens and the 1x export by eye (88 px success mark, `headline` title, `rounded-lg` cards). Not compared on a device, in dark mode, or in both directions on screen.
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `npx jest test/sos-errors.test.ts test/sos-send-result.test.tsx test/sos-sent-screen.test.tsx --forceExit` (in `apps/mobile-citizen`), before any code | 3 of 3 suites failed, 32 of 33 tests: `features/sos/errors` missing, `SosSentScreen` undefined, no navigation or error panel. The one pass (a late success navigates nowhere) held trivially before navigation existed |
+| Green | same command | 3 suites, 51 tests pass (`sos-errors` 15, `sos-send-result` 23, `sos-sent-screen` 13); all 8 SOS suites (`test/sos-`) pass |
+| Mutation | the in-flight guard and the synchronous state-ref update both removed | the same-frame retry test fails; with either one alone it passes (two guards) |
+| Citizen Jest | `npx jest --forceExit` (in `apps/mobile-citizen`) | 28 suites passed, 2 skipped; 278 passed, 12 skipped (the opt-in Prism and real-API suites); 51 new |
+| tsc | `pnpm --filter mobile-citizen typecheck` | clean, after the typed routes were regenerated (a short `expo start` on port 8099) so `/sos/sent/[id]` is checked |
+| ESLint | `npx eslint apps/mobile-citizen` | clean (exit 0) |
+| Prettier | `npx prettier --check apps/mobile-citizen` | clean (2 new files formatted with `--write` first) |
+| Traceability | `pnpm traceability` | exit 0; FR-006, NFR-011 and NFR-022 list the new files |
+| Prism (curl, 127.0.0.1:4010) | `POST /me/reports/sos` with an `Idempotency-Key` | 200 by default, 201 with `Prefer: code=201`, 429 with `Retry-After: 0`; the body contains `location` |
+
+- Not run: the emulator pass of the plan's P3 row (full send, sent screen, track button, airplane mode; ar/en, Light/Dark). No device was attached. The running screens have not been compared with page 07.
+- Flaky once: in the first full Jest run `attachments.test.tsx` (S3, FR-007, "upload progress … cannot be pressed twice") failed after its suite took 205 s. It passed alone (7/7) and in the next full run. No file of that feature was touched.
+
+### Open
+
+- The timeout message reads "No connection" because api-client normalizes a timeout and an offline error to the same `network_error`. Telling them apart needs a Track A change to api-client; not requested.
+- 401: the error panel shows the localized session message; if the refresh failed, the existing S1 behaviour ends the session and `AuthGate` shows login.
+
+### Files
+
+- Created: `apps/mobile-citizen/app/sos/sent/[id].tsx`; `src/features/sos/errors.ts`, `hooks/useRetryWait.ts`, `components/SosErrorPanel.tsx`, `screens/SosSentScreen.tsx`; `test/sos-errors.test.ts`, `test/sos-send-result.test.tsx`, `test/sos-sent-screen.test.tsx`.
+- Modified: `src/features/sos/hooks/useSosFlow.ts`, `src/features/sos/screens/SosCountdownScreen.tsx`, `src/features/sos/index.ts`, `src/features/auth/components/AuthGate.tsx`, `src/features/my-reports/index.ts`, `src/features/my-reports/hooks/useMyReports.ts`, `src/components/BackHeader.tsx`; `docs/progress-mobile.md` (this entry).
+- Proposed commit (on approval): `feat(mobile-citizen): SOS send and sent screen [FR-006,NFR-011]`.
