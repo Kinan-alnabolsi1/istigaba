@@ -3,6 +3,7 @@ export type { ApiTarget, ApiTargetEnv, ResolvedApiTarget } from './api-target';
 export { createAuthApi } from './auth-api';
 export { RoleNotAllowedError, toFormErrors } from './errors';
 export type { FormErrors, FormOperation } from './errors';
+export { FallbackPluralRules, installPluralRules } from './plural-rules';
 export { createMobileAuth, ME_QUERY_KEY } from './react';
 export type { MobileAuth, MobileAuthOptions } from './react';
 export {

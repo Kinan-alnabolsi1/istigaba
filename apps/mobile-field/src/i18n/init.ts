@@ -1,5 +1,6 @@
 // i18n initialisation and layout direction only. All strings live in @istigaba/i18n (CLAUDE.md §9).
 import { defaultLanguage, namespaces, resources, toLanguage, type Language } from '@istigaba/i18n';
+import { installPluralRules } from '@istigaba/mobile-auth';
 import { reloadAppAsync } from 'expo';
 import { getLocales } from 'expo-localization';
 import i18next from 'i18next';
@@ -12,6 +13,8 @@ export function deviceLanguage(): Language {
 }
 
 export function initI18n(language: Language): typeof i18next {
+  // Hermes has no Intl.PluralRules: without it Arabic loses its two/few plural forms.
+  installPluralRules();
   if (!i18next.isInitialized) {
     void i18next.use(initReactI18next).init({
       resources,
