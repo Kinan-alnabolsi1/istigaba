@@ -268,6 +268,8 @@ export const ar = {
         cancel: 'إلغاء',
         recording: 'جارٍ التسجيل {{elapsed}} / {{max}}',
         maxReached: 'توقف التسجيل عند {{max}} ثانية.',
+        hint: 'حتى {{max}} ثانية. يتوقف التسجيل تلقائيًا.',
+        failed: 'تعذّر تسجيل الملاحظة الصوتية. حاول مرة أخرى.',
       },
       source: {
         sos: 'SOS',

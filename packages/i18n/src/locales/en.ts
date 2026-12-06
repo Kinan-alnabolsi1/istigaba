@@ -274,6 +274,8 @@ export const en = {
         cancel: 'Cancel',
         recording: 'Recording {{elapsed}} / {{max}}',
         maxReached: 'Recording stopped at {{max}} seconds.',
+        hint: 'Up to {{max}} seconds. The recording stops by itself.',
+        failed: 'The voice note could not be recorded. Try again.',
       },
       source: {
         sos: 'SOS',
