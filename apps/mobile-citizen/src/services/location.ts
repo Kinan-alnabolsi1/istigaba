@@ -1,5 +1,5 @@
 // Foreground location only (D-32: no background permission is ever requested). Coordinates are never
-// logged. The periodic `PUT /me/location` sender is added in S3 P5.
+// logged. One-shot fixes for the report form (S3 T3) and the periodic foreground sender (S3 T8).
 import * as Location from 'expo-location';
 
 export interface GeoPoint {
@@ -35,8 +35,19 @@ export async function requestLocationPermission(): Promise<LocationPermission> {
   return toPermission(await Location.requestForegroundPermissionsAsync());
 }
 
+export interface PositionOptions {
+  /**
+   * No system UI at all: on Android a fix normally opens Google's "turn on location accuracy"
+   * dialog when the device settings are not satisfied. The periodic sender must never do that;
+   * the one-shot fix the user starts from the report form may.
+   */
+  silent?: boolean;
+}
+
 /** One fix with balanced accuracy. Never asks for permission itself: callers explain first. */
-export async function getCurrentPosition(): Promise<GeoPoint> {
+export async function getCurrentPosition({
+  silent = false,
+}: PositionOptions = {}): Promise<GeoPoint> {
   if ((await getLocationPermission()) !== 'granted') throw new LocationError('denied');
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -45,7 +56,10 @@ export async function getCurrentPosition(): Promise<GeoPoint> {
   });
   try {
     const position = await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+        ...(silent ? { mayShowUserSettingsDialog: false } : {}),
+      }),
       timeout,
     ]);
     return { latitude: position.coords.latitude, longitude: position.coords.longitude };
@@ -54,4 +68,72 @@ export async function getCurrentPosition(): Promise<GeoPoint> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** FR-027: a citizen's location is sent every 60 s while the app is open (root CLAUDE.md §4). */
+export const LOCATION_UPDATE_INTERVAL_MS = 60_000;
+
+export interface ForegroundUpdatesOptions {
+  /** Sends one point (`PUT /me/location`). A rejection skips only that tick. */
+  send: (point: GeoPoint) => Promise<void>;
+  intervalMs?: number;
+  now?: () => number;
+}
+
+export interface ForegroundUpdates {
+  start(): void;
+  stop(): void;
+  readonly running: boolean;
+}
+
+/**
+ * Periodic foreground sender. The caller decides when it may run (signed in, consent on, app
+ * active) and calls `start` / `stop`. Each tick reads one fix only if the OS permission is already
+ * granted: it never asks for it and never opens the location settings dialog. A restart waits for the rest of the interval, so moving the app in
+ * and out of the foreground never sends a burst. After `stop`, a fix still in progress is dropped.
+ */
+export function createForegroundUpdates({
+  send,
+  intervalMs = LOCATION_UPDATE_INTERVAL_MS,
+  now = () => Date.now(),
+}: ForegroundUpdatesOptions): ForegroundUpdates {
+  let running = false;
+  let run = 0;
+  let lastTickAt: number | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const schedule = (delay: number, id: number) => {
+    timer = setTimeout(() => void tick(id), delay);
+  };
+
+  async function tick(id: number): Promise<void> {
+    lastTickAt = now();
+    try {
+      const point = await getCurrentPosition({ silent: true });
+      if (id === run) await send(point);
+    } catch {
+      // Skipped: no permission, no fix, 429 or network. Nothing is logged (coordinates never are).
+    }
+    if (id === run) schedule(intervalMs, id);
+  }
+
+  return {
+    start() {
+      if (running) return;
+      running = true;
+      run += 1;
+      const wait = lastTickAt === null ? 0 : Math.max(0, intervalMs - (now() - lastTickAt));
+      schedule(wait, run);
+    },
+    stop() {
+      if (!running) return;
+      running = false;
+      run += 1;
+      clearTimeout(timer);
+      timer = undefined;
+    },
+    get running() {
+      return running;
+    },
+  };
 }

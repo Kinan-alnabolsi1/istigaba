@@ -1,5 +1,5 @@
 // Location consent (D-15): the server clears the stored location when consent is revoked.
-// Reading/sending the device location arrives in S3 (services/location).
+// While consent is on, ForegroundLocationUpdates sends the device location (FR-027, S3 T8).
 import { toFormErrors } from '@istigaba/mobile-auth';
 import { FormMessage, MapPin, SettingsRow, useTokens } from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';

@@ -545,3 +545,39 @@ Not verified: a manual run on a device or emulator (needs an EAS development bui
 
 - Tell Track A: the new i18n keys (and G1 still open).
 - P5: foreground periodic location (`PUT /me/location`, consent-aware).
+
+## 2026-12-06 — S3 mobile P5: foreground location updates
+
+- `src/services/location.ts`:
+  - `createForegroundUpdates({ send })` with `start` / `stop` and `LOCATION_UPDATE_INTERVAL_MS` = 60 s. The first tick runs at once, then every 60 s (a `setTimeout` chain, so ticks never overlap).
+  - A restart within 60 s waits for the rest of the interval. Moving the app in and out of the foreground never sends a burst; the server limit is 10/min.
+  - After `stop`, a fix still in progress is dropped, never sent.
+  - A tick with no OS permission, no fix, 429 or a network error is skipped silently. Coordinates are never logged.
+  - `getCurrentPosition({ silent: true })` for the ticks passes `mayShowUserSettingsDialog: false`. **Found on the emulator:** without it, every tick opened Google's "Location Accuracy" dialog when that setting is off. The one-shot fix from the report form keeps the dialog (user-initiated, P2 behaviour unchanged).
+- `features/profile`:
+  - `api/location.api.ts` (`updateMyLocation`, `PUT /me/location` with `{ location }`) and `isConsentRequired` (409 `location_consent_required`).
+  - `hooks/useForegroundLocationUpdates.ts`: runs only while signed in, `me.location_consent === true` and `AppState === 'active'`. It stops on background, logout or session end, and on consent revoke once `/me` is refetched (D-15). On 409 it stops at once and refetches `/me`.
+  - The OS permission is checked on every tick and never requested here. The report form stays the only place that explains and asks. No background permission (D-32).
+  - `components/ForegroundLocationUpdates.tsx` (renders nothing), exported from the feature `index.ts` and mounted in `app/_layout.tsx` next to `AuthGate`.
+- Comments updated in `LocationConsentRow.tsx` and the `services/location.ts` header. No i18n, `packages/*`, contract or dependency change.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| citizen typecheck, ESLint, Prettier (citizen src/app/test), traceability | clean (FR-027 now also in `test/location-updates.test.tsx`) |
+| citizen Jest (`--forceExit`) | 112 passed + 12 skipped (18 suites; the skipped ones are the opt-in Prism and real-API suites). 14 new tests in `test/location-updates.test.tsx` |
+| Mutation check | with the immediate `stop()` on 409 removed, the 409 test fails |
+| Emulator (Pixel_8, Expo Go, mock target, Arabic RTL, light) | app reloaded with the P5 bundle (served bundle checked for `useForegroundLocationUpdates` and `mayShowUserSettingsDialog: false`). Before the fix, the Location Accuracy dialog opened at launch; after it, no dialog over 90 s and no JS errors in logcat |
+
+- Not checked on the device: the `PUT /me/location` calls themselves, consent on/off and background/foreground in Prism's log. Prism (4010) and Metro (8081) were started outside this session, so their output was not readable, and they were not restarted. Jest covers these paths.
+- Test note: under Jest fake timers, a zero-delay timer set during a React commit fires only after the clock moves 1 ms. The app-level tests use a `settle()` helper for this; app code is unaffected.
+
+### Open (for the owner)
+
+- If the OS location permission was never granted (the user turned consent on in Account but never used "My current location" in the form), nothing is sent: the sender never asks. Should turning consent on also show the in-app explanation and request the foreground permission? This is not in the plan; it was left out.
+- On revoke, the sender stops when the refetched `/me` says `location_consent: false` (one round trip after `PUT /me/location-consent` succeeds). A tick in that window gets 409 and stops. The server rejects every write after the revoke either way.
+
+### Next
+
+- P6: voice note (record ≤ 60 s, m4a, 5 MB, deletion rules).
