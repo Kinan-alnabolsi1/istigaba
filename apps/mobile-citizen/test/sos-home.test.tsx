@@ -61,9 +61,11 @@ describe('FR-006 home SOS banner', () => {
 
     expect(within(banner()).getByText(ar.sos.home.title)).toBeTruthy();
     expect(within(banner()).getByText('SOS')).toBeTruthy();
+    // The header bell (S6 P2) comes first; the banner is the first control below the header.
     const buttons = screen.getAllByRole('button');
-    expect(buttons[0]).toBe(screen.getByRole('button', { name: ar.sos.home.title }));
-    expect(buttons[1]).toBe(screen.getByRole('button', { name: ar.reports.home.securityTitle }));
+    expect(buttons[0]).toBe(screen.getByTestId('notification-bell'));
+    expect(buttons[1]).toBe(screen.getByRole('button', { name: ar.sos.home.title }));
+    expect(buttons[2]).toBe(screen.getByRole('button', { name: ar.reports.home.securityTitle }));
   });
 
   it('FR-006 the whole banner is one button that opens /sos', async () => {
@@ -251,11 +253,13 @@ describe('FR-008 home security report card (owner decision 6)', () => {
     }
   });
 
-  it('FR-008 home shows only the slices that exist: SOS, security, manual (no AI assistant, area alerts or bell)', async () => {
+  it('FR-008 home shows only the slices that exist: bell, SOS, security, manual (no AI assistant or area alerts)', async () => {
     await renderHome();
 
+    // S6 P2 adds the header bell (no unread count here, so its name is the title).
     const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
     expect(names).toEqual([
+      ar.notifications.title,
       ar.sos.home.title,
       ar.reports.home.securityTitle,
       ar.reports.home.manualTitle,

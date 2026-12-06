@@ -1,5 +1,6 @@
 // Citizen home (design 01-home): the "Emergency now" SOS banner (S5), the report entries and the active report card.
-// The AI assistant (S8), area alerts (S10) and notification bell (S6) are added by their slices (S3-mobile D2).
+// The AI assistant (S8) and area alerts (S10) are added by their slices (S3-mobile D2). The notification
+// bell (S6 P2, owner Q9) sits at the end of the header, in the home header only.
 // Owner decision 6 (S5): while the area alerts card is hidden, the security report card stays full width (until S10).
 import {
   Activity,
@@ -16,6 +17,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { ActiveReportCard } from '../features/my-reports';
+import { NotificationBell } from '../features/notifications';
 import { SosBanner } from '../features/sos';
 import { auth } from '../lib/api';
 import { Screen } from './Screen';
@@ -100,6 +102,7 @@ export function HomeScreen() {
             </Text>
           ) : null}
         </View>
+        <NotificationBell />
       </View>
       <SosBanner />
       <EntryCard

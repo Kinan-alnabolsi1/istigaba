@@ -1084,3 +1084,58 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `apps/mobile-citizen/app/notifications.tsx`; `apps/mobile-citizen/src/features/notifications/{api/notifications.api.ts,hooks/useNotifications.ts,components/NotificationRow.tsx,components/NotificationIcon.tsx,screens/NotificationsScreen.tsx,textDirection.ts}`; `apps/mobile-citizen/test/notifications.test.tsx`, `apps/mobile-citizen/test/notifications.prism.test.ts`.
 - Modified: `apps/mobile-citizen/src/features/notifications/index.ts`, `src/features/auth/components/AuthGate.tsx`, `src/components/BackHeader.tsx`, `src/features/my-reports/hooks/useReportDates.ts`; `packages/ui/src/icons.ts`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
 - Proposed commits (on approval): `feat(i18n): mobile notification strings [FR-011,NFR-022]`, `feat(mobile-citizen): notification centre [FR-011,FR-038]`. The `packages/i18n` and `packages/ui` changes are announced to Track A with N-G1..G7.
+
+## 2026-12-06 — S6 mobile P2: citizen bell, badge and foreground refetch (FR-011, FR-010) (uncommitted)
+
+- Sync: `git fetch` brought nothing; `main` = `origin/main` (`9d33d6a`), clean tree at the start. Every commit after `b22c645` is by the Track B developer (S5, S6 P1 `2f17135`, `eb04f8d`, `d5243f8`, the docs fix `9d33d6a`). No Track A commit, so `/sync-track-a` was not run.
+- P1 state: committed (`2f17135` i18n, `eb04f8d` icons, `d5243f8` notification centre). P2 reuses its API module, `notificationsKeys` and the optimistic marks; P1 behaviour is unchanged.
+- Scope: plan `docs/plans/S6-mobile.md` §7 P2 only (owner Q4, Q9, Q10). No field app (P3), no realtime or package install (P4/P5). No contract, Track A file or `packages/ui` change.
+
+### Built
+
+- `features/notifications/hooks/useUnreadCount.ts`: `GET /me/notifications?per_page=1` under `['notifications','unread']`, value = `meta.unread_count`. `undefined` while loading, after a failed request (also a failed refresh: no stale number) and when the field is missing (N-G2); the app never derives a count from rows here.
+- `features/notifications/components/NotificationBell.tsx` (exported through the feature index): 44 px bordered card button with the Lucide bell at the end of the home header (design 01; RTL puts it on the left). Red badge (`bg-destructive`, `micro` text in `destructive-foreground`) only when the count is above 0; "9+" above 9 (Q10). Accessible name "Notifications, N unread" with Arabic plural forms; the plain title when there is no count. The badge is hidden from screen readers (the count is in the name). Tap → `/notifications`.
+- `HomeScreen`: the bell in the header row (Q9: home header only; the tab bar keeps Home, My reports, Account). AI assistant (S8) and area alerts (S10) stay hidden.
+- Badge after mark read / mark all read: the P1 mutations already invalidate everything under `['notifications']`, which now includes the unread key; no change to the mutations was needed (proved by a test).
+- `src/lib/foregroundRefetch.ts` + `AppProviders`: TanStack Query's `focusManager` follows `AppState`; every mounted query refetches when the app becomes active again (subject to `staleTime`), nothing while in the background. No polling, no connection indicator (Q4). Rendered as the first child of `QueryClientProvider`, so its listener is registered before any child's; on unmount it removes the listener and resets the focus state.
+- `packages/i18n` (append only, `mobile.notifications.*`, ar + en): `bell_zero|one|two|few|many|other`, `badgeMax` ("9+").
+
+### No design, needs review
+
+- The bell's accessible name when the count is unknown (plain "Notifications"). Dark mode of the bell and badge (tokens only, no dark page).
+
+### Differences from page 01
+
+- The AI assistant and area alerts cards and the bottom "Alerts" tab stay hidden (later slices; S5 owner decision 6 keeps the security card full width).
+- Prism answers `unread_count: 0`, so the badge itself was checked in tests only, not on the device.
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `npx jest test/notification-bell.test.tsx --forceExit` (in `apps/mobile-citizen`), before any code | 8/8 failed (`NotificationBell` not exported) |
+| Green | same command | 9/9 (one test added after green for a failed refresh) |
+| Mutation | `<RefetchOnForeground />` removed from `AppProviders`; `isError` branch removed from `useUnreadCount` | both FR-010 tests fail; the failed-refresh test fails. Restored |
+| Test fixes before green | — | the badge is hidden from screen readers, so its queries use `includeHiddenElements` (without it the "no badge" checks would pass vacuously); `fs` is loaded through a typed `jest.requireActual` (no Node types in the app tsconfig); an `import()` type replaced (ESLint) |
+| Updated existing tests | `test/home.test.tsx`, `test/sos-home.test.tsx` | three assertions encoded "no bell yet"; they now expect the bell first in the header and still assert that the AI assistant and area alerts are absent |
+| Citizen Jest + Prism smoke | `PRISM_URL=http://127.0.0.1:4010 npx jest --forceExit` (in `apps/mobile-citizen`) | 35 suites passed, 1 skipped; 361 passed, 8 skipped (opt-in real API); 10 new (9 + 1 Prism) |
+| Prism smoke | `test/notifications.prism.test.ts` against the owner's Prism (4010) | 4/4, incl. the new `listMyNotifications?per_page=1` with `meta.unread_count` |
+| Field Jest | `npx jest --forceExit` (in `apps/mobile-field`) | 24 passed, 4 skipped (unchanged) |
+| mobile-auth | `pnpm --filter @istigaba/mobile-auth test` | 55 passed, 16 skipped (unchanged) |
+| i18n | `pnpm --filter @istigaba/i18n test` | 8/8 (parity) |
+| tsc | `npx tsc --noEmit -p tsconfig.json` in `apps/mobile-citizen` and `apps/mobile-field`; `pnpm --filter @istigaba/i18n typecheck` | clean |
+| ESLint + Prettier | `npx eslint` / `npx prettier --check` on the touched paths; `pnpm lint` (whole repo) | clean (exit 0) |
+| Traceability | `pnpm traceability` | exit 0; FR-010, FR-011 and NFR-022 list `notification-bell.test.tsx` |
+
+- Emulator (owner's Expo Go + Metro 8081 + Prism 4010, reused; the JS bundle was reloaded from the dev menu because fast refresh had not picked up the change): Arabic / Light: the bell sits at the top left (header end in RTL) as in `01-home.ar`, no badge (Prism count 0); tapping it opens the notifications screen; Back returns home. English, Dark and the background → foreground refetch were **not verified on the device** (theme/language would change the owner's saved preferences; refetch traffic needs a request log). They are covered in Jest.
+- Jest prints "a worker process has failed to exit gracefully" on the full citizen run (with `--forceExit`), as in earlier phases.
+
+### Open
+
+- N-G2 (`unread_count` optional): with the field missing the bell shows no badge. N-G1, N-G3, N-G5: unchanged, Track A. Real-API run waits for the S6 backend.
+
+### Files
+
+- Created: `apps/mobile-citizen/src/features/notifications/{hooks/useUnreadCount.ts,components/NotificationBell.tsx}`, `apps/mobile-citizen/src/lib/foregroundRefetch.ts`, `apps/mobile-citizen/test/notification-bell.test.tsx`.
+- Modified: `apps/mobile-citizen/src/features/notifications/index.ts`, `src/components/HomeScreen.tsx`, `src/components/AppProviders.tsx`; `apps/mobile-citizen/test/{home.test.tsx,sos-home.test.tsx,notifications.prism.test.ts}`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
+- Proposed commits (on approval): `feat(i18n): mobile notification bell strings [FR-011,NFR-022]`, `feat(mobile-citizen): notification bell and foreground refresh [FR-011,FR-010]`. The `packages/i18n` change is announced to Track A.

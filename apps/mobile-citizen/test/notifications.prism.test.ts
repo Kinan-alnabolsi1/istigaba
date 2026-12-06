@@ -51,6 +51,13 @@ describeIfPrism('Prism contract smoke: notifications', () => {
     expect(typeof result.meta.unread_count).toBe('number');
   });
 
+  it('FR-011 the bell count request (per_page=1) is accepted and carries meta.unread_count', async () => {
+    // S6 P2: the home bell reads only `meta.unread_count` from this one-row page.
+    const result = await notificationsApi.list({ per_page: 1 });
+    expect(Array.isArray(result.data)).toBe(true);
+    expect(typeof result.meta.unread_count).toBe('number');
+  });
+
   it('FR-011 markNotificationRead answers 204 (no body)', async () => {
     await expect(
       notificationsApi.markRead('5c1e0a7b-0000-4000-8000-000000000001'),
