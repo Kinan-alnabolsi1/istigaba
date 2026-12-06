@@ -624,3 +624,94 @@ Not verified: a manual run on a device or emulator (needs an EAS development bui
 ### Next
 
 - P7 (T10): full gates, full emulator pass (both languages, light and dark), S3 closing entry.
+
+## 2026-12-06 — S3 mobile P7 (T10): closure gates, emulator pass, closing entry
+
+P7 is verification. The plan gives it no feature work: full gates, Prism smoke for the four operations, the full emulator flow (ar/en, Light/Dark) and this entry. One defect found during the dark-mode pass was fixed test-first. Nothing is committed (owner instruction for this session).
+
+### P1–P6 status (checked against the code, not only this log)
+
+- All S3 commits are on `origin/main`: `2140a11`, `e3b4daa` (P0; `e3b4daa` is pushed, so the "not pushed yet" note in the plan's P0 row is out of date), `31eef82`, `355890a` (P1), `2758557`, `8dcc2a8`, `9b45916` (P2), `cc44421`, `996f614`, `b54cc39` (P3), `76d2ad7`, `8776f3d`, `091b0d4` (P4), `cdb1317` (P5), `8cb8773`, `b22c645` (P6). `git fetch` brought nothing new; the tree was clean at the start.
+- Every test the plan lists ("Tests first") exists with its FR/NFR ID. `pnpm traceability` finds FR-007, FR-008, FR-009, FR-010, FR-027, NFR-013 and NFR-022 in the citizen tests.
+
+### Fixed in P7: switch colours in dark mode (NFR-022, DoD "contrast OK")
+
+- Found on the emulator: the switches used `input` / `primary` for the track and `card` for the thumb. In dark mode the off thumb (`#131C2B`) was the colour of the card it sits on, so only the grey track showed: on the S3 "Hide my identity" card and on the Account "Share location" row.
+- `DESIGN_TOKENS.md` §5.3 sets switch track `toggle-off` / `toggle-on` and a `#FFFFFF` thumb in both modes. Both switches now use those tokens; the thumb uses `text-on-chrome`, the token that is `#FFFFFF` in both modes (the doc has no thumb token). The S3 mockup (03) shows the same grey track and white thumb.
+- The "on" colour changes from navy (`primary`) to the token green in both switches. The field app has no switch, so it is unaffected.
+- Files: `packages/ui/src/primitives/SwitchRow.tsx`, `apps/mobile-citizen/src/features/profile/components/LocationConsentRow.tsx`.
+- Tests (red first; jest renders the iOS switch, so the colours are read from `tintColor` / `onTintColor` / `thumbTintColor`): `test/ui-primitives.test.tsx` "NFR-022 SwitchRow uses the toggle tokens and a white thumb in light/dark mode" (2), `test/profile.test.tsx` "NFR-022 the location consent switch uses the toggle tokens and a white thumb in Dark mode" (1).
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `git fetch` / `git status` at start | up to date with `origin/main`, clean |
+| `pnpm typecheck` (all 11 workspaces) | clean (re-run for ui, citizen, field after the fix: clean) |
+| `pnpm lint` (ESLint + Prettier, whole repo) | clean before the fix; ESLint on ui/citizen and Prettier on the four touched files clean after it |
+| `pnpm traceability` | passes (exit 0) |
+| Root tooling suites (`vitest --root .`) | 59/59. The first run inside `pnpm test` timed out one test at 5 s (`tooling/eslint-boundaries.test.mjs`) while the emulator, Metro and Prism were running; it passed alone |
+| i18n / config / api-client / mobile-auth | 8/8 / 21/21 / 30/30 / 42 passed + 16 skipped (opt-in suites) |
+| web-ui / web-ops / web-admin (Track A, not touched) | 83/83 / 15/15 / 44/44, run one at a time. In the parallel `pnpm -r test` run one web-ui test timed out under load and pnpm stopped the other suites; it passed alone |
+| citizen Jest (`--forceExit`) | 138 passed + 12 skipped before the fix; **141 passed + 12 skipped** after it (18 suites + 2 opt-in suites skipped) |
+| field Jest (`--forceExit`) | 22 passed + 4 skipped (before and after) |
+| Prism smoke, citizen (`PRISM_URL=http://127.0.0.1:4010`, `test/reports.prism.test.ts`) | **4/4**: `listReportTypes`, `createManualReport` (JSON), `listMyReports` (comma-separated status), `getMyReport` |
+| Prism smoke, mobile-auth (`test/prism.smoke.test.ts`) | 4/4 |
+| `expo export --platform android` (citizen, mock target, output in a temp folder) | bundle built (8.1 MB Hermes) |
+| Emulator (Pixel_8, Expo Go, Metro 8081 serving the clean tree, Prism 4010) | see below; no JS errors in logcat |
+
+Emulator pass (owner's Metro and Prism, already running; the app was left in Arabic, light, as found):
+
+| Flow | ar / RTL | en / LTR | Light | Dark |
+|---|---|---|---|---|
+| Home (welcome, security report, manual report, active report card; S5/S6/S8/S10 parts hidden, D2) | ✓ | ✓ | ✓ | ✓ |
+| Step 1 (category card, suggested authority, Continue disabled until picked, selected chip filled + check) | ✓ | ✓ | ✓ | ✓ |
+| Step 2 (type card + Change, description required error as text + border, location card, location description, attachment tiles, hide-identity card) | ✓ | ✓ | ✓ | ✓ |
+| JSON send (anonymous on) → Prism 201 → "Your report was sent" → home | ✓ | | | ✓ |
+| Location: Google "Location Accuracy" dialog declined → "location could not be determined, you can still send" | | ✓ | ✓ | |
+| Voice note: sheet, record 0:04, stop and attach (53 KB, 1 of 5), remove (0 of 5) | | ✓ | ✓ | |
+| Multipart send with the voice note → Prism 422 (G1); the note is kept for a retry (plan §E) | | ✓ | ✓ | |
+| My reports (All / In progress / Closed chips, status dot + label, identity-hidden badge) | ✓ | ✓ | ✓ | ✓ |
+| Report tracking (short id, severity icon + text, timeline with "Current status", attachments metadata) | ✓ | ✓ | ✓ | ✓ |
+| Account switches after the fix (white thumb, toggle tokens) | ✓ | ✓ | ✓ | ✓ |
+| Back from step 2 keeps the selected type in step 1 | | ✓ | ✓ | |
+
+Compared with the design pages 01–05: layout matches, apart from the parts hidden by D2, the location card without a map (D3) and stored Arabic type names in English (D1).
+
+### Not verified in P7 (and why)
+
+- A real GPS fix on the emulator: it needs the Google "Location Accuracy" consent, which was declined (accepting it changes a device-wide Google setting). Jest covers the fix path.
+- A successful send with attachments: Prism rejects every multipart body with 422 until G1 is settled (Track A). Photo and video picking were checked on the device in P3 and not repeated.
+- Real backend: `apps/api` has no `/me/reports` route yet, so create, list and detail were not run against Laravel, and the opt-in `real-api` report UI test the plan asks for does not exist yet.
+- Deleting the voice note files on the device (the Expo Go sandbox cannot be listed with `adb`); Jest covers every deletion path.
+- Native permission texts, icon, splash and RTL on cold start: they need an EAS development build (no dev build is installed).
+
+### Known issues (minor, not fixed in P7)
+
+- The native "Your report was sent" dialog (`Alert.alert`) stays white in the app's dark mode (it follows the OS theme), and its button reads "OK" in English in the Arabic UI (the OS default, since no button label is passed). It goes together with the open post-submit decision below.
+- When a 422 cannot be mapped to a form field (for example Prism's own error body), the banner says "Please check the highlighted fields" but nothing is highlighted.
+- In the English UI the stored Arabic type, category and authority names render in the system Arabic font, because the English text style uses Inter (D1 keeps them Arabic).
+- Jest still prints "a worker process has failed to exit gracefully"; runs use `--forceExit` (owner request, P3).
+
+### Files changed in P7 (uncommitted)
+
+- `packages/ui/src/primitives/SwitchRow.tsx` (modified)
+- `apps/mobile-citizen/src/features/profile/components/LocationConsentRow.tsx` (modified)
+- `apps/mobile-citizen/test/ui-primitives.test.tsx` (modified, 2 tests)
+- `apps/mobile-citizen/test/profile.test.tsx` (modified, 1 test)
+- `docs/progress-mobile.md` (this entry)
+- None created or deleted.
+
+### S3 mobile status
+
+- **Track B code: complete.** Every task T0–T10 is implemented and tested, and all gates are green. The flows work against Prism in both languages and both themes.
+- **S3 is not fully closed.** It cannot be closed until these are done:
+  1. Track A: settle G1 (multipart encoding, `is_anonymous` `1`/`0` vs `true`/`false`), G2 (422 keys for attachments), G3 (shared D-24 limits) and the voice note length rule. Until G1 is settled, no report with attachments can be sent end to end.
+  2. Track A: the S3 backend (`POST/GET /me/reports`, `GET /me/reports/{id}`). Then run the real-API smoke and add the opt-in `real-api` report UI test (plan, Verification).
+  3. Owner decisions still open: (a) after a successful send, go to the new report's tracking screen (plan §A) or go home with a message (current behaviour since P2); (b) should turning location consent on also request the OS permission (P5 open question).
+  4. An EAS development build for the native-only checks.
+- Track A is to be told: the i18n keys added in P2–P6, G1–G3, and that the "on" colour of the switches in `packages/ui` now follows the token doc (`toggle-on`).
+
+### Next
+
+- Owner: review this P7 change and decide whether to commit it (proposed: `fix(ui): switch colours follow the toggle tokens [NFR-022]` for the two code files and tests, then `docs: S3 mobile progress [FR-007,FR-008,FR-009,FR-010]` for this entry).
