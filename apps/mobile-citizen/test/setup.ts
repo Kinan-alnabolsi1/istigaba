@@ -23,6 +23,11 @@ jest.mock('expo', () => ({
   reloadAppAsync: jest.fn(async () => {}),
 }));
 
+// S5: Idempotency-Key generator (D-10). Node's crypto stands in for the native module.
+jest.mock('expo-crypto', () => ({
+  randomUUID: jest.fn(() => (require('crypto') as { randomUUID: () => string }).randomUUID()),
+}));
+
 // S3 native modules. Each export is a jest.fn so a test can override the result it needs.
 jest.mock('expo-location', () => ({
   Accuracy: { Lowest: 1, Low: 2, Balanced: 3, High: 4, Highest: 5, BestForNavigation: 6 },

@@ -3,6 +3,7 @@
 // The API target (Prism mock or real Laravel API) is chosen explicitly by the start script
 // (start:mock / start:api) through EXPO_PUBLIC_API_TARGET; see docs/engineering/API_ENVIRONMENTS.md.
 import { createMobileAuth, resolveApiTarget } from '@istigaba/mobile-auth';
+import * as Crypto from 'expo-crypto';
 import { secureStore } from '../services/secure-store';
 import { useLanguageStore } from '../stores/language.store';
 
@@ -23,6 +24,8 @@ export const auth = createMobileAuth({
   storage: secureStore,
   getLanguage: () => useLanguageStore.getState().language,
   allowedRole: 'Citizen',
+  // Idempotency-Key values for SOS (D-10, S5 Q1): Hermes has no crypto.randomUUID.
+  generateId: () => Crypto.randomUUID(),
 });
 
 export const api = auth.api;

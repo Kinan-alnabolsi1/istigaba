@@ -23,6 +23,11 @@ export interface MobileAuthOptions {
   getLanguage: () => Language;
   allowedRole: RoleName;
   timeoutMs?: number;
+  /**
+   * UUID v4 generator for `Idempotency-Key` (D-10). React Native's Hermes runtime has no
+   * `crypto.randomUUID`, so apps that send idempotent requests pass one (e.g. `expo-crypto`).
+   */
+  generateId?: () => string;
 }
 
 export interface MobileAuth {
@@ -60,6 +65,7 @@ export function createMobileAuth(options: MobileAuthOptions): MobileAuth {
     onSessionExpired: () => session.expire(),
     getLanguage: options.getLanguage,
     ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+    ...(options.generateId ? { generateId: options.generateId } : {}),
   });
   authApi = createAuthApi(api);
   const auth = authApi;

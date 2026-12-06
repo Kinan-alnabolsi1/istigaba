@@ -63,6 +63,7 @@ Evidence (2026-11-25/26): npm registry, Packagist `p2` metadata, `nodejs/Release
 | expo-location (mobile-citizen) | ~57.0.24 (57.0.24) | Owner-approved 2026-12-04 (S3-mobile decision 2). Foreground only: no background location or foreground service in the plugin options (D-32) |
 | expo-audio (mobile-citizen) | ~57.0.5 (57.0.5) | Owner-approved 2026-12-04 (S3-mobile decision 2). Voice note recorder; background playback and recording off |
 | expo-file-system (mobile-citizen) | ~57.0.7 (57.0.7) | Owner-approved 2026-12-04 (S3-mobile Q1). Already in the tree through `expo`; direct so `services/audio` can delete the local recording |
+| expo-crypto (mobile-citizen) | ~57.0.4 (57.0.4) | Owner-approved 2026-12-06 (S5-mobile Q1). `randomUUID` for `Idempotency-Key` (D-10): React Native 0.86 / Hermes and the Expo SDK 57 runtime have no `crypto.randomUUID` |
 
 Security overrides (owner decision 2026-11-26): `lodash` 4.18.1 and `decode-uri-component` 0.5.1. `@react-native/metro-config` is pinned to 0.86.3, the RN 0.86 peer. Ignored audit advisory: GHSA-qxc2-j82w-r537 (@faker-js/faker 5 inside Prism, dev-only; its fix is a breaking major).
 
