@@ -946,3 +946,82 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `apps/mobile-citizen/src/features/sos/components/SosBanner.tsx`, `src/features/my-reports/components/LocationStatusLine.tsx`; `test/sos-home.test.tsx`, `test/sos-report-display.test.tsx`.
 - Modified: `apps/mobile-citizen/src/components/HomeScreen.tsx`, `src/features/sos/index.ts`, `src/features/my-reports/format.ts` (`presentText`, `formatPoint`), `components/ReportCard.tsx`, `components/ActiveReportCard.tsx`, `screens/ReportDetailScreen.tsx`; `test/home.test.tsx`; `docs/progress-mobile.md` (this entry).
 - Proposed commit (on approval): `feat(mobile-citizen): SOS home entry and SOS report display [FR-006,FR-010]`.
+
+## 2026-12-06 — S5 mobile P5 (T8): final checks, emulator pass, closure review (uncommitted)
+
+- Sync: `git fetch` brought nothing; `main` = `origin/main` (`04f500b`), clean tree at the start. The two commits the session-start hook counted (`2cccc7f` i18n, `b1b8b61` lockfile) are this track's own S5 commits; every commit after `b22c645` is by the Track B developer, so `/sync-track-a` was not run.
+- Scope: plan task T8 only. Q1–Q7, the plan and the contract are unchanged. Two defects found on the emulator were fixed test-first (below); nothing else was changed.
+
+### Test setup (nothing in the repo)
+
+- The owner's Prism (4010), Metro (8081, `expo start --go`) and emulator (Pixel_8, Android 17, Expo Go) were already running; they were reused for nothing and left untouched.
+- For this pass only: a second Prism (`prism mock docs/api/openapi.yaml --port 4011 --errors`), a logging proxy on 4020 (scratchpad, not in the repo) and a second Metro on 8082 started with `EXPO_PUBLIC_API_TARGET=mock EXPO_PUBLIC_MOCK_API_BASE_URL=http://10.0.2.2:4020` as process environment (no `.env` edit; Expo did not override it). All three were stopped at the end; Expo Go was pointed back at the owner's Metro.
+- The proxy logged method, path, `Idempotency-Key` and the SOS body (never tokens). On request it added `Prefer: code=429|500` (Prism's contract responses), set `Retry-After: 15` on the 429, returned a synthetic 503 once, answered `GET /settings/public` with 15 for the background test, and copied the location the app sent into Prism's SOS answer (Prism always returns its example point) so the sent screen and tracking could show both location states. These are test doubles, not backend behaviour.
+
+### Emulator results (Expo Go, Arabic unless noted)
+
+| Scenario | Result | Evidence |
+|---|---|---|
+| Home banner | Pass | "طارئ الآن", "مع موقعك إن توفّر", "5 ثوانٍ" with Prism's 0 (Q2) and "15 ثانية" with 15 (FR-036); security card full width; no bell / AI / alerts card |
+| Cancel button | Pass | cancelled at "4 ثوانٍ"; no `POST /me/reports/sos` in the next 10 s |
+| Android Back | Pass | Back at "4 ثوانٍ" → home; no POST in 10 s |
+| Background past zero | Pass | backgrounded 1 s in, no POST for 23 s in the background, exactly one POST on return, sent screen |
+| Background, back before zero (15 s) | Pass | digit 6 at +9.9 s (deadline kept, no restart); one POST at +15 s |
+| GPS available | Partial | one run got a fix (panel "تم تحديد موقعك 33.5138, 36.2765" + check; body `{"latitude":33.5138,"longitude":36.2764983}`). A distinct test point (`geo fix`) never reached the app: network location is off on this emulator and Google's fused provider did not turn GPS on for the Balanced request; the cached fix then aged past 2 min (Q7) and later SOS were sent with `location: null`. The sent screen with "Location sent" was not captured on the device |
+| No location | Pass | device location off: panel "تعذّر تحديد موقعك. سيُرسل النداء دون موقع." within ~5 s, countdown kept running, body `{"location":null}`, sent screen "أُرسل دون موقع"; also seen with permission on and no fresh fix (dumpsys: last fix > 2 min old) |
+| SOS sent | Pass | title, body, short id, badges, location card, "متابعة حالة البلاغ"; no map, no chat button |
+| Tracking | Pass | "بدون موقع" with Prism's placeholder address shown as its own row (not read as a location); no `null` / `undefined` |
+| My reports + active card | Pass (Prism data) | SOS row "… · SOS" with no location status line (Q4); Prism returns its static list, so the new SOS itself cannot appear |
+| Offline (airplane mode) | Pass | `nc` from the device to 10.0.2.2:4020: "Network is unreachable"; localized "لا يوجد اتصال. لم يُرسل نداء الاستغاثة."; 0 requests; nothing sent in 25 s after reconnecting; "أعد المحاولة" then sent once |
+| HTTP 429 | Pass | "حاول مجدداً بعد 12 ثانية" counting down; retry `enabled=false`, a tap sent nothing; after the wait the general message and retry enabled; retry sent once with the same key (`2b865049…`: 429, 200); no new countdown |
+| HTTP 5xx + retry | Pass | 500 (Prism) → retry → 503 (synthetic) → retry → 200: three POSTs, same key `697ac6e4…`, same body, no new countdown, sent screen |
+
+- Totals from the proxy log: 87 requests, 23 SOS POSTs in 20 attempts (20 distinct keys; only the 429 and 5xx retries reused a key), no body ever contained `is_anonymous`, no Prism contract violation.
+- Not shown on Prism: that the server stores one report per key (D-10) and that a new SOS appears in "My reports"; both need the real backend (S5-G4).
+
+### Fixed in P5 (test-first; found on the emulator)
+
+1. **Status bar after the SOS screen (NFR-022, DoD "contrast OK").** The countdown's `<StatusBar style="light" />` was the only status bar in the app, so its white icons stayed after it closed: unreadable on home, the sent screen and tracking in light mode. New `src/components/ThemedStatusBar.tsx` (dark icons in light theme, light icons in dark), rendered once in `app/_layout.tsx`; the countdown still wins while open. Test `test/status-bar.test.tsx` (3). Checked on the device after a cancel and after a send.
+2. **Android Back on tracking opened from the sent screen went home.** The sent screen's `hardwareBackPress` listener stayed active under the pushed tracking screen. It now uses `useFocusEffect`, so tracking keeps its own Back. Test added to `test/sos-sent-screen.test.tsx`. On the device: tracking → Back → sent screen → Back → home.
+
+### Visual check (40 screenshots: 5 screens × ar/en × Light/Dark × reduced motion off/on)
+
+- All combinations were captured after the fixes. Layout, mirroring and copy match pages 01, 04, 05, 06 and 07 apart from the differences already recorded (decisions 6–7, S3 D1–D3, Q3, Q4: hidden bell / AI / alerts / chat / map, full-width security card, coordinates instead of a place name, the 12 o'clock ring start).
+- Prism artifacts on screen, not app defects: type name "string", severity "منخفضة / Low" and "هوية مخفية" on an SOS (Prism's generated `severity: low`, `is_anonymous: true`; S5-G2), 2019 dates.
+- Reduced motion (Android animation scales 0): the arc end measured 47.5° from 12 o'clock at digit 13 of 15 (= 2 whole steps of 24°), against 29.3° with motion on (1.2 s, between steps). The flow still sent once in every reduced-motion run.
+- Dev-only overlays seen in every screenshot (not part of the app UI): Expo Go's floating tools button over the header end, and the "API: Prism mock" badge over the bottom-start corner (it covers part of the countdown footnote and of the track button).
+- Tracking reads "Status history" in English where page 05 says "Status timeline" (S3 string, not changed).
+
+### Gates
+
+| Check | Command | Result |
+|---|---|---|
+| Citizen Jest + Prism smoke | `PRISM_URL=http://127.0.0.1:4011 npx jest --forceExit` (in `apps/mobile-citizen`) | 32 suites passed, 1 skipped (opt-in real API); 330 passed, 8 skipped |
+| mobile-auth + Prism smoke | `PRISM_URL=http://127.0.0.1:4011 pnpm --filter @istigaba/mobile-auth test` | 59 passed, 12 skipped |
+| i18n | `pnpm --filter @istigaba/i18n test` | 8/8 |
+| Field Jest | `npx jest --forceExit` (in `apps/mobile-field`) | 24 passed, 4 skipped |
+| tsc | `pnpm --filter mobile-citizen typecheck` | clean |
+| ESLint + Prettier | `pnpm lint` (whole repo) | clean (exit 0), after two new test lines were changed to a type-only import |
+| Traceability | `pnpm traceability` | exit 0 |
+
+### Gap register (Track A; none closed)
+
+- S5-G1 (idempotency edge cases): still undocumented; no S5 section in `CONTRACT_NOTES_TRACK_B.md`. Open.
+- S5-G2 (examples): `PublicSettings` has no `required` or example; Prism still answers 0 and `severity: low`, `is_anonymous: true` for an SOS. Open.
+- S5-G3 (`CitizenReportSummary` location): no `location` / `has_location` in the contract. Open (Q4 handling in place).
+- S5-G4 (backend): `apps/api` has no `/me/reports` or `/me/reports/sos` route. Open; the real-API smoke and the opt-in `real-api` SOS test wait for it.
+
+### VERSIONS.md
+
+- Consistent with the installed tree: `expo ~57.0.34`, `expo-crypto ~57.0.4`, `expo-location ~57.0.24`, Prism 5.16.0 as recorded; P5 added no dependency and changed nothing in it.
+
+### Files
+
+- Created: `apps/mobile-citizen/src/components/ThemedStatusBar.tsx`, `apps/mobile-citizen/test/status-bar.test.tsx`.
+- Modified: `apps/mobile-citizen/app/_layout.tsx`, `apps/mobile-citizen/src/features/sos/screens/SosSentScreen.tsx`, `apps/mobile-citizen/test/sos-sent-screen.test.tsx`, `docs/progress-mobile.md` (this entry).
+- Screenshots, proxy log and harness are in the session scratchpad only (not in the repo).
+
+### S5 mobile status
+
+- Track B code: complete for FR-006 against Prism; all gates green.
+- **S5 is not closed:** S5-G1..G4 are open (Track A); the GPS-available case was only partly seen on the device; no real-backend run. Proposed commits on approval: `fix(mobile-citizen): theme status bar and sent-screen back after SOS [FR-006,NFR-022]`, then `docs: S5 mobile progress [FR-006]`.
