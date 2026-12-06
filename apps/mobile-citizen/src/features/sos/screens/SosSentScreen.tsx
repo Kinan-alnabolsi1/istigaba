@@ -8,8 +8,8 @@
 // No place name (no reverse geocoding): coordinates only.
 // Not in the mockups (no design, needs review): the location card when the report has no location.
 import { Button, Check, CircleAlert, MapPin, Text, useTokens } from '@istigaba/ui';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackHandler, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -91,13 +91,16 @@ export function SosSentScreen() {
 
   const goHome = useCallback(() => router.dismissTo('/'), [router]);
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      goHome();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [goHome]);
+  // Only while this screen is focused: tracking, opened from here, keeps its own Back.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        goHome();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [goHome]),
+  );
 
   return (
     <View className="flex-1 bg-background">

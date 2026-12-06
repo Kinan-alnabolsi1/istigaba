@@ -15,6 +15,7 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { AppProviders } from '../src/components/AppProviders';
 import { DevApiTargetBadge } from '../src/components/DevApiTargetBadge';
+import { ThemedStatusBar } from '../src/components/ThemedStatusBar';
 import { AuthGate } from '../src/features/auth';
 import { ForegroundLocationUpdates } from '../src/features/profile';
 
@@ -38,6 +39,7 @@ export default function RootLayout() {
   if (!loaded) return null;
   return (
     <AppProviders>
+      <ThemedStatusBar />
       <AuthGate onReady={hideSplash} />
       <ForegroundLocationUpdates />
       <DevApiTargetBadge />

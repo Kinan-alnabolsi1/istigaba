@@ -4,6 +4,7 @@
 import { resources } from '@istigaba/i18n';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import type * as ReactModule from 'react';
 import { useState, type ReactNode } from 'react';
 import { BackHandler } from 'react-native';
 import { SosSentScreen } from '../src/features/sos';
@@ -20,10 +21,22 @@ const mockRouter = {
   canGoBack: jest.fn(() => true),
 };
 const mockParams: { id?: string } = {};
-jest.mock('expo-router', () => ({
-  useRouter: () => mockRouter,
-  useLocalSearchParams: () => mockParams,
-}));
+// Focus follows mounting; `mockFocus.blur()` runs the effect's cleanup, as when another screen
+// (tracking, from "Track report status") is pushed on top of the sent screen.
+const mockFocus: { blur: (() => void) | null } = { blur: null };
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof ReactModule>('react');
+  return {
+    useRouter: () => mockRouter,
+    useLocalSearchParams: () => mockParams,
+    useFocusEffect: (effect: () => void | (() => void)) =>
+      useEffect(() => {
+        const cleanup = effect();
+        mockFocus.blur = () => cleanup?.();
+        return cleanup;
+      }, [effect]),
+  };
+});
 
 const ar = resources.ar;
 const en = resources.en;
@@ -76,6 +89,7 @@ beforeEach(async () => {
   Object.values(mockRouter).forEach((fn) => fn.mockClear());
   getSpy = jest.spyOn(myReportsApi, 'get').mockImplementation(() => new Promise(() => {}));
   backListener = null;
+  mockFocus.blur = null;
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_type, listener) => {
     backListener = listener;
     return { remove: () => (backListener = null) } as never;
@@ -148,6 +162,14 @@ describe('FR-006 SOS sent screen (design 07)', () => {
     });
     expect(handled).toBe(true);
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+  });
+
+  it('FR-006 Android back on a screen opened over the sent screen is left to that screen', async () => {
+    await renderSent();
+    expect(backListener).not.toBeNull();
+    await act(async () => mockFocus.blur?.());
+    expect(backListener).toBeNull();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
   });
 
   it('FR-006 without severity in the response no severity badge is invented', async () => {
