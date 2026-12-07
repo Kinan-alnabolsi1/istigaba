@@ -460,3 +460,17 @@ The skipped JavaScript cases are opt-in mobile integration checks against Prism 
 ## Traceability
 
 S2 registers `FR-034` for audited user administration, `FR-035` for the filtered read-only audit log, and `FR-036` for audited system settings and report types. `FR-004` and the relevant `NFR-006`, `NFR-007`, `NFR-010`, `NFR-021` and `NFR-022` coverage remain in the existing S0 and S1 declarations. The S2 work on `FR-008` and `FR-021` covers dependencies only. The plan preserves the pre-Q18 findings and records the approved 8–128 character rule for new passwords and the existing overlength login behavior.
+
+## S1 follow-up — Application role checks at sign-in (2026-12-07)
+
+**Status: implemented and ready for review.** The owner approved the [implementation plan](plans/S1-application-login.md), OpenAPI change, and scoped `packages/mobile-auth` exception. Public login formerly issued a pair after checking credentials and activation. The web session then loaded `/me` and explicitly called `/auth/logout` on a role mismatch. Laravel now checks the stored role for the supplied application before issuing a pair. All four clients send their fixed identifiers. Omission preserves legacy platform sign-in. The localized 403 uses the existing error envelope and the Track B handoff records the contract.
+
+| Verification | Result |
+| --- | --- |
+| Laravel `composer test` against disposable PostgreSQL/PostGIS | 453 passed, 3,442 assertions. Includes Identity, privacy, route authorization, lockout, refresh rotation, logout and OpenAPI response tests. The focused login matrix passed 27 cases after failing against the old implementation. |
+| `pnpm test` with Prism enabled | 954 passed, 24 opt-in live Laravel cases deferred to separate runs. Jest reported existing worker teardown warnings. |
+| `pnpm lint`, `pnpm typecheck`, `pnpm lint:api`, both web builds | Passed. |
+| `pnpm openapi:lint`, `pnpm api-types:check`, `pnpm schema:drift`, `pnpm traceability` | Passed. OpenAPI lint reported 18 warnings. Generated types matched a fresh regeneration against the candidate. |
+| Gitleaks, `composer audit`, `pnpm audit --audit-level high` | Passed. The JS audit retains the configured high-severity exception and reports four moderate and one low advisory. |
+| Chrome DevTools Protocol against Laravel | Citizen on Web Admin returned 403 with no token fields, no refresh-token row, and no `/me`, refresh or logout. Arabic RTL in light and English LTR in dark showed the localized restriction. Unknown email and wrong password returned 401 with no token fields or refresh rows. A disabled account returned `account_deactivated` with no pair or refresh row. Admin and Ops returned `200 → /me 200` with the correct roles and reached their authenticated pages. Admin refresh and `/me` restored the dashboard on reload. |
+| Mobile against Laravel | All 12 shared auth integration cases passed. Citizen and Field screen sign-in and logout passed in the React Native test runtime. Two opt-in profile assertions failed. The Citizen phone includes a left-to-right mark and the Field screen renders the unit name and type in separate labels. Native-device verification was outside this run. |

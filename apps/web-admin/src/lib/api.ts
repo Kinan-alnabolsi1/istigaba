@@ -4,7 +4,7 @@
 import { createWebAuthSession } from '@istigaba/web-ui/auth';
 import { useLanguageStore } from '../stores/language.store';
 
-/** The only role allowed to use this console; any other is rejected and logged out. */
+/** The role required to establish a session in this console. */
 export const APP_ROLE = 'System Administrator' as const;
 
 /** i18n key of this console's name. */
@@ -15,6 +15,7 @@ export const APP_ID: 'ops' | 'admin' = 'admin';
 
 export const session = createWebAuthSession({
   baseURL: import.meta.env.VITE_API_BASE_URL,
+  application: 'web-admin',
   appRole: APP_ROLE,
   getLanguage: () => useLanguageStore.getState().language,
 });

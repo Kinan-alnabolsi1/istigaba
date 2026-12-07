@@ -2,7 +2,7 @@
 // - access token in memory (this closure), refresh token in sessionStorage (token-storage.ts);
 // - Zustand holds session state only (status + id/role/permissions), never tokens or profile data;
 // - refresh rotation runs through the api-client's single-flight refresh with queued retry;
-// - "reject and log out": a role other than the app's is revoked server-side (POST /auth/logout).
+// - Laravel checks the requested application at login. The /me check also protects restored sessions.
 import {
   ApiError,
   createApiClient,
@@ -35,6 +35,7 @@ export interface AuthState {
 
 export interface WebAuthSessionOptions {
   baseURL: string;
+  application: NonNullable<Schema<'LoginRequest'>['application']>;
   /** The only role this app accepts (web-ops: Dispatcher, web-admin: System Administrator). */
   appRole: AppRole;
   getLanguage: () => Language;
@@ -155,7 +156,9 @@ export function createWebAuthSession(options: WebAuthSessionOptions): WebAuthSes
     applyTokenPair,
 
     async login(email, password) {
-      const pair = await api.request('post', '/auth/login', { body: { email, password } });
+      const pair = await api.request('post', '/auth/login', {
+        body: { email, password, application: options.application },
+      });
       applyTokenPair(pair);
       try {
         return await establish();

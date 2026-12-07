@@ -45,6 +45,8 @@ describe('FR-002 login', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Dana Haddad')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/users');
+    expect(JSON.parse(mock.history.post[0]!.data)).toMatchObject({ application: 'web-admin' });
+    expect(mock.history.post.map((request) => request.url)).toEqual(['/auth/login']);
     expect(sessionStorage.getItem(REFRESH_TOKEN_KEY)).toBe('refresh-1');
     expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
   });
@@ -61,8 +63,31 @@ describe('FR-002 login', () => {
     await userEvent.click(screen.getByRole('button', { name: ar.language.en }));
     await userEvent.click(screen.getByRole('button', { name: en.web.auth.submit }));
     expect(await screen.findByRole('alert')).toHaveTextContent(en.errors.invalid_credentials);
-    // A failed login is a final answer: no refresh attempt.
-    expect(mock.history.post.some((r) => r.url === '/auth/refresh')).toBe(false);
+    expect(mock.history.post.map((request) => request.url)).toEqual(['/auth/login', '/auth/login']);
+    expect(mock.history.get).toHaveLength(0);
+    expect(sessionStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
+  });
+
+  it('FR-002 NFR-007 a login role rejection is localized without requesting or revoking a session', async () => {
+    mock.onPost('/auth/login').reply(403, {
+      code: 'account_not_allowed_for_application',
+      message: 'API message',
+      request_id: 'r',
+    });
+    render(<App />);
+
+    await signIn();
+    expect(await screen.findByRole('alert')).toHaveTextContent(ar.errors.wrong_app_role);
+
+    await userEvent.click(screen.getByRole('button', { name: ar.language.en }));
+    await userEvent.click(screen.getByRole('button', { name: en.web.auth.submit }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.errors.wrong_app_role);
+
+    expect(mock.history.post.map((request) => request.url)).toEqual(['/auth/login', '/auth/login']);
+    expect(mock.history.get).toHaveLength(0);
+    expect(session.getAccessToken()).toBeNull();
+    expect(sessionStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
+    expect(window.location.pathname).toBe('/login');
   });
 
   it('NFR-011 a lockout shows the minutes from Retry-After', async () => {
@@ -82,7 +107,7 @@ describe('FR-002 login', () => {
     );
   });
 
-  it(`FR-004 a ${OTHER_ROLE} account is rejected and logged out server-side`, async () => {
+  it(`FR-004 an issued ${OTHER_ROLE} session is rejected and revoked after /me`, async () => {
     mock.onPost('/auth/login').replyOnce(200, pair(1));
     mock.onGet('/me').reply(200, me(OTHER_ROLE));
     mock.onPost('/auth/logout').replyOnce(204);

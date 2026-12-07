@@ -30,6 +30,7 @@ beforeEach(() => {
   localStorage.clear();
   session = createWebAuthSession({
     baseURL: 'http://api.test/api/v1',
+    application: 'web-ops',
     appRole: 'Dispatcher',
     getLanguage: () => 'ar',
   });

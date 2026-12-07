@@ -1,10 +1,11 @@
 import type { ApiClient } from '@istigaba/api-client';
-import type { AuthApi } from './types';
+import type { AuthApi, LoginRequest } from './types';
 
 /** Thin typed calls over the shared API client; no logic lives here. */
-export function createAuthApi(api: ApiClient): AuthApi {
+export function createAuthApi(api: ApiClient, application?: LoginRequest['application']): AuthApi {
   return {
-    login: (body) => api.request('post', '/auth/login', { body }),
+    login: (body) =>
+      api.request('post', '/auth/login', { body: application ? { ...body, application } : body }),
     register: (body) => api.request('post', '/auth/register', { body }),
     refresh: (refreshToken) =>
       api.request('post', '/auth/refresh', { body: { refresh_token: refreshToken } }),

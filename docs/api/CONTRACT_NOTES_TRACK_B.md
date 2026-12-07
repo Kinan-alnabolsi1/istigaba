@@ -173,6 +173,16 @@ Source: `docs/plans/S2.md` (revision 3, approved 2026-12-03), task A0. Contract 
 
 ---
 
+## S1 follow-up — Application-aware login
+
+| Operation | Contract | Backend | Tested |
+| --- | --- | --- | --- |
+| `POST /auth/login` | Optional `application` enum in `LoginRequest` and a new 403 code | Laravel checks the stored role after verifying the password and account activation, before issuing a JWT or inserting a refresh-token row | Pest contract coverage passed for all four allowed pairings, role refusals, invalid identifiers, and legacy requests. Shared mobile auth passed all 12 live Laravel integration tests. |
+
+New builds send `mobile-citizen` for Citizen and `mobile-field` for Field Unit Representative through `packages/mobile-auth`. Web Admin and Web Ops send `web-admin` and `web-ops`. `403 account_not_allowed_for_application` is localized, has the standard error body, and issues no tokens. The mobile screens use their existing role restriction notice for this response. The new code is classified in the shared error catalog and mobile auth package under the approved Track A exception.
+
+Existing clients that omit `application` still use platform sign-in. The token response, refresh rotation, `/me`, and explicit logout contracts carried forward. Clients keep checking the role on restored sessions. Use `/sync-track-a` when the changes arrive on Track B.
+
 ## S1 Identity — Contract Notes for Track B
 
 Source: `docs/plans/S1.md` (approved 2026-11-27), `apps/api/app/Modules/Identity/routes.php`, `apps/api/tests/Feature/Identity/*`.

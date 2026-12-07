@@ -41,6 +41,8 @@ describe('FR-002 login', () => {
     expect(await screen.findByText(ar.common.foundationReady)).toBeInTheDocument();
     expect(screen.getByText('Dana Haddad')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
+    expect(JSON.parse(mock.history.post[0]!.data)).toMatchObject({ application: 'web-ops' });
+    expect(mock.history.post.map((request) => request.url)).toEqual(['/auth/login']);
     expect(sessionStorage.getItem(REFRESH_TOKEN_KEY)).toBe('refresh-1');
     expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
   });
@@ -78,7 +80,7 @@ describe('FR-002 login', () => {
     );
   });
 
-  it(`FR-004 a ${OTHER_ROLE} account is rejected and logged out server-side`, async () => {
+  it(`FR-004 an issued ${OTHER_ROLE} session is rejected and revoked after /me`, async () => {
     mock.onPost('/auth/login').replyOnce(200, pair(1));
     mock.onGet('/me').reply(200, me(OTHER_ROLE));
     mock.onPost('/auth/logout').replyOnce(204);

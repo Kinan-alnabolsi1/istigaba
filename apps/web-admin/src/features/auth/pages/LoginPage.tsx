@@ -1,5 +1,4 @@
-// FR-002 login in the design's split frame (Admin p01/p13). A role other than this console's is
-// rejected and logged out by the session (unchanged S1 behaviour).
+// FR-002 login in the design's split frame (Admin p01/p13).
 import { useQueryClient } from '@tanstack/react-query';
 import { AuthLayout } from '@istigaba/web-ui';
 import { LoginForm } from '@istigaba/web-ui/auth';

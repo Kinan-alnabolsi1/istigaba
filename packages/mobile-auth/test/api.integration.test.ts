@@ -6,7 +6,7 @@
 // would lock the test account for 15 minutes.
 import { createApiClient, isApiError, type ApiError } from '@istigaba/api-client';
 import { describe, expect, it } from 'vitest';
-import { createMobileAuth, RoleNotAllowedError, toFormErrors, type MobileAuth } from '../src';
+import { createMobileAuth, toFormErrors, type MobileAuth } from '../src';
 import { memoryStorage } from './fakes';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env;
@@ -147,28 +147,28 @@ describe.skipIf(!API_URL)('real S1 backend (Track A)', () => {
     await other.session.signOut();
   });
 
-  it('FR-004 the field app rejects the citizen and revokes that session on the server', async () => {
+  it('FR-004 the field app rejects the citizen before a session is issued', async () => {
     const fieldStorage = memoryStorage();
     const field = make('Field Unit Representative', fieldStorage);
-    let issued: string | null = null;
-    const originalSet = fieldStorage.set;
-    fieldStorage.set = async (key, value) => {
-      issued = value;
-      return originalSet(key, value);
-    };
+    const requests: (string | undefined)[] = [];
+    field.api.http.interceptors.request.use((config) => {
+      requests.push(config.url);
+      return config;
+    });
+    await field.session.bootstrap();
 
-    await expect(field.session.signIn({ email, password })).rejects.toBeInstanceOf(
-      RoleNotAllowedError,
-    );
+    await expect(field.session.signIn({ email, password })).rejects.toMatchObject({
+      status: 403,
+      code: 'account_not_allowed_for_application',
+    });
 
     expect(field.session.store.getState()).toEqual({
       status: 'signedOut',
-      reason: 'roleNotAllowed',
+      reason: null,
     });
     expect(fieldStorage.value).toBeNull();
-    expect(issued).toEqual(expect.any(String));
-    const error = await apiErrorOf(field.authApi.refresh(issued as unknown as string));
-    expect(error.status).toBe(401);
+    expect(field.session.getAccessToken()).toBeNull();
+    expect(requests).toEqual(['/auth/login']);
   });
 
   it('FR-003 logout revokes the refresh token and kills the access token at once', async () => {

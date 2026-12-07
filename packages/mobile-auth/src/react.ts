@@ -1,8 +1,9 @@
-import { createApiClient, type ApiClient, type Language } from '@istigaba/api-client';
+import { createApiClient, isApiError, type ApiClient, type Language } from '@istigaba/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import { useStore } from 'zustand';
 import { createAuthApi } from './auth-api';
+import { RoleNotAllowedError } from './errors';
 import { createSessionController, type SessionController, type SessionState } from './session';
 import type {
   AuthApi,
@@ -10,18 +11,22 @@ import type {
   CurrentUser,
   LoginRequest,
   RegisterRequest,
-  RoleName,
   SecureStorage,
   UpdateProfileRequest,
 } from './types';
 
 export const ME_QUERY_KEY = ['me'] as const;
 
+const MOBILE_APPLICATION_BY_ROLE = {
+  Citizen: 'mobile-citizen',
+  'Field Unit Representative': 'mobile-field',
+} as const satisfies Record<string, NonNullable<LoginRequest['application']>>;
+
 export interface MobileAuthOptions {
   baseURL: string;
   storage: SecureStorage;
   getLanguage: () => Language;
-  allowedRole: RoleName;
+  allowedRole: keyof typeof MOBILE_APPLICATION_BY_ROLE;
   timeoutMs?: number;
   /**
    * UUID v4 generator for `Idempotency-Key` (D-10). React Native's Hermes runtime has no
@@ -67,7 +72,7 @@ export function createMobileAuth(options: MobileAuthOptions): MobileAuth {
     ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
     ...(options.generateId ? { generateId: options.generateId } : {}),
   });
-  authApi = createAuthApi(api);
+  authApi = createAuthApi(api, MOBILE_APPLICATION_BY_ROLE[options.allowedRole]);
   const auth = authApi;
 
   return {
@@ -96,7 +101,23 @@ export function createMobileAuth(options: MobileAuthOptions): MobileAuth {
     useLogin() {
       const queryClient = useQueryClient();
       return useMutation({
-        mutationFn: (credentials: LoginRequest) => session.signIn(credentials),
+        mutationFn: async (credentials: LoginRequest) => {
+          try {
+            return await session.signIn(credentials);
+          } catch (error) {
+            if (
+              isApiError(error) &&
+              error.status === 403 &&
+              error.code === 'account_not_allowed_for_application' &&
+              session.store.getState().status !== 'signedIn'
+            ) {
+              // The existing sign-out notice displays role restrictions on both login screens.
+              session.store.setState({ status: 'signedOut', reason: 'roleNotAllowed' });
+              throw new RoleNotAllowedError(undefined, { cause: error });
+            }
+            throw error;
+          }
+        },
         onSuccess: (user) => queryClient.setQueryData(ME_QUERY_KEY, user),
       });
     },
