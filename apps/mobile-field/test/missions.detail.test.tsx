@@ -3,8 +3,8 @@
 // AttachmentOut). Owner decisions (docs/plans/S7-mobile.md §10.3): Q3 images in an in-app viewer,
 // video/audio through the system, no duration; Q4 "Directions" opens the system maps app, no map;
 // Q7 neutral cancelled text; Q13 localized "Anonymous Reporter" label, never another reporter field.
-// Not in P2: transition buttons and the footnote (P3), field actions and "Back to missions" on a
-// completed mission (P4), realtime (P7).
+// Not in P2: transition buttons and the footnote (P3, missions.transitions.test.tsx), field actions
+// and "Back to missions" on a completed mission (P4), realtime (P7).
 import type { Schema } from '@istigaba/api-types';
 import { colorsFor } from '@istigaba/config';
 import { resources } from '@istigaba/i18n';
@@ -262,9 +262,10 @@ describe('FR-031 mission detail views (designs 03, 04, 05, 07)', () => {
     expect(location.getByText('33.5061, 36.2578')).toBeTruthy();
     expect(location.getByRole('button', { name: d.directions })).toBeTruthy();
     expect(screen.getByText(d.noAttachments)).toBeTruthy();
-    // No map until a dev build with MapLibre (Q4); no transition button before P3.
+    // No map until a dev build with MapLibre (Q4). Since P3 only the next step (en route) is
+    // offered; the transition rules are tested in missions.transitions.test.tsx.
     expect(screen.queryByTestId('mission-map')).toBeNull();
-    expect(screen.queryByRole('button', { name: /في الطريق|وصلنا|اكتملت/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /وصلنا|اكتملت/ })).toBeNull();
   });
 
   it('FR-031 an en-route mission (design 04): active title, identified reporter name only, two steps reached, attachments', async () => {

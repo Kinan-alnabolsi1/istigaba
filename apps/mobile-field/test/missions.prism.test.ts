@@ -2,7 +2,8 @@
  * @jest-environment node
  */
 // Node environment: real HTTP to Prism (the React Native test environment has no network).
-// Contract smoke test of the field missions list (S7 P1) and mission detail (S7 P2) against the Prism mock of
+// Contract smoke test of the field missions list (S7 P1), mission detail (S7 P2) and mission transitions
+// (S7 P3) against the Prism mock of
 // docs/api/openapi.yaml. Opt-in: start `pnpm mock:api`, then
 // PRISM_URL=http://127.0.0.1:4010 pnpm --filter mobile-field test
 // Prism does not check roles or ownership; listFieldAssignments lists Field Unit Representative in
@@ -134,4 +135,68 @@ describeIfPrism('Prism contract smoke: field mission detail', () => {
       code: 'forbidden',
     });
   });
+});
+
+// S7 P3 (FR-032): markEnRoute, markOnSite, markMissionCompleted (POST, no body → MissionUpdateResult).
+// Prism keeps no state, so it answers every call with 200 regardless of the current status; the
+// strict chain and its 409s are tested in Jest with a stateful fake (missions.transitions.test.tsx).
+// 404 and 409 come from Prefer: code=…; the 409 body is the contract's Conflict example.
+const TRANSITIONS = [
+  ['markEnRoute', '/field/assignments/{assignmentId}/en-route'],
+  ['markOnSite', '/field/assignments/{assignmentId}/on-site'],
+  ['markMissionCompleted', '/field/assignments/{assignmentId}/complete'],
+] as const;
+const transitionWith = (path: (typeof TRANSITIONS)[number][1], prefer: string) =>
+  api.request('post', path, {
+    path: { assignmentId: ASSIGNMENT_ID },
+    config: { headers: { Prefer: prefer } },
+  });
+
+describeIfPrism('Prism contract smoke: field mission transitions', () => {
+  it.each(TRANSITIONS)(
+    'FR-032 %s returns a MissionUpdateResult (assignment summary + report status)',
+    async (fn) => {
+      const result = await missionsApi[fn](ASSIGNMENT_ID);
+      expect(result).toEqual(
+        expect.objectContaining({
+          assignment: expect.objectContaining({
+            id: expect.any(String),
+            report_id: expect.any(String),
+            mission_status: expect.stringMatching(
+              /^(assigned|en_route|on_site|mission_completed|cancelled)$/,
+            ),
+            assigned_at: expect.any(String),
+            report: expect.objectContaining({ report_type: expect.any(Object) }),
+          }),
+          report_status: expect.stringMatching(
+            /^(received|under_review|assigned|en_route|on_site|mission_completed|closed)$/,
+          ),
+        }),
+      );
+    },
+  );
+
+  it.each(TRANSITIONS)(
+    'FR-032 %s 409 comes back as an ApiError with a conflict code',
+    async (_fn, path) => {
+      const error = await transitionWith(path, 'code=409').catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ status: 409, code: 'invalid_state_transition' });
+    },
+  );
+
+  it.each(TRANSITIONS)(
+    'FR-032 %s 404 (another unit) and 403 come back as ApiErrors; a non-uuid id is rejected',
+    async (fn, path) => {
+      await expect(transitionWith(path, 'code=404')).rejects.toMatchObject({
+        status: 404,
+        code: 'not_found',
+      });
+      await expect(transitionWith(path, 'code=403')).rejects.toMatchObject({
+        status: 403,
+        code: 'forbidden',
+      });
+      await expect(missionsApi[fn]('not-a-uuid')).rejects.toMatchObject({ status: 422 });
+    },
+  );
 });

@@ -2,8 +2,9 @@
 // status and the mission status chip. Active missions: summary with the reporter row, progress,
 // location card and report attachments. Completed and cancelled missions: the compact summary and
 // progress of design 07; a cancelled mission also shows the neutral notice of owner Q7 (no design).
-// Not here: transition buttons and the footnote (P3), field actions (P4), realtime (P7). The mission
-// refetches when the app returns to the foreground; there is no polling.
+// P3: the bottom bar with the next transition and the notified footnote (MissionActions, FR-032).
+// Not here: field actions (P4), realtime (P7). The mission refetches when the app returns to the
+// foreground and after each transition answer; there is no polling.
 // A 404 means the assignment is not (or no longer) the unit's: the not-found message is shown, the
 // missions list is refreshed and "Back to missions" returns to it. Loading and errors: no design.
 import { isApiError } from '@istigaba/api-client';
@@ -20,6 +21,7 @@ import { useMessageText } from '../../../lib/messages';
 import type { MissionDetail } from '../api/missions.api';
 import { AttachmentsBlock } from '../components/AttachmentsBlock';
 import { LocationCard } from '../components/LocationCard';
+import { MissionActions } from '../components/MissionActions';
 import { MissionStatusBadge } from '../components/MissionStatusBadge';
 import { MissionStepper } from '../components/MissionStepper';
 import { MissionSummaryCard } from '../components/MissionSummaryCard';
@@ -112,6 +114,7 @@ export function MissionDetailScreen() {
         <ScrollView testID="mission-detail" contentContainerClassName="grow gap-3 p-4">
           {body}
         </ScrollView>
+        {data && id ? <MissionActions assignmentId={id} status={data.mission_status} /> : null}
       </SafeAreaView>
     </View>
   );

@@ -10,6 +10,7 @@ export type MissionAttachment = Schema<'AttachmentOut'>;
 export type GeoPoint = Schema<'GeoPoint'>;
 export type MissionStatus = Schema<'MissionStatus'>;
 export type Severity = Schema<'SeverityLevel'>;
+export type MissionUpdate = Schema<'MissionUpdateResult'>;
 export type ListFieldAssignmentsQuery = NonNullable<
   operations['listFieldAssignments']['parameters']['query']
 >;
@@ -30,5 +31,27 @@ export const missionsApi = {
    */
   get(assignmentId: string): Promise<MissionDetail> {
     return api.request('get', '/field/assignments/{assignmentId}', { path: { assignmentId } });
+  },
+  // Mission transitions (FR-032, FR-038; x-required-permissions mission.update). One explicit POST per
+  // step, no body, no generic status call (STATE_TRANSITIONS.md rows 3–5). Each is valid only from the
+  // previous step of the caller's active assignment: otherwise 409 invalid_state_transition /
+  // assignment_not_active; another unit's id is 404. A repeated call is 409, never a silent duplicate.
+  /** markEnRoute: assigned → en_route. */
+  markEnRoute(assignmentId: string): Promise<MissionUpdate> {
+    return api.request('post', '/field/assignments/{assignmentId}/en-route', {
+      path: { assignmentId },
+    });
+  },
+  /** markOnSite: en_route → on_site. */
+  markOnSite(assignmentId: string): Promise<MissionUpdate> {
+    return api.request('post', '/field/assignments/{assignmentId}/on-site', {
+      path: { assignmentId },
+    });
+  },
+  /** markMissionCompleted: on_site → mission_completed (terminal for the unit). */
+  markMissionCompleted(assignmentId: string): Promise<MissionUpdate> {
+    return api.request('post', '/field/assignments/{assignmentId}/complete', {
+      path: { assignmentId },
+    });
   },
 };

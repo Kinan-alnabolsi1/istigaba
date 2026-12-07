@@ -103,3 +103,19 @@ export function detailTitleKey(status: MissionStatus): string {
 export function formatCoordinates(point: GeoPoint): string {
   return `${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}`;
 }
+
+/** The one transition the unit may start from a status (STATE_TRANSITIONS.md rows 3–5). */
+export type MissionTransition = 'markEnRoute' | 'markOnSite' | 'markMissionCompleted';
+
+const NEXT: Record<MissionStatus, MissionTransition | null> = {
+  assigned: 'markEnRoute',
+  en_route: 'markOnSite',
+  on_site: 'markMissionCompleted',
+  mission_completed: null,
+  cancelled: null,
+};
+
+/** The next step of the strict chain, or null for a completed or cancelled mission. */
+export function nextTransition(status: MissionStatus): MissionTransition | null {
+  return NEXT[status];
+}

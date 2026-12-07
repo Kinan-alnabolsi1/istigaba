@@ -1385,3 +1385,71 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `apps/mobile-field/app/missions/[assignmentId].tsx`; `apps/mobile-field/src/features/missions/{screens/MissionDetailScreen.tsx,components/MissionSummaryCard.tsx,components/ReporterRow.tsx,components/MissionStepper.tsx,components/LocationCard.tsx,components/AttachmentsBlock.tsx}`; `apps/mobile-field/src/services/external-links.ts`; `apps/mobile-field/test/missions.detail.test.tsx`.
 - Modified: `apps/mobile-field/src/components/AppBar.tsx`, `src/features/auth/components/AuthGate.tsx`, `src/features/missions/{api/missions.api.ts,format.ts,hooks/useMissions.ts,index.ts,components/MissionCard.tsx,screens/MissionsScreen.tsx}`, `test/missions.prism.test.ts`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
 - Proposed commits (on approval): `feat(i18n): mobile field mission detail strings [FR-031,NFR-022]`, `feat(mobile-field): mission detail [FR-031,NFR-013]`. The `packages/i18n` change is announced to Track A, with S7-G10.
+
+## 2026-12-07 — S7 mobile P3: mission status transitions (FR-032, FR-038, NFR-013, NFR-022) (uncommitted)
+
+- Sync: `git fetch` showed `main` = `origin/main` (0/0) at `ff50bdc`; working tree clean. The SessionStart notice listed commits after `fd3c083` that touch `packages/i18n` (`ed90455`, `566b32c`, `7d0ba13`): all are this track's own `mobile.*` keys. No Track A commit since `fd3c083`, so `/sync-track-a` was not needed.
+- S6: still **suspended at P3**. RT-G1, RT-G2, RT-G3 and N-G7 have no answer in the repo and stay open. P3 builds no realtime and fakes none: after each transition answer the mission and the list are refetched from the server; another representative's change shows only on refetch (foreground, reopening, or a 409). No polling.
+- Scope: plan `docs/plans/S7-mobile.md` §5 P3 only (owner Q5). P1 (`c0e2ae7`) and P2 (`ff50bdc`) are committed and reused. Not built: "Add field action report" on design 05 (P4), the location send after a transition (P5a, no `expo-location` yet), realtime (P7). No package installed; no contract or Track A file changed.
+
+### Built
+
+- `missionsApi.markEnRoute`, `markOnSite`, `markMissionCompleted`: `POST /field/assignments/{assignmentId}/en-route | on-site | complete`, no body, typed `MissionUpdateResult`, through `@istigaba/api-client` only. No generic status call exists (a test pins the API surface to `list`, `get` and the three operations).
+- `format.nextTransition`: `assigned → markEnRoute`, `en_route → markOnSite`, `on_site → markMissionCompleted`, `mission_completed` / `cancelled` → none (STATE_TRANSITIONS.md rows 3–5).
+- `hooks/useMissionTransition.ts`: one mutation, `retry: false`, no optimistic update. A ref blocks a second press in the same tick, and the button is busy and disabled while the request runs. On 200 only the confirmed `mission_status` and `report.status` from the answer are written to the detail cache, then `['missions']` is invalidated: the detail refetches for the step time (`MissionUpdateResult.assignment` is a `FieldAssignmentSummary` with no `*_at` fields) and the list goes stale. On 409 (`invalid_state_transition`, `assignment_not_active`) and 404 the same refetch runs; network, 403 and 5xx keep the last confirmed state and refetch nothing.
+- `components/MissionActions.tsx`: bottom bar (card background, top border) under the scroll view, as in designs 03/04/05. One button for the next step: "Start moving · En route" (`Send`), "We are on site" (`MapPin`), "Mission completed" (`Check`). Under it the FR-038 note "The reporter and the operations room are notified automatically on every update" (server side; the app only shows the note). "Mission completed" opens a confirmation first (owner Q5, using the app's `Alert` pattern like sign-out): "Not yet" / "Complete mission". A failure shows a danger callout "The mission status was not updated" + the localized cause (`errors:*` through `toFormErrors`). The callout stays when the refetched mission has no next step (e.g. cancelled after a 409), so the user can see why.
+- 404 on a transition: the refetch gets the server's 404 and the P2 not-found view ("Back to missions") replaces the mission. The plan says "back to the list"; the existing P2 view with its button is used, so the user still sees why.
+- `packages/i18n` (append only, ar + en, 0 lines removed): `mobile.missions.transition.{enRoute,onSite,complete,footnote,confirmCompleteTitle,confirmCompleteBody,confirmCancel,confirmComplete,failed}`. Button and footnote copy from pages 03/04/05 (ar and en); the confirmation and the failure title have no design.
+
+### Classification of the three transitions
+
+| Transition | Contract operation / value | Class | Notes |
+|---|---|---|---|
+| En route | `markEnRoute`, `assigned → en_route` | Prism-Ready with Limitations | Prism keeps no state (200 from any status); the chain and its 409s are tested with a stateful fake |
+| On site | `markOnSite`, `en_route → on_site` | Prism-Ready with Limitations | same |
+| Completed | `markMissionCompleted`, `on_site → mission_completed` | Prism-Ready with Limitations | same; no extra field or proof is required by the contract (D-04: the field action report is separate, P4) |
+
+- Not covered by any class above: S7-G9 (no `/field/*` backend, real-API run in P8b), and other representatives' changes appearing live (Realtime Dependent, P7). These limits do not block P3's own acceptance criteria.
+
+### No design, needs review
+
+- The completion confirmation dialog, the busy button, the failure callout, the bar with only a callout (cancelled after a 409). Dark mode from tokens only.
+
+### Differences from pages 03 / 04 / 05
+
+- "Mission completed" uses the primary (navy) button with a check icon. Page 05 draws it green, but no filled success-button token exists in `packages/config` (`toggle-on` is for switches; its dark value would fail contrast with white text). **New request S7-G11 (Track A, `packages/config` / DESIGN_TOKENS):** a `success` / `success-foreground` button pair for light and dark.
+- The FR-038 footnote is shown under every transition button. Page 03 shows it; pages 04 and 05 show no footnote in the visible area (05 has the P4 outlined button there). Plan §5 P3 lists the footnote for every update.
+- "Add field action report" on page 05 is not built (P4).
+- No map (P2 difference, unchanged).
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `PRISM_URL=http://127.0.0.1:4010 npx jest test/missions.transitions.test.tsx test/missions.prism.test.ts --forceExit` (in `apps/mobile-field`), before any code | transitions suite failed at load (`Cannot read properties of undefined (reading 'enRoute')`: no strings yet); Prism suite: 6 failed, `missionsApi[fn] is not a function` (the direct-path 409 checks already passed: they test the contract, not app code) |
+| Green | same command | 26/26 + 15/15, after two test fixes: two un-awaited `fireEvent.press` calls overlapped `act()` and broke later tests (the same-tick double press is now tested on the hook with two `run` calls in one `act`; the UI test checks the busy/disabled button); RNTL 14 `renderHook` must be awaited; an `isPending` read now waits for TanStack's batched notification (it failed once under full-suite load) |
+| Mutation | ref guard removed; optimistic status in `onMutate`; no refetch on 409/404; no completion confirmation; `retry: 1` | 2, 5, 3, 4 and 6 tests fail respectively; files restored and byte-compared with backups |
+| Jest (field + Prism) | `PRISM_URL=http://127.0.0.1:4010 npx jest --forceExit` (in `apps/mobile-field`) | 14 suites passed, 1 skipped; 136 passed, 4 skipped (opt-in real API); 35 new (26 transitions + 9 Prism). Run twice after the last change, green both times |
+| Prism smoke | `test/missions.prism.test.ts` against `pnpm mock:api` (4010, already running) | 15/15: P1 (3) + P2 (3) + P3 (9): each operation returns a `MissionUpdateResult` via `missionsApi`; `Prefer: code=409` → `ApiError` 409 `invalid_state_transition`; `code=404` → `not_found`; `code=403` → `forbidden`; a non-uuid id → 422 (request validation) |
+| Citizen Jest + Prism (regression) | same command in `apps/mobile-citizen` | 35 suites passed, 1 skipped; 361 passed, 8 skipped (unchanged) |
+| i18n / mobile-auth | `pnpm --filter @istigaba/i18n test`; `pnpm --filter @istigaba/mobile-auth test` | 8/8 (parity, rerun after formatting); 55 passed, 16 skipped |
+| TypeScript | `pnpm --filter mobile-field typecheck` (with route types), `pnpm --filter mobile-citizen typecheck`, `pnpm --filter @istigaba/i18n typecheck` | exit 0, exit 0, exit 0 |
+| ESLint | `pnpm exec eslint apps/mobile-field packages/i18n`; `pnpm lint` | exit 0; exit 0 |
+| Prettier | `pnpm exec prettier --check <touched paths>` | first run: 3 files flagged (`MissionActions.tsx`, `missions.transitions.test.tsx`, `en.ts`); a preview diff of `en.ts` showed only the new `footnote` line would wrap; after `prettier --write` on those 3 files: exit 0 (also in `pnpm lint`) |
+| Traceability | `pnpm traceability` | exit 0; FR-032 lists `missions.transitions.test.tsx` and `missions.prism.test.ts`; FR-038, NFR-013 and NFR-022 list `missions.transitions.test.tsx` |
+
+- Regression test changed (behaviour changed by P3, not weakened): `test/missions.detail.test.tsx` design-03 test asserted that no transition button exists; it now asserts that no on-site/completed button appears on a new mission (the full per-status rule is in `missions.transitions.test.tsx`). Header comment updated.
+- Privacy (H1, NFR-013) in Jest: identity-like extras in a `MissionUpdateResult` (`reporter_name`, `reporter_phone`, `reporter_email`) are never drawn, and only `mission_status` / `report_status` are taken from the answer.
+- Emulator: **not verified** (the field app needs an EAS dev build; none in this session, and on Prism the detail itself does not load because of S7-G2). Jest covers ar/en strings, the confirmation copy, and light/dark tokens of the bar and footnote. A visual comparison with pages 03/04/05 in RTL/LTR × Light/Dark is left for P8a.
+- Not verifiable without a backend or realtime: the strict chain and the 409s against a real server (S7-G9); a transition by another representative of the same unit appearing live (P7, RT-G1..G3).
+
+### Open
+
+- Track A: **S7-G11 (new, success-button token for page 05)**, S7-G6 (is the unit informed when D-03 cancels its assignment; today the unit learns it from a 409 or a refetch), S7-G2, S7-G10, S7-G9. RT-G1..G3 and N-G7 (S6) unchanged.
+- P3 meets the plan's acceptance criteria in Jest and against Prism: only the three operations exist, each 409 path shows a localized message and the refreshed state. The emulator pass and a real-API run are still open (P8a/P8b). Next by the plan: P4 (field action report; `expo-image-picker` install at its start, as approved).
+
+### Files
+
+- Created: `apps/mobile-field/src/features/missions/{hooks/useMissionTransition.ts,components/MissionActions.tsx}`; `apps/mobile-field/test/missions.transitions.test.tsx`.
+- Modified: `apps/mobile-field/src/features/missions/{api/missions.api.ts,format.ts,index.ts,screens/MissionDetailScreen.tsx}`, `apps/mobile-field/test/{missions.detail.test.tsx,missions.prism.test.ts}`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
+- Proposed commits (on approval, not made): `feat(i18n): mobile field mission transition strings [FR-032,NFR-022]`, `feat(mobile-field): mission status transitions [FR-032,FR-038,NFR-013]`. Tell Track A about the `packages/i18n` change, together with S7-G11.
