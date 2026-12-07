@@ -7,8 +7,16 @@ import type { Message, RoleName } from './types';
 /** Thrown when an account of another role signs in to an app (S1-mobile decision 2). */
 export class RoleNotAllowedError extends Error {
   readonly code = 'wrong_app_role';
-  constructor(readonly role: RoleName) {
-    super(`Role "${role}" is not allowed in this app`);
+  constructor(
+    readonly role?: RoleName,
+    options?: ErrorOptions,
+  ) {
+    super(
+      role === undefined
+        ? 'Account cannot use this app'
+        : `Role "${role}" is not allowed in this app`,
+      options,
+    );
     this.name = 'RoleNotAllowedError';
   }
 }
@@ -41,6 +49,7 @@ const FIELD_FOR_CODE = {
   invalid_credentials: null,
   account_locked: null,
   account_deactivated: null,
+  account_not_allowed_for_application: null,
   email_taken: 'email',
   phone_taken: 'phone',
   invalid_current_password: 'current_password',
@@ -101,8 +110,7 @@ export function toFormErrors(error: unknown, operation: FormOperation): FormErro
     return { fields: { ...fields, [fieldForCode]: message }, form: message };
   }
 
-  // Official login codes: 401 invalid_credentials, 403 account_deactivated. Anything else that
-  // is not a field validation error still reads as a failed sign-in.
+  // An unknown login error without field details still reads as a failed sign-in.
   if (operation === 'login' && Object.keys(fields).length === 0 && !isApiErrorCode(error.code)) {
     return { fields, form: { key: 'errors:invalid_credentials' } };
   }

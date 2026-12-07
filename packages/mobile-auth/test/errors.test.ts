@@ -40,6 +40,13 @@ describe('toFormErrors (official S1 codes, docs/plans/S1.md)', () => {
     });
   });
 
+  it('FR-002 maps a login role rejection to its localized application restriction', () => {
+    expect(toFormErrors(httpError(403, 'account_not_allowed_for_application'), 'login')).toEqual({
+      fields: {},
+      form: { key: 'errors:account_not_allowed_for_application' },
+    });
+  });
+
   it('FR-002 still reads an unknown login failure as invalid credentials', () => {
     expect(toFormErrors(httpError(401, 'something_new'), 'login').form).toEqual({
       key: 'errors:invalid_credentials',

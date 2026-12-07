@@ -1061,11 +1061,18 @@ paths:
       tags:
         - Authentication
       operationId: login
-      summary: "[FR-002] Log in (any role)"
+      summary: "[FR-002] Log in to an application"
       description: |-
-        Verifies credentials of any role and issues an access token plus a refresh token (a `refresh_tokens` row stores only the token hash). Deactivated accounts (`is_active = false`) cannot log in. The error never reveals whether the email exists.
+        Verifies credentials and account activation before checking the server-side role for the
+        optional application. Only System Administrator can use `web-admin`, Dispatcher can use
+        `web-ops`, Citizen can use `mobile-citizen`, and Field Unit Representative can use `mobile-field`.
+        Omitting `application` retains the legacy platform sign-in for any role.
 
-        Wrong credentials return 401 `invalid_credentials`; a deactivated account returns 403 `account_deactivated` only after the password verifies; failed attempts are throttled (429).
+        Successful logins issue an access token and a refresh token (the `refresh_tokens` row stores
+        only the hash). Unknown email and wrong password both return 401 `invalid_credentials`.
+        After password verification, a disabled account returns 403 `account_deactivated` and an
+        application-role mismatch returns 403 `account_not_allowed_for_application`. Neither refusal
+        issues tokens. Failed attempts are throttled (429).
 
         **Authorization**
         - Public (no authentication).
@@ -1073,9 +1080,11 @@ paths:
         - FR-002
       x-nfr:
         - NFR-006
+        - NFR-007
         - NFR-011
       x-entities:
         - users
+        - roles
         - refresh_tokens
       x-mechanism: endpoint
       x-rate-limited: true
@@ -1097,7 +1106,7 @@ paths:
         "401":
           $ref: "#/components/responses/InvalidCredentials"
         "403":
-          $ref: "#/components/responses/AccountDeactivated"
+          $ref: "#/components/responses/LoginForbidden"
         "422":
           $ref: "#/components/responses/ValidationFailed"
         "429":
@@ -4374,18 +4383,25 @@ components:
             code: invalid_credentials
             message: The email or password is incorrect.
             request_id: req_01
-    AccountDeactivated:
+    LoginForbidden:
       description: |
-        403 - The credentials are correct but the account is deactivated (`users.is_active = false`).
-        Returned only after the password has been verified.
+        403 - The password verified, but the account is deactivated or its role cannot use the
+        specified application. No tokens are issued.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
-          example:
-            code: account_deactivated
-            message: This account is deactivated.
-            request_id: req_01
+          examples:
+            account_deactivated:
+              value:
+                code: account_deactivated
+                message: This account is deactivated.
+                request_id: req_01
+            account_not_allowed_for_application:
+              value:
+                code: account_not_allowed_for_application
+                message: This account cannot be used in this application.
+                request_id: req_01
     LoginThrottled:
       description: |
         429 - Either the request rate limit was exceeded (`rate_limited`, NFR-011) or sign-in is locked
@@ -4734,6 +4750,14 @@ components:
         password:
           type: string
           format: password
+        application:
+          type: string
+          description: Intended application. Omission retains legacy platform login.
+          enum:
+            - web-admin
+            - web-ops
+            - mobile-citizen
+            - mobile-field
     RefreshRequest:
       type: object
       required:

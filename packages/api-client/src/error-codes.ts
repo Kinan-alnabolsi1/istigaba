@@ -17,6 +17,7 @@ export const CONTRACT_ERROR_CODES = [
   'invalid_credentials',
   'account_locked',
   'account_deactivated',
+  'account_not_allowed_for_application',
   'email_taken',
   'phone_taken',
   'invalid_current_password',

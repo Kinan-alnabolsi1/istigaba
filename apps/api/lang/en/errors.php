@@ -14,6 +14,7 @@ return [
     'invalid_credentials' => 'The email or password is incorrect.',
     'account_locked' => 'Too many failed sign-in attempts. Please try again later.',
     'account_deactivated' => 'This account is deactivated. Please contact the system administrator.',
+    'account_not_allowed_for_application' => 'This account cannot be used in this application.',
     'email_taken' => 'This email is already registered.',
     'phone_taken' => 'This phone number is already registered.',
     'invalid_current_password' => 'The current password is incorrect.',

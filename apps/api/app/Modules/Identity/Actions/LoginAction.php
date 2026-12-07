@@ -6,7 +6,9 @@ use App\Modules\Audit\Actions\RecordAuditEntryAction;
 use App\Modules\Audit\DTOs\AuditEntryData;
 use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\Identity\DTOs\TokenPairData;
+use App\Modules\Identity\Enums\LoginApplication;
 use App\Modules\Identity\Exceptions\AccountDeactivated;
+use App\Modules\Identity\Exceptions\AccountNotAllowedForApplication;
 use App\Modules\Identity\Exceptions\InvalidCredentials;
 use App\Modules\Identity\Models\User;
 use App\Support\Http\PasswordRules;
@@ -14,8 +16,8 @@ use App\Support\RateLimiting\LoginLockout;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * FR-002 login for any role (docs/plans/S1.md §2.6):
- * lockout check → credential check (constant work for unknown emails) → activation → token pair.
+ * FR-002 login: check lockout, credentials, activation and the requested application's role
+ * before issuing a token pair. Legacy requests omit the application.
  */
 final class LoginAction
 {
@@ -27,7 +29,7 @@ final class LoginAction
         private readonly RecordAuditEntryAction $audit,
     ) {}
 
-    public function handle(string $email, string $password, ?string $ip): TokenPairData
+    public function handle(string $email, string $password, ?string $ip, ?LoginApplication $application): TokenPairData
     {
         $email = RegisterCitizenAction::normalizeEmail($email);
         $this->lockout->ensureNotLocked($email, $ip);
@@ -51,6 +53,10 @@ final class LoginAction
 
         if (! $user->is_active) {
             throw new AccountDeactivated;
+        }
+
+        if ($application !== null && $user->role->name !== $application->requiredRole()) {
+            throw new AccountNotAllowedForApplication;
         }
 
         $this->lockout->clearAccount($email);

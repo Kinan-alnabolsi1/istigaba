@@ -131,7 +131,7 @@ Total operations: **73**.
 | Operation ID | Method | Path | FR | Roles | Required permission codes | Proposed (`x-proposed`) |
 |---|---|---|---|---|---|---|
 | `registerCitizen` | POST | `/auth/register` | FR-001 | Public | — |  |
-| `login` | POST | `/auth/login` | FR-002 | Public | — |  |
+| `login` | POST | `/auth/login` | FR-002 | Public | — | With an application identifier, verifies the stored role before issuing tokens (NFR-007). |
 | `refreshToken` | POST | `/auth/refresh` | FR-002 | Public | — |  |
 | `logout` | POST | `/auth/logout` | FR-003 | Citizen, Dispatcher, Field Unit Representative, System Administrator | — |  |
 | `getCurrentUser` | GET | `/me` | FR-002, FR-004 | Citizen, Dispatcher, Field Unit Representative, System Administrator | — |  |

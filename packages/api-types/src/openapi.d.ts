@@ -462,10 +462,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * [FR-002] Log in (any role)
-         * @description Verifies credentials of any role and issues an access token plus a refresh token (a `refresh_tokens` row stores only the token hash). Deactivated accounts (`is_active = false`) cannot log in. The error never reveals whether the email exists.
+         * [FR-002] Log in to an application
+         * @description Verifies credentials and account activation before checking the server-side role for the
+         *     optional application. Only System Administrator can use `web-admin`, Dispatcher can use
+         *     `web-ops`, Citizen can use `mobile-citizen`, and Field Unit Representative can use `mobile-field`.
+         *     Omitting `application` retains the legacy platform sign-in for any role.
          *
-         *     Wrong credentials return 401 `invalid_credentials`; a deactivated account returns 403 `account_deactivated` only after the password verifies; failed attempts are throttled (429).
+         *     Successful logins issue an access token and a refresh token (the `refresh_tokens` row stores
+         *     only the hash). Unknown email and wrong password both return 401 `invalid_credentials`.
+         *     After password verification, a disabled account returns 403 `account_deactivated` and an
+         *     application-role mismatch returns 403 `account_not_allowed_for_application`. Neither refusal
+         *     issues tokens. Failed attempts are throttled (429).
          *
          *     **Authorization**
          *     - Public (no authentication).
@@ -1897,6 +1904,11 @@ export interface components {
             email: string;
             /** Format: password */
             password: string;
+            /**
+             * @description Intended application. Omission retains legacy platform login.
+             * @enum {string}
+             */
+            application?: "web-admin" | "web-ops" | "mobile-citizen" | "mobile-field";
         };
         RefreshRequest: {
             refresh_token: string;
@@ -2683,21 +2695,14 @@ export interface components {
             };
         };
         /**
-         * @description 403 - The credentials are correct but the account is deactivated (`users.is_active = false`).
-         *     Returned only after the password has been verified.
+         * @description 403 - The password verified, but the account is deactivated or its role cannot use the
+         *     specified application. No tokens are issued.
          */
-        AccountDeactivated: {
+        LoginForbidden: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                /**
-                 * @example {
-                 *       "code": "account_deactivated",
-                 *       "message": "This account is deactivated.",
-                 *       "request_id": "req_01"
-                 *     }
-                 */
                 "application/json": components["schemas"]["Error"];
             };
         };
@@ -3381,7 +3386,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["InvalidCredentials"];
-            403: components["responses"]["AccountDeactivated"];
+            403: components["responses"]["LoginForbidden"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["LoginThrottled"];
             500: components["responses"]["InternalError"];

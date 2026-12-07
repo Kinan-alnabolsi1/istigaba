@@ -7,6 +7,7 @@ use App\Modules\Identity\Actions\LogoutAction;
 use App\Modules\Identity\Actions\RefreshTokenAction;
 use App\Modules\Identity\Actions\RegisterCitizenAction;
 use App\Modules\Identity\DTOs\RegisterCitizenData;
+use App\Modules\Identity\Enums\LoginApplication;
 use App\Modules\Identity\Http\Requests\LoginRequest;
 use App\Modules\Identity\Http\Requests\LogoutRequest;
 use App\Modules\Identity\Http\Requests\RefreshTokenRequest;
@@ -39,6 +40,7 @@ final class AuthController
             $request->string('email')->toString(),
             $request->string('password')->toString(),
             $request->ip(),
+            $request->enum('application', LoginApplication::class),
         ));
     }
 
