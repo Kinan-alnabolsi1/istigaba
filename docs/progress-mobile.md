@@ -1732,3 +1732,208 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `apps/mobile-field/src/features/missions/findMission.ts`, `apps/mobile-field/test/notifications.open.prism.test.ts`.
 - Modified: `apps/mobile-field/src/features/missions/index.ts`, `apps/mobile-field/src/features/notifications/screens/NotificationsScreen.tsx`, `apps/mobile-field/test/notifications.test.tsx`, `packages/i18n/src/locales/{ar,en}.ts`, `docs/progress-mobile.md` (this entry).
 - Proposed commits (on approval, not made): `feat(i18n): mobile notification open strings [FR-031,NFR-022]`, `feat(mobile-field): open mission from notification [FR-011,FR-031]`. Tell Track A about the `packages/i18n` change, together with N-G4.
+
+## 2026-12-07 — S7 mobile P8a: Prism closure pass and emulator visual review (FR-011, FR-021, FR-031, NFR-022) — partial (uncommitted)
+
+- Repo: `main` = `origin/main` at `854abbd` (0 ahead / 0 behind after `git fetch`), clean tree. The only commit after the Track A sync baseline `373940b` that is not Track B's own is `d10a8e4` (`apps/web-admin/.../AuditLogsPage.tsx`, one line); it touches no area `/sync-track-a` watches (contract, api-types, api-client, config, i18n), and `423bd67` (i18n) is Track B's own P6 commit. No `/sync-track-a` run was needed.
+- CI gate for `854abbd`: workflow `CI` run **47893790077** (push, attempt 1, 2026-12-07 18:42–18:46Z) `success`; jobs Secret scan, JS (lint, typecheck, test, contract, builds), API (Pint, Larastan, Pest, schema drift), AI service: all `success`. It was `in_progress` when first read and was waited for before any P8a work. Read through the public GitHub REST API (`gh` is not installed). It is the only run for this SHA.
+- S6 unchanged: suspended at P3; RT-G1, RT-G2, RT-G3, N-G7 open. Prism cannot emit events; nothing here checks realtime. No realtime, polling or fixed data added to the app.
+- No app code, package, contract, `.env` or shared file changed in P8a.
+
+### Gates (plan P8a)
+
+| Check | Command | Result |
+|---|---|---|
+| Jest field + Prism | `PRISM_URL=http://127.0.0.1:4010 npx jest --forceExit` (in `apps/mobile-field`) | 19 suites passed, 1 skipped; 269 passed, 4 skipped (opt-in real API) |
+| Jest citizen (regression) | `npx jest --forceExit` (in `apps/mobile-citizen`) | 33 suites passed, 3 skipped; 353 passed, 16 skipped (same as P6) |
+| i18n / mobile-auth | `pnpm --filter @istigaba/i18n test`; `pnpm --filter @istigaba/mobile-auth test` | 8/8; 55 passed, 16 skipped |
+| TypeScript | `pnpm --filter mobile-field typecheck`; `pnpm --filter mobile-citizen typecheck` | exit 0; exit 0 |
+| Lint | `pnpm lint` | exit 0 |
+| Traceability | `pnpm traceability` | exit 0; FR-011, FR-021, FR-031, FR-032, FR-033 listed with the field test files |
+
+### Prism (4010)
+
+- A Prism process was already listening on 127.0.0.1:4010 with the project command (`prism mock docs/api/openapi.yaml --host 127.0.0.1 --port 4010 --errors`, `@stoplight/prism-cli` 5.16.0). It was started before `6b8590a` changed `openapi.yaml`; stopping it was not allowed in this session. It serves the current spec: `GET /me` answers the named example `citizen` ("Mock Citizen"), which exists only from `6b8590a` on.
+- **Finding 1 (blocks the field app on plain Prism):** `GET /me` answers `role: Citizen` (default example; the contract has no Field Unit Representative example). On the device, sign-in on Prism ends with "This account cannot be used in this application." (`allowedRole`), so no P1–P6 screen can be reached by normal navigation.
+- **Finding 2 (S7-G2, still open):** `GET /field/assignments/{id}` answers **500** `VIOLATIONS` ("Response body must have required property 'assigned_at'"): the `getFieldAssignment` 200 example is incomplete and `--errors` rejects it. Pages 03, 04, 05, 07 (detail) and 06 (the action form loads the mission through `useMission`) cannot be shown on Prism.
+
+### Dev build and launch
+
+- `eas-cli` is not installed and there is no `eas.json`; the owner chose a **local dev build** instead of EAS: `npx expo run:android --no-bundler --device Pixel_8` in `apps/mobile-field` with `EXPO_PUBLIC_API_TARGET=mock`. It generates the git-ignored `apps/mobile-field/android/` (prebuild: "package.json no changes"; `git status` clean). Same dev client as the EAS development profile, built on this machine.
+- Two local build failures before success, both environment only:
+  1. Android Studio's JBR is JDK 25.0.3: `react-native-worklets` / `react-native-screens` `configureCMakeDebug` failed with only "WARNING: A restricted method in java.lang.System has been called" (prefab under JDK 24+). Fixed by `JAVA_HOME` = the Temurin 17.0.21.1 already in `~/.gradle/jdks` (no download).
+  2. `buildCMakeDebug` failed with "ninja: manifest 'build.ninja' still dirty after 100 tries": `.cxx` paths reach 278 characters and the SDK CMake 3.22.1 ships ninja 1.10.2 (not long-path aware; `LongPathsEnabled` is already 1). Fixed by `cmake.dir=C\:/Users/User/AppData/Local/Android/Sdk/cmake/4.1.2` (ninja 1.12.1) in the git-ignored `android/local.properties`.
+- Result: `BUILD SUCCESSFUL in 24m 21s`, `app-debug.apk` installed (`example.istigaba.field` 0.1.0) and opened. Expo SDK 57.0.34, RN 0.86.3.
+- Emulator: `Pixel_8` AVD, Android 17 (API 37), 1080 × 2400 at 420 dpi, emulator 37.2.12.0. Metro on 8081 through `adb reverse`; the app bundle loaded (4288 modules) and rendered the sign-in screen with the "API: Prism mock" badge. No JS error and no fatal exception in logcat during the pass. Metro warns about the known missions ↔ notifications `index.ts` require cycle (P6 note).
+- The app's own start script was used first (`pnpm --filter mobile-field start:mock`); the review run used `npx expo start --dev-client --port 8081 --clear` with the variables below as process environment (no `.env` edit), because `start:mock` cannot override the mock URL.
+
+### Test double for `/me` (owner decision, same pattern as citizen S5 P5)
+
+- Owner chose: a logging proxy in the session scratchpad on 127.0.0.1:4020 that forwards **every** request to Prism 4010 unchanged and replaces only the body of a 200 `GET /me` with a schema-valid `CurrentUser`: `role: Field Unit Representative`, `field_unit {id: 3, name: "Mazzeh Fire Unit 3", unit_type: "Civil Defence"}` (names taken from design 02/09 for comparison), `permissions` = the seeded role codes (`assignment.view_own`, `mission.update`, `field_unit.update_own`). Metro: `EXPO_PUBLIC_API_TARGET=mock EXPO_PUBLIC_MOCK_API_BASE_URL=http://10.0.2.2:4020`.
+- The proxy logged method, path and status only (never headers, tokens or bodies): 41 lines; `POST /auth/login` 200, `POST /auth/refresh` 200 (after the language reload), `GET /me` 200 swapped ×9, `GET /field/assignments` 200, `GET /me/notifications` 200, `GET /field/assignments/{id}` 500 ×10 (S7-G2, one retry per open). This is a test double, not backend behaviour, and it closes no gap.
+- Sign-in used test values only (`field.rep@example.test`, a dummy password) against Prism on localhost.
+
+### Screen inventory (P1–P6) and what could be reviewed
+
+| Screen (phase) | Design | Route / how reached | Reviewable on Prism + `/me` double |
+|---|---|---|---|
+| Missions, Active (P1) | 02 | Missions tab | Yes (one generated row) |
+| Missions, History (P1, Q6) | 08 | History segment | Only the disabled state "Mission history is not available yet." (Q6); page 08 data not built |
+| Mission detail assigned / en route / on site / completed (P2, P3) | 03, 04, 05, 07 | tap a card | **No**: Prism 500 (S7-G2); only the error state (no design) |
+| Field action report (P4) | 06 | detail → "Add field action report" | **No**: needs the detail (S7-G2) |
+| Unit (P5a) | 09 | Unit tab | Yes (no availability selected, S7-G1) |
+| Notifications + open mission (S6 P3, P6) | 10 | Notifications tab | Yes (one generated row); the P6 lookup cannot match on Prism (generated ids) |
+
+### Visual review (ar/en × Light/Dark; language and theme changed in Account → Language / Appearance)
+
+| Screen | ar Light | ar Dark | en Light | en Dark | Result |
+|---|---|---|---|---|---|
+| 02 Missions, Active | difference found | difference found | difference found | difference found | Complete with documented differences |
+| 08 History (disabled state only) | not applicable to page 08 | not applicable | not applicable | not applicable | State checked in all 4; page 08 not comparable (Q6, S7-G3) |
+| 03/04/05/07 Mission detail | blocked | blocked | blocked | blocked | Not verified (S7-G2); error state rendered correctly in all 4 (no design) |
+| 06 Field action report | blocked | blocked | blocked | blocked | Not verified (S7-G2) |
+| 09 Unit | difference found | difference found | difference found | difference found | Complete with documented (known) differences |
+| 10 Notifications | difference found | difference found | difference found | difference found | Complete with documented differences |
+
+- RTL/LTR: Arabic mirrors correctly (headers, cards, chips, segmented control order, radio side, tab order Missions → Account right to left, back arrow pointing right); English is LTR. Dates and numbers keep their order in Arabic ("أسندت 24 آب 2019 14:15", "#5ED7905A"). No clipped or overlapping text found in any of the 4 combinations. Dark mode uses the dark tokens throughout (navy surfaces, light-blue active segment/tab, readable secondary text); no light-only colour left.
+- Reduced motion (animator/transition/window scales 0, then restored to 1): 02, 09, 10 in ar Dark render the same; no hang. Only static screens were reachable, so motion-dependent behaviour is not covered.
+
+### Differences and findings
+
+| # | Screen | Combination | Finding | Class | Evidence |
+|---|---|---|---|---|---|
+| 1 | Header 02, unit card 09 | all | No availability chip; no radio preselected on 09 | Known (Q9, S7-G1) | `02-missions-*`, `09-unit-*` |
+| 2 | 02 | all | History segment disabled + notice instead of page 08 | Known (Q6, S7-G3) | `08-history-*` |
+| 3 | 02 | all | "Active (0)" while one card is listed: Prism `meta.total` = 0 | Prism artifact | `02-missions-*` |
+| 4 | 02, 10 | all | "string" texts, 2019 dates (no "today" form), `Severity: Low` only | Prism artifact | all |
+| 5 | 02 | all | Severity chip has an icon; page 02 chips have none | Intended (DESIGN_TOKENS §5.9, never colour only) | `02-missions-*` vs `design/02-missions.*` |
+| 6 | Tab bar | en only | Fourth tab reads "My account"; pages 02/09/10 (en) read "Account". Arabic "حسابي" matches | Confirmed difference (copy) | `02-missions-en-light` vs `design/02-missions.en.png` |
+| 7 | 10 | all | "Mark all read" is dimmed and not underlined (page 10 underlined); Prism `unread_count` = 0 | Unresolved (probably the disabled state) | `10-notifications-*` |
+| 8 | 02 | ar Dark | Active segment once showed "النشطة" without "(0)" right after the theme switch; present on the next visit | Unresolved, transient (count is undefined until the list answers) | `02-missions-ar-dark` |
+| 9 | 09 | all | Generic shield tile, no map | Known (P5a; MapLibre deferred) | `09-unit-*` |
+| 10 | Sign-in (S1, outside P1–P6) | en Light | Status-bar icons are white on the light background (low contrast) | Confirmed defect, out of P8a scope (not fixed) | `02-launch.png`, `03-after-login-en-light.png` |
+| 11 | All tab screens | all | Dev-only "API: Prism mock" badge covers the Missions tab label (and in RTL part of the Unit tab) | Dev build overlay, not app UI | all |
+
+- No fix was made in P8a (the plan does not ask for fixes).
+
+### Evidence
+
+- Screenshots (session scratchpad, not in the repo, as in S5 P5): `C:\Users\User\AppData\Local\Temp\claude\s\449234136300\scratchpad\p8a\` — `{02-missions,08-history,03-detail-error,09-unit,10-notifications,11-account}-{ar,en}-{light,dark}.png`, `*-ar-dark-reduced.png`, plus the launch/sign-in shots `00..05`. Proxy, its log and the adb helpers: `...\scratchpad\p8a-proxy\`. Design pages: `apps/mobile-field/design/02..10.{ar,en}.png`.
+
+### Not completed
+
+- Pages 03, 04, 05, 06, 07: **not verified** on the device (S7-G2: Prism 500 for `getFieldAssignment`). Needs Track A to fix the example (S7-G2), or the real backend (S7-G9).
+- Page 08 data (history rows, cancelled note): not built (Q6 until S7-G3).
+- On plain Prism (no double) the field app cannot pass sign-in: ask Track A for a Field Unit Representative `getCurrentUser` example (and how a mobile mock run selects it), to avoid the scratchpad double next time.
+- EAS cloud build not run (no `eas-cli`/`eas.json`); the local dev build is the owner-approved substitute.
+
+### Status
+
+- P8a: **partial**. Gates green; local dev build built, installed and launched on the emulator; visual review complete in all 4 combinations for 02, 09, 10 (and the disabled History state), with the differences above; 03–07 not verified (S7-G2).
+- S7 mobile: **open at P5b / P7** (P6 done with the Q12 fallback, N-G4 open); P8b after P5b, P7 and S7-G9. Never "complete" here.
+- Open with Track A: S7-G1, S7-G2 (now also blocks the device review of 03–07), S7-G9, N-G4, the missing Field Unit Representative `/me` example; RT-G1..G3, N-G7 (S6) unchanged.
+
+### Files
+
+- Modified: `docs/progress-mobile.md` (this entry). No other tracked file changed. Generated, git-ignored: `apps/mobile-field/android/` (incl. `local.properties`).
+
+## 2026-12-08 — S7 mobile P8a follow-up: Prism field `/me` example and device review of 03 (FR-002, FR-004, FR-011, FR-031, NFR-007, NFR-022) — partial (uncommitted)
+
+### Sync
+
+- Pulled main to `6993f90` (`fix(contract): correct field Prism examples`). Track A added the four mission-status examples and the `fieldUnitRepresentative` example on `GET /me`, and fixed S7-G2 on Prism. `getFieldAssignment` returns 200 with the `assigned` example. `/sync-track-a` checks are green and the baseline is marked at `6993f90`.
+- Approved option (a) (CONTRACT_NOTES_TRACK_B.md "S7 P8a"): the field app sends `Prefer: example=fieldUnitRepresentative` on `GET /me` only, and only when the API target is `mock`.
+
+### Change (Track B)
+
+- `packages/mobile-auth/src/auth-api.ts`: `createAuthApi(api, application, meExample?)`. When `meExample` is given, only `me()` sends `Prefer: example=<name>`, as a per-request header. Shared `api-client` defaults are unchanged.
+- `packages/mobile-auth/src/react.ts`: new option `MobileAuthOptions.apiTarget`. The role → example map (`Field Unit Representative` → `fieldUnitRepresentative`) applies only when `apiTarget === 'mock'`. Application-aware login and the 403 `account_not_allowed_for_application` handling are unchanged.
+- `apps/mobile-field/src/lib/api.ts`: passes `apiTarget: apiTarget.target`. The citizen app is unchanged, because Prism's default example is the Citizen.
+- Tests, written first (red, then green):
+  - `packages/mobile-auth/test/mock-me-example.test.ts` (5): the header is sent on `GET /me` after sign-in and on session restore; it is not sent on login, refresh or PATCH `/me`; it is not sent on the `api` target, when no target is given, or by the citizen app.
+  - `apps/mobile-field/test/api-me-example.test.ts` (2): the header is sent on the mock target and not on the real-API target.
+
+### Gates (run)
+
+- Typecheck: mobile-auth, mobile-field, mobile-citizen and ui are clean.
+- mobile-auth: 63 passed, 16 skipped (opt-in live).
+- Field Jest with `PRISM_URL=http://127.0.0.1:4010`: 271 passed, 4 skipped. Citizen Jest: 353 passed, 16 skipped.
+- ESLint and Prettier on the four Track B paths: clean. `pnpm traceability`: exit 0.
+
+### Device (emulator Pixel_8, dev client, `pnpm --filter mobile-field start:mock` → Prism `10.0.2.2:4010`, **no proxy**)
+
+- Session restore, then sign-out (with confirmation), then sign-in with the Prism sample address: all pass the field role guard. The header shows Prism's field unit "دفاع مدني المزة 1". Account shows the field profile. No red-box errors.
+- Page 03 (default `assigned`) reviewed in ar-dark, ar-light, en-light and en-dark: `03-detail-{ar,en}-{light,dark}.png`. Missions list re-captured as `02-missions-{ar-light,en-light,en-dark}-prism.png`.
+
+| # | Screen | Combination | Difference | Classification |
+|---|---|---|---|---|
+| 1 | 03 | ar (both), en with Arabic data | Report reference shows `C41E77A2#` (the `#` on the wrong side); the source string is `… · #C41E77A2` (accessibility tree). Page 03 shows `#C41E77A2` | Confirmed defect (bidi: ID not isolated); also in `MissionCard`/`FieldActionForm`, which use the same pattern |
+| 2 | 03 | ar | Coordinates show `36.2578 ,33.5061`; page 03 shows `33.5061, 36.2578`. English is correct | Confirmed defect (bidi: coordinates not isolated); `format.ts:104` and `UnitLocationCard.tsx:90` |
+| 3 | 03 | all | No map tile; "Directions" is a full-width button under the address (page: overlaid on the map) | Known (S7-mobile §162: no map until MapLibre) |
+| 4 | 03 | all | Timeline time 19:52 vs 22:52 on the page | Time zone of the example, not a difference |
+| 5 | 03 | all | Dev-only Prism badge overlaps the footer note | Dev overlay |
+| 6 | 02 | all | List rows still show schema placeholders (`string`) and "(0)" with one visible row: `listFieldAssignments` has no named example | Prism data, not UI |
+| 7 | — | — | Metro warns of a require cycle `missions/index → MissionCard → notifications/index → NotificationsScreen → missions/index` | Warning only; unresolved |
+
+- "Start moving · En route" on Prism does not advance the screen (stateless mock), as expected.
+- No fix was made for the differences above (P8a records them; P8b is not started).
+
+### Not completed
+
+- Pages 04, 05, 07 (and 06, reachable only from `on_site`/`mission_completed`): **not verified on the device**. The app does not send `Prefer` on `GET /field/assignments/{id}`; per the Contract Notes those examples are for a direct QA request. A method for a visual review of these pages needs a decision (none chosen here).
+- The two stale opt-in real-API assertions (field unit subtitle, citizen phone with LRM) are still unchanged; awaiting a decision.
+
+### Status
+
+- P8a: **partial** (02, 03, 09, 10 reviewed; 04–07 not verified).
+- S7 mobile: still **open at P5b / P7**.
+- S7-G2 is resolved on Prism by Track A. S7-G1, S7-G3, S7-G9 and N-G4 stay open. RT-G1..G3 and N-G7 (S6) are unchanged.
+- Nothing committed or pushed.
+
+### Files
+
+- Modified: `packages/mobile-auth/src/auth-api.ts`, `packages/mobile-auth/src/react.ts`, `apps/mobile-field/src/lib/api.ts`, `docs/progress-mobile.md`.
+- Added: `packages/mobile-auth/test/mock-me-example.test.ts`, `apps/mobile-field/test/api-me-example.test.ts`.
+- Evidence (scratchpad, not in the repo): `C:\Users\User\AppData\Local\Temp\claude\s\449234136300\scratchpad\p8a\` (`03-detail-*`, `02-missions-*-prism`, `p8b-0*`).
+
+## 2026-12-08 — S7 mobile P8a: device review of 04–07 through a detail proxy (FR-031, FR-032, FR-033, NFR-022) — partial (uncommitted)
+
+### Method (owner-approved 2026-12-08: "Use detail proxy")
+
+- Scratchpad double `p8a-proxy/detail-proxy.mjs` on `127.0.0.1:4020` (not in the repo). It forwards every request to Prism on 4010 unchanged. The only exception is `GET /field/assignments/{id}`, which gets `Prefer: example=<name>`; the name is read from `detail-example.txt` (`en_route`, `on_site`, `mission_completed`). The log records method, path, example and status only.
+- No app code was changed for this. Metro ran `pnpm --filter mobile-field start:mock` with `EXPO_PUBLIC_MOCK_API_BASE_URL=http://10.0.2.2:4020` (environment only; no `.env` edit). `GET /me` still used the app's own Prism header.
+- Capture scripts: `capture_detail.sh` (04, 05, 07) and `capture_form.sh` (06, opened from the `on_site` detail with "Add field action report").
+
+### Result
+
+| Page | ar-light | ar-dark | en-light | en-dark | Status |
+|---|---|---|---|---|---|
+| 04 En route | ✓ | ✓ | ✓ | ✓ | Defects found (#1, #2); otherwise matches except known items |
+| 05 On site | ✓ | ✓ | ✓ | ✓ | Defects found (#1, #2); known button-colour gap |
+| 06 Field action form (empty state) | ✓ | ✓ | ✓ | ✓ | Defect found (#1); page 06 shows the filled state |
+| 07 Completed | ✓ | ✓ | ✓ | ✓ | Defect found (#1); action card not comparable (Prism data) |
+
+Evidence: `04-en-route-*`, `05-on-site-*`, `06-form-*` and `07-completed-*` for `{ar,en}-{light,dark}`.
+
+| # | Page | Combination | Difference | Classification |
+|---|---|---|---|---|
+| 1 | 04, 05, 06, 07 (and 03) | ar; en with Arabic data | Reference shows `0B9F2C4A#` instead of `#0B9F2C4A` | Confirmed defect (bidi; same as the 03 entry) |
+| 2 | 04, 05 (and 03) | ar | Coordinates `36.2493 ,33.5024` instead of `33.5024, 36.2493` | Confirmed defect (bidi; same as the 03 entry) |
+| 3 | 04, 05 | all | Voice tile reads "Voice note"/"تسجيل صوتي"; the page shows the duration `0:18` | Known (S7-mobile §167: voice duration excepted; no duration in the contract) |
+| 4 | 04, 05 | all | No map tile; "Directions" is a full-width button | Known (§162) |
+| 5 | 05 | all | "Mission completed" is the primary (navy / light-blue) button; page 05 draws it green | Known (`MissionActions.tsx:32`: no filled success-button token; Track A request) |
+| 6 | 05 | all | Attachments block and the footnote are shown between/above the buttons; page 05 shows neither | Unresolved (page 05 may omit them for space) |
+| 7 | 04 | all | Footnote "The reporter and the operations room are notified…" shown; page 04 has none (page 03 has it) | Unresolved (consistent across 03–05 in the app) |
+| 8 | 07 | all | "No field action report yet." instead of the report card: Prism's `listFieldActions` row has a different `assignment_id`, and the app correctly shows only rows of this assignment | Prism data; the card needs a named `listFieldActions` example (Track A request) |
+| 9 | 07 | all | Info note has no clock icon (the page has one) | Confirmed difference (minor) |
+| 10 | 06 | all | Summary tile uses a document icon; page 06 shows a type icon (flame) | Confirmed difference (minor) |
+| 11 | 06 | all | Empty form captured; page 06 shows the filled state (text and an attachment row) | Not compared (filled state needs the image picker; not exercised) |
+| 12 | All | all | Times are 3 h earlier than the page (example `+03:00` shown in the emulator time zone) | Not a difference |
+
+- No fixes were made (P8a records only; P8b is not started).
+
+### Status
+
+- P8a device review: pages 02, 03, 04, 05, 06 (empty state), 07, 09 and 10 are reviewed in all four combinations. 08 rows are not built (S7-G3). P8a is still **partial** until the differences above are triaged and the 06 filled state and 07 action card are seen.
+- Requests for Track A (not sent; for the owner): a named `listFieldActions` example for assignment `…000b` (page 07 card); a filled success-button token (page 05).
+- S7 mobile is still open at P5b / P7. S7-G1, S7-G3, S7-G9 and N-G4 stay open; RT-G1..G3 and N-G7 (S6) are unchanged. Nothing committed or pushed.
