@@ -1937,3 +1937,48 @@ Evidence: `04-en-route-*`, `05-on-site-*`, `06-form-*` and `07-completed-*` for 
 - P8a device review: pages 02, 03, 04, 05, 06 (empty state), 07, 09 and 10 are reviewed in all four combinations. 08 rows are not built (S7-G3). P8a is still **partial** until the differences above are triaged and the 06 filled state and 07 action card are seen.
 - Requests for Track A (not sent; for the owner): a named `listFieldActions` example for assignment `…000b` (page 07 card); a filled success-button token (page 05).
 - S7 mobile is still open at P5b / P7. S7-G1, S7-G3, S7-G9 and N-G4 stay open; RT-G1..G3 and N-G7 (S6) are unchanged. Nothing committed or pushed.
+
+## 2026-12-08 — S1 follow-up: application-aware login verified against Laravel (FR-002, FR-003, FR-004, NFR-006, NFR-007) — verification only (uncommitted)
+
+Source: `docs/plans/S1-application-login.md`, `docs/api/CONTRACT_NOTES_TRACK_B.md` § "S1 follow-up — Application-aware login" (Contract, Backend and Tested all marked). No Track B code changed.
+
+### Sync
+
+- `/sync-track-a`: baseline `6993f90` is still valid and nothing relevant landed since. The application-login commits (`a57758b`, `25b15b9`) were already before the baseline. Baseline not re-marked.
+- Shared `packages/mobile-auth` changes (Track A, approved exception) reviewed: `createAuthApi` sends the fixed `application` (`mobile-citizen` / `mobile-field`, derived from `allowedRole`). `useLogin` turns 403 `account_not_allowed_for_application` into `RoleNotAllowedError` with `reason: 'roleNotAllowed'`, so both login screens keep showing the existing `SignOutNotice` (`errors:wrong_app_role`). The new code is in `FIELD_FOR_CODE` and maps to `errors:account_not_allowed_for_application`.
+
+### Real API run
+
+Laravel on `127.0.0.1:8010` against the disposable `istigaba_test` DB, served with Herd PHP 8.4. XAMPP PHP 8.2 on PATH fails Composer's platform check (`>= 8.4.1`), so the shared `api (test DB)` launch entry does not start on this machine. Demo accounts were seeded into `istigaba_test` only via `DemoSeeder` with a local, uncommitted password.
+
+| Check | Result |
+| --- | --- |
+| `POST /auth/login` wrong role (Citizen→`mobile-field`, Field→`mobile-citizen`, Dispatcher→both) | 403 `account_not_allowed_for_application`, no `access_token`/`refresh_token`, `refresh_tokens` row count unchanged (11 → 11) |
+| Deactivated field rep → `mobile-field` | 403 `account_deactivated`, no token fields |
+| `@istigaba/mobile-auth` live integration (`API_URL`) | 12/12 passed, incl. "FR-004 the field app rejects the citizen before a session is issued": request sequence is only `/auth/login` (no `/me`, refresh or logout) |
+| mobile-field live screens | 3/4. Citizen on field login shows `errors:wrong_app_role`. Field sign-in and logout pass. Profile unit-label assertion fails (below) |
+| mobile-citizen live screens | 6/8. Register, consent, edit, password, logout and login pass. Phone assertion fails (below). `email_taken` failed only because repeated runs used up the register budget (5/hour/IP): the server returned 429 and the screen showed the localized retry message |
+
+Live screen runs needed RNTL `asyncUtilTimeout` raised through a scratch `--setupFilesAfterEnv` file. Argon2id register on the single-threaded PHP server takes longer than the default 1 s `waitFor`. Repo unchanged.
+
+### The two profile assertions
+
+Neither is a regression or a fixture problem. Both are stale test assertions, present since the first commits (`e8d5945`, `c664e7e`, 2026-12-02). Neither component nor test has changed since, and the server returned the expected phone and `field_unit`.
+
+- `apps/mobile-citizen/test/real-api.ui.test.tsx` expects `getByText(phone)`. `ProfileInfo` deliberately renders `LRM + phone` to keep `+963…` ordered in RTL. Fix: expect `` `‎${phone}` ``.
+- `apps/mobile-field/test/real-api.ui.test.tsx` expects `` `${name} · ${unit_type}` `` in one text. `PreferencesSection` renders `name` as the row title and `` `${unit_type} · ${t('mobile:profile.unitAssignedByAdmin')}` `` as its subtitle. Fix: assert those two texts. The FR-004 test title "(server-side logout)" is stale too: no session is issued now.
+
+### Gates
+
+`mobile-auth` typecheck + test (63 passed, 16 opt-in skipped); `mobile-citizen` typecheck + test (353 passed, 16 skipped); `mobile-field` typecheck + test (233 passed, 42 skipped); `@istigaba/ui` typecheck; ESLint and Prettier on all Track B paths: all green.
+
+### Fix applied (owner-approved, same session)
+
+- `apps/mobile-citizen/test/real-api.ui.test.tsx`: the profile assertion now expects `` `‎${phone}` ``. A throwaway check signed in as the seeded citizen and rendered the real `ProfileScreen` against Laravel: the LRM-prefixed phone is found and the bare phone is not. The full citizen live suite was not rerun because the hourly register budget was still spent.
+- `apps/mobile-field/test/real-api.ui.test.tsx`: the unit assertion now checks the row title (`name`) and subtitle (`` `${unit_type} · ${unitAssignedByAdmin}` ``) separately. The FR-004 test is renamed "(403, no session issued)" and also asserts there is no access token. The field live suite passed 4/4 against Laravel.
+- Prettier, ESLint and typecheck for both apps passed.
+
+### Next
+
+- Rerun the citizen live suite once the register limit resets.
+- Track A, FYI: `.claude/launch.json` `api (test DB)` calls bare `php`, which picks up an 8.2 PATH entry on this machine.
