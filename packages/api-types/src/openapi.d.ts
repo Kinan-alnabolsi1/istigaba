@@ -3575,16 +3575,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "id": "a0000000-0000-4000-8000-00000000000a",
-                     *       "mission_status": "assigned",
-                     *       "reporter": {
-                     *         "is_anonymous": true,
-                     *         "display_name": "Anonymous Reporter"
-                     *       }
-                     *     }
-                     */
                     "application/json": components["schemas"]["FieldAssignment"];
                 };
             };

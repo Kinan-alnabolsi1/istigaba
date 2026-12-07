@@ -1419,12 +1419,147 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FieldAssignment"
-              example:
-                id: a0000000-0000-4000-8000-00000000000a
-                mission_status: assigned
-                reporter:
-                  is_anonymous: true
-                  display_name: Anonymous Reporter
+              examples:
+                assigned:
+                  value:
+                    id: a0000000-0000-4000-8000-00000000000a
+                    report_id: c41e77a2-2222-4000-8000-000000000002
+                    mission_status: assigned
+                    assigned_at: "2026-12-07T22:52:00+03:00"
+                    en_route_at: null
+                    on_site_at: null
+                    completed_at: null
+                    cancelled_at: null
+                    report:
+                      report_type:
+                        id: 2
+                        category: الطوارئ المدنية
+                        name: تسرب غاز
+                      severity: high
+                      status: assigned
+                      location_text: المزة، قرب ساحة المواساة، بناء الياسمين
+                      location:
+                        latitude: 33.5061
+                        longitude: 36.2578
+                    description: رائحة غاز قوية في مدخل البناء والطابق الأرضي منذ عشر دقائق. السكان بدأوا بالخروج.
+                    reporter:
+                      is_anonymous: true
+                      display_name: Anonymous Reporter
+                    attachments: []
+                en_route:
+                  value:
+                    id: a0000000-0000-4000-8000-00000000000b
+                    report_id: 0b9f2c4a-1111-4000-8000-000000000001
+                    mission_status: en_route
+                    assigned_at: "2026-12-07T22:45:00+03:00"
+                    en_route_at: "2026-12-07T22:47:00+03:00"
+                    on_site_at: null
+                    completed_at: null
+                    cancelled_at: null
+                    report:
+                      report_type:
+                        id: 1
+                        category: الطوارئ المدنية
+                        name: حريق
+                      severity: critical
+                      status: en_route
+                      location_text: المزة، فيلات غربية، بناء 14، الطابق الثالث
+                      location:
+                        latitude: 33.5024
+                        longitude: 36.2493
+                    description: حريق في مطبخ شقة سكنية. دخان يخرج من النافذة ويوجد أطفال داخل الشقة.
+                    reporter:
+                      is_anonymous: false
+                      display_name: سارة أحمد
+                    attachments:
+                      - id: b0000000-0000-4000-8000-000000000001
+                        file_type: image
+                        mime_type: image/jpeg
+                        size_bytes: 184320
+                        uploaded_at: "2026-12-07T22:42:00+03:00"
+                        download_url: https://files.example.test/signed/b0000000-0000-4000-8000-000000000001?signature=prism-photo
+                      - id: b0000000-0000-4000-8000-000000000002
+                        file_type: audio
+                        mime_type: audio/mp4
+                        size_bytes: 73728
+                        uploaded_at: "2026-12-07T22:43:00+03:00"
+                        download_url: https://files.example.test/signed/b0000000-0000-4000-8000-000000000002?signature=prism-audio
+                on_site:
+                  value:
+                    id: a0000000-0000-4000-8000-00000000000b
+                    report_id: 0b9f2c4a-1111-4000-8000-000000000001
+                    mission_status: on_site
+                    assigned_at: "2026-12-07T22:45:00+03:00"
+                    en_route_at: "2026-12-07T22:47:00+03:00"
+                    on_site_at: "2026-12-07T22:56:00+03:00"
+                    completed_at: null
+                    cancelled_at: null
+                    report:
+                      report_type:
+                        id: 1
+                        category: الطوارئ المدنية
+                        name: حريق
+                      severity: critical
+                      status: on_site
+                      location_text: المزة، فيلات غربية، بناء 14، الطابق الثالث
+                      location:
+                        latitude: 33.5024
+                        longitude: 36.2493
+                    description: حريق في مطبخ شقة سكنية. دخان يخرج من النافذة ويوجد أطفال داخل الشقة.
+                    reporter:
+                      is_anonymous: false
+                      display_name: سارة أحمد
+                    attachments:
+                      - id: b0000000-0000-4000-8000-000000000001
+                        file_type: image
+                        mime_type: image/jpeg
+                        size_bytes: 184320
+                        uploaded_at: "2026-12-07T22:42:00+03:00"
+                        download_url: https://files.example.test/signed/b0000000-0000-4000-8000-000000000001?signature=prism-photo
+                      - id: b0000000-0000-4000-8000-000000000002
+                        file_type: audio
+                        mime_type: audio/mp4
+                        size_bytes: 73728
+                        uploaded_at: "2026-12-07T22:43:00+03:00"
+                        download_url: https://files.example.test/signed/b0000000-0000-4000-8000-000000000002?signature=prism-audio
+                mission_completed:
+                  value:
+                    id: a0000000-0000-4000-8000-00000000000b
+                    report_id: 0b9f2c4a-1111-4000-8000-000000000001
+                    mission_status: mission_completed
+                    assigned_at: "2026-12-07T22:45:00+03:00"
+                    en_route_at: "2026-12-07T22:47:00+03:00"
+                    on_site_at: "2026-12-07T22:56:00+03:00"
+                    completed_at: "2026-12-07T23:28:00+03:00"
+                    cancelled_at: null
+                    report:
+                      report_type:
+                        id: 1
+                        category: الطوارئ المدنية
+                        name: حريق
+                      severity: critical
+                      status: mission_completed
+                      location_text: المزة، فيلات غربية، بناء 14، الطابق الثالث
+                      location:
+                        latitude: 33.5024
+                        longitude: 36.2493
+                    description: حريق في مطبخ شقة سكنية. دخان يخرج من النافذة ويوجد أطفال داخل الشقة.
+                    reporter:
+                      is_anonymous: false
+                      display_name: سارة أحمد
+                    attachments:
+                      - id: b0000000-0000-4000-8000-000000000001
+                        file_type: image
+                        mime_type: image/jpeg
+                        size_bytes: 184320
+                        uploaded_at: "2026-12-07T22:42:00+03:00"
+                        download_url: https://files.example.test/signed/b0000000-0000-4000-8000-000000000001?signature=prism-photo
+                      - id: b0000000-0000-4000-8000-000000000002
+                        file_type: audio
+                        mime_type: audio/mp4
+                        size_bytes: 73728
+                        uploaded_at: "2026-12-07T22:43:00+03:00"
+                        download_url: https://files.example.test/signed/b0000000-0000-4000-8000-000000000002?signature=prism-audio
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1811,6 +1946,24 @@ paths:
                       - field_unit.view
                       - field_unit.manage
                       - identity.reveal
+                    is_active: true
+                    location_consent: false
+                    location_updated_at: null
+                fieldUnitRepresentative:
+                  value:
+                    id: 10000000-0000-4000-8000-000000000003
+                    full_name: خالد العلي
+                    email: field.representative@example.test
+                    phone: null
+                    role: Field Unit Representative
+                    field_unit:
+                      id: 2
+                      name: دفاع مدني المزة 1
+                      unit_type: دفاع مدني
+                    permissions:
+                      - assignment.view_own
+                      - field_unit.update_own
+                      - mission.update
                     is_active: true
                     location_consent: false
                     location_updated_at: null

@@ -262,3 +262,48 @@ Mobile-relevant operations that are **contract only** (Prism, no backend yet):
 
 - `changeMyPassword` (`POST /me/password`) 429 now documents both bodies: `rate_limited` (first example, Prism's default) and `account_locked` (`Prefer: example=account_locked`), plus `Retry-After`. This documents existing, tested S1 behaviour (Q4, `PasswordTest`). The backend did not change.
 - In `packages/api-types` the 429 entry is now an inline response with the same `Error` body and a `Retry-After` header. Code that reads `ApiError.code` / `retryAfterSeconds` needs no change.
+
+## S7 P8a — Contract Notes for Track B (2026-12-08)
+
+S7-G2 and the missing Field Unit Representative `/me` example are resolved on Prism. See the approved [S7 mobile plan](../plans/S7-mobile.md) and [field designs 03, 04, 05 and 07](../../apps/mobile-field/design/INDEX.md).
+
+| Operation | Contract | Backend | Tested |
+|---|---|---|---|
+| `getFieldAssignment` (`GET /field/assignments/{assignmentId}`) | Four named `FieldAssignment` 200 examples | Pending S7-G9 | All four named responses and the default passed on Prism |
+| `getCurrentUser` (`GET /me`) | Added `fieldUnitRepresentative` to the existing `CurrentUser` examples | Implemented in S1 | `MeTest` passed in the 453-test Pest run. All three named responses and the default passed on Prism |
+
+### Run the device mock
+
+Run `pnpm mock:api` locally or `pnpm mock:api:lan` for a physical device on the same Wi-Fi. Both enable `--errors`. Point the client at the Prism base URL with no `/api/v1` suffix. See [API environments](../engineering/API_ENVIRONMENTS.md) for device addresses.
+
+Track A approves setting `Prefer: example=fieldUnitRepresentative` on the Field app's `GET /me` request only when its active target is Prism. Apply it per request, including session restoration. Omit it for Laravel and all other app requests. Plain `GET /me` still returns `citizen`. `Prefer: example=systemAdministrator` still selects the existing admin response.
+
+```bash
+curl -H 'Authorization: Bearer prism-test' -H 'Prefer: example=fieldUnitRepresentative' \
+  http://127.0.0.1:4010/me
+```
+
+The field profile includes a Civil Defense unit. Its permissions `assignment.view_own`, `field_unit.update_own`, and `mission.update` match the D-34 mapping in `IdentitySeeder`.
+
+Use `Prefer: example=<name>` on a direct QA request for each assignment snapshot.
+
+| Example | Assignment ID | Design |
+|---|---|---|
+| `assigned` (default) | `a0000000-0000-4000-8000-00000000000a` | 03, anonymous gas leak with no attachments |
+| `en_route` | `a0000000-0000-4000-8000-00000000000b` | 04, fire with a display-name-only reporter, photo and voice metadata |
+| `on_site` | `a0000000-0000-4000-8000-00000000000b` | 05, same fire with arrival time |
+| `mission_completed` | `a0000000-0000-4000-8000-00000000000b` | 07, same fire with completion time, awaiting operations closure |
+
+```bash
+curl -H 'Authorization: Bearer prism-test' -H 'Prefer: example=on_site' \
+  http://127.0.0.1:4010/field/assignments/a0000000-0000-4000-8000-00000000000b
+```
+
+Prism serves static snapshots. Select the next snapshot explicitly for each design checkpoint. Attachment URLs are mock metadata on `files.example.test`. Field action reports for design 07 are read separately via `listFieldActions`.
+
+### Verification
+
+- Prism 5.16.0 with `--errors` returned HTTP 200 with no validation violations for nine requests. Each body exactly matched its selected example, including `assigned` and `citizen` without `Prefer`. JSON Schema validation with format checking passed for all seven named values.
+- The assignment snapshots passed ID, report status, timestamp, reporter projection and attachment metadata checks. The existing Citizen and Administrator examples matched the prior contract.
+- OpenAPI lint passed with 14 existing warnings, down from 18. Regeneration only removed the obsolete inline `@example` comment. The TypeScript declarations match the baseline, repeat generation is byte-identical, and the database schema drift check passed.
+- Resume the P8a Prism device pass after review and sync. The device pass itself is pending.
