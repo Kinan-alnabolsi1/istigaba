@@ -22,3 +22,13 @@ jest.mock('expo', () => ({
   ...jest.requireActual('expo'),
   reloadAppAsync: jest.fn(async () => {}),
 }));
+
+// S7 P4: photo picking for the field action report. Each test sets the answer it needs.
+jest.mock('expo-image-picker', () => ({
+  UIImagePickerPreferredAssetRepresentationMode: {
+    Automatic: 'automatic',
+    Compatible: 'compatible',
+    Current: 'current',
+  },
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+}));

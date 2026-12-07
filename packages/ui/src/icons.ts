@@ -31,6 +31,7 @@ export {
   Send,
   Shield,
   SunMoon,
+  Trash2,
   TriangleAlert,
   User,
   UserPen,

@@ -5,7 +5,8 @@
 // While a request runs the button is busy and disabled. A failure shows a localized callout above the
 // button and keeps the last confirmed status. The callout also stays when the refetched mission has
 // no next step (e.g. cancelled after a 409), so the reason is visible.
-// Not here: "Add field action report" (P4) and the location send after a transition (P5a).
+// P4: the optional `secondary` slot holds the field action buttons of designs 05 and 07 under the
+// transition (FR-033). Not here: the location send after a transition (P5a).
 import { toFormErrors } from '@istigaba/mobile-auth';
 import {
   Button,
@@ -17,6 +18,7 @@ import {
   useTokens,
   type LucideIcon,
 } from '@istigaba/ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 import { useMessageText } from '../../../lib/messages';
@@ -34,9 +36,11 @@ const BUTTON: Record<MissionTransition, { label: string; icon: LucideIcon }> = {
 export function MissionActions({
   assignmentId,
   status,
+  secondary,
 }: {
   assignmentId: string;
   status: MissionStatus;
+  secondary?: ReactNode;
 }) {
   const { t } = useTranslation();
   const tokens = useTokens();
@@ -45,7 +49,7 @@ export function MissionActions({
   const next = nextTransition(status);
   const error = transition.error ? toFormErrors(transition.error, 'other').form : null;
 
-  if (!next && !error) return null;
+  if (!next && !error && !secondary) return null;
 
   const press = (step: MissionTransition) => {
     if (step !== 'markMissionCompleted') {
@@ -95,6 +99,7 @@ export function MissionActions({
           </Text>
         </>
       ) : null}
+      {secondary}
     </View>
   );
 }

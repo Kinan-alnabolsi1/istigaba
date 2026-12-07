@@ -119,3 +119,8 @@ const NEXT: Record<MissionStatus, MissionTransition | null> = {
 export function nextTransition(status: MissionStatus): MissionTransition | null {
   return NEXT[status];
 }
+
+/** Field action reports may be added and are listed from on site on (D-04); not when cancelled. */
+export function canReportAction(status: MissionStatus): boolean {
+  return status === 'on_site' || status === 'mission_completed';
+}

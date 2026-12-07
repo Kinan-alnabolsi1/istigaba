@@ -1453,3 +1453,131 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `apps/mobile-field/src/features/missions/{hooks/useMissionTransition.ts,components/MissionActions.tsx}`; `apps/mobile-field/test/missions.transitions.test.tsx`.
 - Modified: `apps/mobile-field/src/features/missions/{api/missions.api.ts,format.ts,index.ts,screens/MissionDetailScreen.tsx}`, `apps/mobile-field/test/{missions.detail.test.tsx,missions.prism.test.ts}`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
 - Proposed commits (on approval, not made): `feat(i18n): mobile field mission transition strings [FR-032,NFR-022]`, `feat(mobile-field): mission status transitions [FR-032,FR-038,NFR-013]`. Tell Track A about the `packages/i18n` change, together with S7-G11.
+
+## 2026-12-07 — S7 mobile P4: field action report (FR-033, D-04, NFR-013, NFR-022) — partial (uncommitted)
+
+- Sync: `git fetch` showed `main` = `origin/main` (0/0) at `5530377`; working tree clean. The SessionStart notice listed commits after `fd3c083` that touch `packages/i18n` (`ed90455`, `566b32c`, `7d0ba13`, `f35565d`): all are this track's own `mobile.*` keys. No Track A commit since `fd3c083`, so `/sync-track-a` was not needed.
+- S6: still **suspended at P3**. RT-G1, RT-G2, RT-G3 and N-G7 have no answer in the repo and stay open. P4 builds no realtime and fakes none: the action list loads when the detail shows it, after each submit, and when the mission refetches (foreground, transition answers, 409). No polling.
+- Scope: plan `docs/plans/S7-mobile.md` §5 P4 only (owner Q11). P1–P3 committed (`c0e2ae7`, `ff50bdc`, `5530377`) and reused. No contract or Track A file changed; no package installed.
+- **`expo-image-picker` (photo attachment) — blocked, not installed.** The plan's "P0" is the approval phase: the owner approved `expo-image-picker` ~57.0.22 for `mobile-field` (Q2, §9), to be installed **at the start of P4**. It was never installed in `mobile-field` (only `mobile-citizen` has it, `VERSIONS.md` row "mobile-citizen"). The install (`pnpm add expo-image-picker@~57.0.22` in `apps/mobile-field`, SDK 57 `bundledNativeModules.json` version) was refused by this session's permission check, and the session brief says not to install without approval when P0 adoption is missing. So the attachment part of design 06 is **not built**. `VERSIONS.md` is unchanged (its field row is added with the install).
+
+### Built
+
+- `api/actions.api.ts` → `fieldActionsApi` (kept apart from `missionsApi`, whose surface P3 pins to read + three transitions):
+  - `list(id)`: `GET /field/assignments/{assignmentId}/actions` (`listFieldActions`) → `FieldAction[]` (`data`).
+  - `submit(id, { action_taken, attachment? }, onProgress?)`: `POST …/actions` as **multipart/form-data** (`SubmitFieldActionRequest` is multipart only) through `api.http` of `@istigaba/api-client` (same auth, refresh, `Accept-Language`, error normalisation as the citizen multipart call). Parts: `action_taken`, and the contract's single optional `attachment` as a `{ uri, name, type }` descriptor (tested at API level and on Prism; no UI can produce one yet). Upload percent from Axios progress.
+- `schemas/fieldAction.schema.ts`: Zod `action_taken` trimmed, min 1 (contract `minLength: 1`); no maximum (contract has none, S7-G7).
+- `hooks/useFieldActions.ts`: `useFieldActions` query `['missions','actions',id]` (under `['missions']`, so mission refetches refresh it), rows of another assignment are dropped; `useSubmitFieldAction`: `retry: false`, ref guard against a second press in the same tick, busy button; 201 → invalidate the list; 409/404 → refetch all mission queries; network/403/422/429/5xx → nothing refetched, nothing resent.
+- `screens/FieldActionScreen.tsx` + route `app/missions/[assignmentId]/action.tsx` (registered in `AuthGate`'s signed-in stack): navy bar "Field action report"; the form only for `on_site` / `mission_completed` (D-04); `cancelled` → owner-Q7 notice; `assigned`/`en_route` → "not yet" notice (no design); 404 → not found + "Back to missions"; load error + retry.
+- `components/FieldActionForm.tsx` (design 06): mission card (generic document icon tile, `type · #SHORTID`, location text, status chip); "Action taken (required)" multiline field + "The dispatcher reads this before closing the report."; "Submit report" in the bottom bar. Success **only on the server's 201**: the form then closes (`router.back()`), the detail shows the new card from the refetched list. Failures keep the text: 409 `assignment_not_active` / `invalid_state_transition` → danger callout "The report was not sent" + localized cause + mission refetch; 422 `errors.action_taken` → under the field; 429 → `rateLimitedRetry` with `Retry-After`; network → `errors:network_error`, never resent by itself (the user presses Send again).
+- `components/FieldActionsBlock.tsx` (design 07) on the detail for `on_site` and `mission_completed`: one card per report — title, "Today 23:31" (`useDayTime`, now exported by the notifications feature), text (own direction), submitter `StaffRef.full_name` (staff, allowed; never reporter data), "1 attachment" opening the signed `attachment_download_url` in the system app (failure message). Server order (the contract defines none). On-site with no report: nothing (design 05); completed with none: "No field action report yet." (no design); load error + retry.
+- Detail: `MissionActions` gained an optional `secondary` slot: on site → outlined "Add field action report" under "Mission completed"; completed → outlined "Add another action report" + primary "Back to missions" (`dismissTo('/')`) and the info callout "The unit's part is done…". Assigned, en route and cancelled: no button and no list call.
+- `packages/i18n` (append only, ar + en, 0 lines removed): `mobile.missions.action.{title,add,addAnother,actionTaken,actionTakenHelp,actionTakenRequired,submit,failed,notAllowed,oneAttachment,doneNotice,empty,loadError}`. Copy from pages 05/06/07 (ar and en); the blank-text message, failure title, notice, empty line and load error have no design.
+
+### Classification
+
+| Requirement | Contract / source | Class | Status |
+|---|---|---|---|
+| Text report submit | `submitFieldAction` multipart, `action_taken` minLength 1, 201 `FieldAction`; 404/409/422/429 | Prism-Ready with Limitations | Done (Jest + Prism). Prism keeps no state: D-04 409 only via `Prefer`; its 422 example names `close_reason` |
+| Photo pick + preview | `expo-image-picker` (plan §9, Q11) | **Needs Confirmation** (owner must allow the install) | **Not built** |
+| Photo upload | `SubmitFieldActionRequest.attachment` (binary, single) | Prism-Ready with Limitations; limits S7-G7 | API part done (Jest + Prism 201 with a JPEG part); no UI path |
+| Action list | `listFieldActions` → `FieldAction[]` | Prism-Ready | Done (Jest + Prism); Prism rows carry a generated `assignment_id`, so on an emulator against Prism the client filter would hide them |
+| Completed view elements (design 07) | `FieldAssignment.mission_status`, `listFieldActions` | Prism-Ready with Limitations (detail example S7-G2) | Done in Jest |
+| Live list (other representatives' reports) | `private-field-unit.{id}` | Realtime Dependent (P7, RT-G1..G3) | Not built (refetch only) |
+| Backend | `/field/*` | Track A Dependent (S7-G9) | Prism only |
+
+### No design, needs review
+
+- Busy submit button, failure callout, blank-text error, the "not yet" notice, loading text, empty list line, list load error, "Add a photo" control (not built).
+
+### Differences from pages 05 / 06 / 07
+
+- 06: no "One attachment (optional)" row (picker not installed). The mission card uses a generic document icon (no type → icon list), as planned for the unit card.
+- 05: "Mission completed" stays navy (S7-G11) and keeps the FR-038 footnote above the new outlined button.
+- 07: the summary card is P2's compact view (unchanged).
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `PRISM_URL=http://127.0.0.1:4010 npx jest test/missions.actions.test.tsx test/missions.actions.prism.test.ts --forceExit` (in `apps/mobile-field`), before any code | both suites failed at load: `Cannot find module '../app/missions/[assignmentId]/action'` / `…/api/actions.api` |
+| Green | same command | 37/37 + 9/9 after one test-sync fix (the form helper waited for the static header only; it now waits for the text field once the mission has loaded) |
+| Mutation | client filter removed; `.trim()` removed; 409/404 refetch removed | 1, 2 and 2 tests fail respectively; files restored and byte-compared |
+| Jest (field + Prism) | `PRISM_URL=http://127.0.0.1:4010 npx jest --forceExit` (in `apps/mobile-field`) | 16 suites passed, 1 skipped; 182 passed, 4 skipped (opt-in real API); 46 new. Rerun after formatting: same |
+| Prism smoke | `test/missions.actions.prism.test.ts` against `pnpm mock:api` (4010, already running) | 9/9: list rows are `FieldAction`; text-only submit → 201 `FieldAction`; multipart with a JPEG `attachment` part → 201; empty `action_taken` → 422 `validation_failed`; non-uuid id → 422; `Prefer: code=409/404/403` → `ApiError`; `code=429` → `rate_limited` with `retryAfterSeconds` |
+| Citizen Jest + Prism (regression) | same command in `apps/mobile-citizen` | 35 suites passed, 1 skipped; 361 passed, 8 skipped (unchanged) |
+| i18n / mobile-auth | `pnpm --filter @istigaba/i18n test`; `pnpm --filter @istigaba/mobile-auth test` | 8/8 (parity, rerun after formatting); 55 passed, 16 skipped |
+| TypeScript | `pnpm --filter mobile-field typecheck` (route types: 9 routes incl. `/missions/[assignmentId]/action`), `mobile-citizen`, `@istigaba/i18n` | exit 0, exit 0, exit 0 |
+| ESLint | `pnpm exec eslint apps/mobile-field packages/i18n`; `pnpm lint` | exit 0; exit 0 |
+| Prettier | `pnpm exec prettier --check <touched paths>` | first run: 7 files flagged; a preview of `ar.ts`/`en.ts` showed only the new `notAllowed`/`doneNotice` lines wrap; after `prettier --write` on those 7: exit 0 (also in `pnpm lint`) |
+| Traceability | `pnpm traceability` | exit 0; FR-033 lists `missions.actions.test.tsx` and `missions.actions.prism.test.ts`; NFR-013 and NFR-022 list `missions.actions.test.tsx` |
+
+- P2/P3 suites unchanged and green. Their API fakes do not answer `listFieldActions`, so on-site/completed renders there show the list's load error; no assertion depends on it.
+- Once, under full-suite load, Jest printed a console block under `missions.list.test.tsx`; it did not reproduce in an isolated run (no failure).
+- Privacy (H1, NFR-013) in Jest: identity-like extras in a `FieldAction` are never drawn; only `submitted_by.full_name` (staff) is shown; the report text is never written to AsyncStorage.
+- Emulator: **not verified** (EAS dev build needed; on Prism the detail does not load, S7-G2). Jest covers ar/en strings and light/dark tokens of the text field. Visual comparison with 05/06/07 is left for P8a.
+
+### Open
+
+- **Owner decision:** allow the install of `expo-image-picker` ~57.0.22 in `mobile-field` (already approved in the plan, Q2), then finish P4's attachment part: library-only pick (`exif: false`, no camera permission), images jpeg/png/webp ≤ 10 MB (Q11), file row with name/size/delete as design 06, picker cancel/failure messages, upload progress; plus the `VERSIONS.md` field row and an `app.json` plugin entry (`cameraPermission: false`).
+- Track A: **S7-G7** (attachment MIME/size, `action_taken` max length, rate-limit value), S7-G2, S7-G9, S7-G10, S7-G11. RT-G1..G3 and N-G7 (S6) unchanged.
+- P4 status: **partial** — text report, list and completed-view elements meet the plan in Jest and on Prism; the attachment part is not built. Next by the plan: finish P4's attachment part after the install, then P5a.
+
+### Files
+
+- Created: `apps/mobile-field/app/missions/[assignmentId]/action.tsx`; `apps/mobile-field/src/features/missions/{api/actions.api.ts,hooks/useFieldActions.ts,schemas/fieldAction.schema.ts,components/FieldActionForm.tsx,components/FieldActionsBlock.tsx,screens/FieldActionScreen.tsx}`; `apps/mobile-field/test/{missions.actions.test.tsx,missions.actions.prism.test.ts}`.
+- Modified: `apps/mobile-field/src/features/missions/{components/MissionActions.tsx,format.ts,index.ts,screens/MissionDetailScreen.tsx}`, `apps/mobile-field/src/features/notifications/index.ts` (exports `useDayTime`), `apps/mobile-field/src/features/auth/components/AuthGate.tsx` (stack screen); `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
+- Proposed commits (on approval, not made): `feat(i18n): mobile field action report strings [FR-033,NFR-022]`, `feat(mobile-field): field action report text and list [FR-033,NFR-013]`. Tell Track A about the `packages/i18n` change, together with S7-G7.
+
+## 2026-12-07 — S7 mobile P4 (continued): photo attachment (FR-033, D-23, NFR-022) (uncommitted)
+
+- The owner allowed the install ("Yes, install it"). `pnpm add expo-image-picker@~57.0.22` in `apps/mobile-field` installed **57.0.22**, the SDK 57 `bundledNativeModules.json` version and the same as mobile-citizen. `pnpm-lock.yaml` gained only the field importer entry (3 lines; the package was already locked for citizen). No other package added or changed.
+- S6 unchanged: suspended at P3; RT-G1, RT-G2, RT-G3, N-G7 open. No realtime and no polling added.
+
+### Built
+
+- `app.json`: `expo-image-picker` plugin with `photosPermission` text, `cameraPermission: false`, `microphonePermission: false`.
+- `src/services/image-picker.ts` (`pickImage`): `launchImageLibraryAsync` with `mediaTypes: ['images']`, `exif: false` (D-23), one image, no editing, iOS compatible representation (JPEG over HEIC), `quality: 1` (no compression). Results: `picked` (uri, name from `fileName` or the URI, MIME from the platform or the extension, size or null), `canceled` (also for an empty answer), `failed` (picker could not open, e.g. photo access refused). Same pattern as citizen P0/S3: no runtime permission request (the system picker needs none on Android 13+ / iOS 14+). No file-system read (no `expo-file-system` in this app), so an unreported size stays null.
+- `features/missions/actionAttachment.ts`: owner Q11 limits until S7-G7: jpeg/png/webp, ≤ 10 MB (exactly 10 MB accepted); unknown size is not refused on the client (the server is authoritative, 422). `formatMb` → "1.8".
+- `components/ActionAttachmentField.tsx` (design 06): label "One attachment (optional)"; with a photo: image tile, file name, size ("1.8 MB", hidden when unknown), red trash button "Remove attachment"; without: outlined "Add a photo" (no design). Picker refusals, wrong type/size and the server's 422 on `attachment` show under it. While sending, the photo cannot be removed or replaced.
+- `FieldActionForm`: the accepted photo is sent with the report as the contract part `attachment` (`{ uri, name, type }`); a picked photo is only local until the server's 201. `useSubmitFieldAction` now reports upload progress ("Sending… 40%" in the bottom bar, no design). A failed upload keeps text and photo and shows the cause; pressing Send again resends both (never automatically).
+- `packages/ui/src/icons.ts`: `Trash2` added to the Lucide re-exports (Track B package, one line).
+- `packages/i18n` (append only, ar + en, 0 lines removed): `mobile.missions.action.{attachment,addPhoto,removeAttachment,sizeMb,imageType,imageSize,pickFailed,sending}`. "Add a photo", the picker messages and the progress have no design.
+- `test/setup.ts`: `expo-image-picker` mock (each test sets its answer).
+- `docs/engineering/VERSIONS.md`: row "expo-image-picker (mobile-field)" (plan P4 DoD).
+
+### Classification (update of the P4 table)
+
+| Requirement | Class | Status |
+|---|---|---|
+| Photo pick + preview | Prism-Ready (device API, mocked in Jest) | Done in Jest; device picker not run (no EAS dev build) |
+| Photo upload with the report | Prism-Ready with Limitations | Done (Jest multipart parts; Prism 201 with a JPEG part, P4 smoke). Server MIME/size limits still unknown (S7-G7) |
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `npx jest test/missions.actions.test.tsx --forceExit` (in `apps/mobile-field`) after adding 19 attachment tests and the picker mock | 19 failed (no strings/plugin/UI yet), 37 earlier passed |
+| Green | same | 56/56 |
+| Mutation | `exif: true`; size limit ×1000; photo left out of the request | 1, 1 and 3 tests fail respectively; files restored and byte-compared |
+| Jest (field + Prism) | `PRISM_URL=http://127.0.0.1:4010 npx jest --forceExit` (in `apps/mobile-field`) | 16 suites passed, 1 skipped; 201 passed, 4 skipped (opt-in real API) |
+| Citizen Jest + Prism (regression) | same in `apps/mobile-citizen` | 35 suites passed, 1 skipped; 361 passed, 8 skipped (unchanged) |
+| i18n / mobile-auth | `pnpm --filter @istigaba/i18n test`; `pnpm --filter @istigaba/mobile-auth test` | 8/8 (parity); 55 passed, 16 skipped |
+| TypeScript | `pnpm --filter mobile-field typecheck`, `mobile-citizen`, `@istigaba/i18n`, `@istigaba/ui` | field first exit 1: two test fixtures set optional picker fields to `undefined` under `exactOptionalPropertyTypes`; the test's `Asset` type now allows it → exit 0; others exit 0 |
+| ESLint | `pnpm exec eslint apps/mobile-field packages/i18n packages/ui`; `pnpm lint` | exit 0; exit 0 |
+| Prettier | `pnpm exec prettier --write` on touched paths, then `--check` (also in `pnpm lint`) | 4 files reformatted (all created in P4); exit 0 |
+| Traceability | `pnpm traceability` | exit 0; FR-033 → `missions.actions.test.tsx`, `missions.actions.prism.test.ts` |
+
+- `@istigaba/ui` has no test script; its typecheck passes with `Trash2`.
+- Emulator / device: **not verified** (EAS dev build needed): the real picker, its permission behaviour on Android < 13, and the visual match with 06 in RTL/LTR × Light/Dark are left for P8a.
+
+### Open
+
+- Track A: **S7-G7** (attachment MIME/size, `action_taken` max length, rate-limit value), S7-G2, S7-G9, S7-G10, S7-G11. RT-G1..G3 and N-G7 (S6) unchanged.
+- P4 status: **complete on Jest and Prism** (text report, photo attachment, action list, design-07 elements); device run and real API pending (P8a/P8b). Next by the plan: P5a.
+
+### Files (this part)
+
+- Created: `apps/mobile-field/src/services/image-picker.ts`, `apps/mobile-field/src/features/missions/{actionAttachment.ts,components/ActionAttachmentField.tsx}`.
+- Modified: `apps/mobile-field/{package.json,app.json}`, `pnpm-lock.yaml`, `apps/mobile-field/src/features/missions/{components/FieldActionForm.tsx,hooks/useFieldActions.ts}`, `apps/mobile-field/test/{missions.actions.test.tsx,setup.ts}`, `packages/ui/src/icons.ts`, `packages/i18n/src/locales/{ar,en}.ts`, `docs/engineering/VERSIONS.md`, `docs/progress-mobile.md` (this entry).
+- Proposed commits (on approval, not made): `build(mobile-field): add expo-image-picker for field action photos [FR-033]` (package.json, lockfile, app.json, VERSIONS.md), `feat(i18n): mobile field action report strings [FR-033,NFR-022]`, `feat(mobile-field): field action report with photo and list [FR-033,NFR-013]` (incl. `packages/ui` icon). Tell Track A about the `packages/i18n` change and S7-G7.

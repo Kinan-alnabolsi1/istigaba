@@ -45,6 +45,8 @@ export function AuthGate({ onReady }: { onReady: () => void }) {
         <Stack.Screen name="(tabs)" />
         {/* S7 P2: mission detail, with its own navy app bar. */}
         <Stack.Screen name="missions/[assignmentId]" />
+        {/* S7 P4: field action report form. */}
+        <Stack.Screen name="missions/[assignmentId]/action" />
         <Stack.Screen
           name="profile/edit"
           options={{ headerShown: true, title: t('mobile:profile.editTitle') }}

@@ -2,3 +2,4 @@
 // file.
 export { NotificationsScreen } from './screens/NotificationsScreen';
 export { textDirection } from './textDirection';
+export { useDayTime } from './hooks/useDayTime';
