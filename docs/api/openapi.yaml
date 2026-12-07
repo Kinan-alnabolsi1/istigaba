@@ -1773,6 +1773,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CurrentUser"
+              examples:
+                citizen:
+                  value:
+                    id: 10000000-0000-4000-8000-000000000001
+                    full_name: Mock Citizen
+                    email: citizen@example.test
+                    phone: null
+                    role: Citizen
+                    field_unit: null
+                    permissions: []
+                    is_active: true
+                    location_consent: false
+                    location_updated_at: null
+                systemAdministrator:
+                  value:
+                    id: 10000000-0000-4000-8000-000000000002
+                    full_name: Mock System Administrator
+                    email: administrator@example.test
+                    phone: null
+                    role: System Administrator
+                    field_unit: null
+                    permissions:
+                      - user.manage
+                      - role.manage
+                      - settings.manage
+                      - audit.view
+                      - field_unit.view
+                      - field_unit.manage
+                      - identity.reveal
+                    is_active: true
+                    location_consent: false
+                    location_updated_at: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
