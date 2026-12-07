@@ -117,6 +117,9 @@ export const ar = {
       reports: 'بلاغاتي',
       // S6 P3: field app tab (design 10).
       notifications: 'الإشعارات',
+      // S7 P1: field app tabs (design 02, owner Q1).
+      missions: 'المهام',
+      unit: 'الوحدة',
     },
     auth: {
       loginTitle: 'تسجيل الدخول',
@@ -426,6 +429,37 @@ export const ar = {
       fieldEmptyBody: 'ستظهر هنا المهام الجديدة والتحديثات.',
       notOpenable: 'لا يمكن فتح هذا الإشعار هنا بعد.',
       today: 'اليوم {{time}}',
+    },
+    // S7 P1: field missions list (design 02). History stays disabled until Track A defines
+    // active=false (owner Q6); the order note is kept with the client order (owner Q8).
+    missions: {
+      title: 'المهام',
+      tabsLabel: 'قائمة المهام',
+      active: 'النشطة',
+      activeCount: 'النشطة ({{count}})',
+      history: 'السجل',
+      historyUnavailable: 'سجل المهام غير متاح بعد.',
+      assignedToday: 'أُسندت اليوم {{time}}',
+      assignedOn: 'أُسندت {{date}}',
+      orderNote: 'تظهر هنا البلاغات المسندة إلى وحدتك فقط، مرتبة حسب الخطورة.',
+      emptyTitle: 'لا توجد مهام نشطة',
+      emptyBody: 'ستظهر هنا المهام الجديدة المسندة إلى وحدتك.',
+      loadError: 'تعذّر تحميل المهام',
+      loadingMore: 'جارٍ تحميل المزيد…',
+      severity: 'الخطورة: {{level}}',
+      severityNone: 'الخطورة: غير محددة',
+      status: {
+        assigned: 'مُسندة',
+        en_route: 'في الطريق',
+        on_site: 'في الموقع',
+        mission_completed: 'اكتملت المهمة',
+        cancelled: 'أُلغي الإسناد',
+      },
+    },
+    // S7 P1: Unit tab; availability and location arrive in P5a.
+    unit: {
+      title: 'الوحدة',
+      notYet: 'ستتوفر حالة الوحدة وموقعها في تحديث لاحق.',
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).

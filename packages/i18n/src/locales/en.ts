@@ -122,6 +122,9 @@ export const en = {
       reports: 'My reports',
       // S6 P3: field app tab (design 10).
       notifications: 'Notifications',
+      // S7 P1: field app tabs (design 02, owner Q1).
+      missions: 'Missions',
+      unit: 'Unit',
     },
     auth: {
       loginTitle: 'Sign in',
@@ -438,6 +441,37 @@ export const en = {
       fieldEmptyBody: 'New missions and updates will appear here.',
       notOpenable: 'This notification cannot be opened here yet.',
       today: 'Today {{time}}',
+    },
+    // S7 P1: field missions list (design 02). History stays disabled until Track A defines
+    // active=false (owner Q6); the order note is kept with the client order (owner Q8).
+    missions: {
+      title: 'Missions',
+      tabsLabel: 'Missions list',
+      active: 'Active',
+      activeCount: 'Active ({{count}})',
+      history: 'History',
+      historyUnavailable: 'Mission history is not available yet.',
+      assignedToday: 'Assigned today {{time}}',
+      assignedOn: 'Assigned {{date}}',
+      orderNote: 'Only reports assigned to your unit appear here, ordered by severity.',
+      emptyTitle: 'No active missions',
+      emptyBody: 'New missions assigned to your unit will appear here.',
+      loadError: 'Your missions could not be loaded',
+      loadingMore: 'Loading more…',
+      severity: 'Severity: {{level}}',
+      severityNone: 'Severity: not set',
+      status: {
+        assigned: 'Assigned',
+        en_route: 'En route',
+        on_site: 'On site',
+        mission_completed: 'Mission completed',
+        cancelled: 'Assignment cancelled',
+      },
+    },
+    // S7 P1: Unit tab; availability and location arrive in P5a.
+    unit: {
+      title: 'Unit',
+      notYet: 'Unit availability and location will be available in a later update.',
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).
