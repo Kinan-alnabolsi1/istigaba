@@ -34,6 +34,13 @@ import {
 } from '../api/users.api';
 import { createUserSchema, editUserSchema, type CreateUserValues } from '../schemas/user.schema';
 
+const CREATE_ROLE_ORDER = [
+  'Dispatcher',
+  FIELD_UNIT_ROLE,
+  'System Administrator',
+  'Citizen',
+] as const;
+
 type Values = CreateUserValues;
 
 const SERVER_FIELDS: Record<string, FieldPath<Values>> = {
@@ -170,7 +177,7 @@ export function UserFormDialog({ mode, open, onOpenChange, user, selfId }: Props
             >
               <legend className="mb-1 text-xs font-bold">{t('web:admin.users.role')}</legend>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                {ROLE_ORDER.map((name) => (
+                {(mode === 'create' ? CREATE_ROLE_ORDER : ROLE_ORDER).map((name) => (
                   <ChoiceCard
                     key={name}
                     type="radio"

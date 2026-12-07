@@ -128,6 +128,19 @@ describe('FR-034 create user', () => {
     await userEvent.type(within(dialog).getByLabelText(ar.users.create.password), password);
   }
 
+  it('FR-034 lists create-user roles in reference 03 order with Dispatcher selected', async () => {
+    const dialog = await openCreate();
+    const roles = within(dialog).getAllByRole<HTMLInputElement>('radio');
+
+    expect(roles.map((role) => role.value)).toEqual([
+      'Dispatcher',
+      'Field Unit Representative',
+      'System Administrator',
+      'Citizen',
+    ]);
+    expect(within(dialog).getByRole('radio', { name: ar.roleNames.dispatcher })).toBeChecked();
+  });
+
   it('FR-034 a Dispatcher is created without field_unit_id and with phone null', async () => {
     const dialog = await openCreate();
     const bodies: unknown[] = [];
