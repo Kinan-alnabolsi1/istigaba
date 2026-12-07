@@ -5,6 +5,9 @@ import type { operations, Schema } from '@istigaba/api-types';
 import { api } from '../../../lib/api';
 
 export type MissionSummary = Schema<'FieldAssignmentSummary'>;
+export type MissionDetail = Schema<'FieldAssignment'>;
+export type MissionAttachment = Schema<'AttachmentOut'>;
+export type GeoPoint = Schema<'GeoPoint'>;
 export type MissionStatus = Schema<'MissionStatus'>;
 export type Severity = Schema<'SeverityLevel'>;
 export type ListFieldAssignmentsQuery = NonNullable<
@@ -20,5 +23,12 @@ export const missionsApi = {
   /** `active=true`: not cancelled and not mission_completed. No sort parameter (S7-G3). */
   list(query: ListFieldAssignmentsQuery): Promise<MissionPage> {
     return api.request('get', '/field/assignments', { query });
+  },
+  /**
+   * getFieldAssignment (FR-031): one assignment of the caller's unit; any other id is 404
+   * (x-ownership). Anonymous reports carry `ReporterAnonymous` only (H1).
+   */
+  get(assignmentId: string): Promise<MissionDetail> {
+    return api.request('get', '/field/assignments/{assignmentId}', { path: { assignmentId } });
   },
 };

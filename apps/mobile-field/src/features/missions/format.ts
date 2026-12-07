@@ -1,5 +1,11 @@
-// Ordering and display helpers for mission cards.
-import type { MissionSummary, Severity } from './api/missions.api';
+// Ordering and display helpers for mission cards (P1) and the mission detail (P2).
+import type {
+  GeoPoint,
+  MissionDetail,
+  MissionStatus,
+  MissionSummary,
+  Severity,
+} from './api/missions.api';
 
 const RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
@@ -33,4 +39,67 @@ export function shortId(reportId: string): string {
 export function presentText(value: string | null | undefined): string | null {
   const text = value?.trim();
   return text ? text : null;
+}
+
+export type StepName = 'assigned' | 'en_route' | 'on_site' | 'completed';
+export type StepState = 'done' | 'current' | 'pending';
+export interface MissionStep {
+  name: StepName;
+  at: string | null;
+  state: StepState;
+}
+
+// How far the mission has moved along the chain assigned → en_route → on_site → completed
+// (STATE_TRANSITIONS.md §2). A completed mission has every step done.
+const POSITION: Record<Exclude<MissionStatus, 'cancelled'>, number> = {
+  assigned: 0,
+  en_route: 1,
+  on_site: 2,
+  mission_completed: 4,
+};
+
+/**
+ * The four steps of design 03-07 with their times. A cancelled mission (D-01, D-03; no design) has
+ * no current step: a step is done when the server recorded its time, otherwise not reached.
+ */
+export function missionSteps(mission: MissionDetail): MissionStep[] {
+  const steps: [StepName, string | null | undefined][] = [
+    ['assigned', mission.assigned_at],
+    ['en_route', mission.en_route_at],
+    ['on_site', mission.on_site_at],
+    ['completed', mission.completed_at],
+  ];
+  const status = mission.mission_status;
+  return steps.map(([name, at], index) => {
+    let state: StepState;
+    if (status === 'cancelled') state = at ? 'done' : 'pending';
+    else if (index < POSITION[status]) state = 'done';
+    else state = index === POSITION[status] ? 'current' : 'pending';
+    return { name, at: at ?? null, state };
+  });
+}
+
+/** Completed and cancelled missions use the compact view of design 07. */
+export function isTerminal(status: MissionStatus): boolean {
+  return status === 'mission_completed' || status === 'cancelled';
+}
+
+/** Header title key by status (design 03-07; "Cancelled mission" has no design). */
+export function detailTitleKey(status: MissionStatus): string {
+  switch (status) {
+    case 'assigned':
+      return 'mobile:missions.detail.titleAssigned';
+    case 'en_route':
+    case 'on_site':
+      return 'mobile:missions.detail.titleActive';
+    case 'mission_completed':
+      return 'mobile:missions.detail.titleCompleted';
+    case 'cancelled':
+      return 'mobile:missions.detail.titleCancelled';
+  }
+}
+
+/** "33.5061, 36.2578": Latin digits, 4 decimals as in the design (Directions uses full precision). */
+export function formatCoordinates(point: GeoPoint): string {
+  return `${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}`;
 }

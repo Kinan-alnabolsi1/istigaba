@@ -43,6 +43,8 @@ export function AuthGate({ onReady }: { onReady: () => void }) {
     >
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
+        {/* S7 P2: mission detail, with its own navy app bar. */}
+        <Stack.Screen name="missions/[assignmentId]" />
         <Stack.Screen
           name="profile/edit"
           options={{ headerShown: true, title: t('mobile:profile.editTitle') }}

@@ -8,7 +8,7 @@
 import { toFormErrors } from '@istigaba/mobile-auth';
 import { Button, FileText, FormMessage, Info, Text, useTokens } from '@istigaba/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, View } from 'react-native';
@@ -73,6 +73,7 @@ export function MissionsScreen() {
   const { t } = useTranslation();
   const tokens = useTokens();
   const text = useMessageText();
+  const router = useRouter();
   const me = auth.useMe();
   const list = useActiveMissions();
   const [pulling, setPulling] = useState(false);
@@ -137,7 +138,17 @@ export function MissionsScreen() {
         testID="missions-list"
         data={items}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <MissionCard mission={item} />}
+        renderItem={({ item }) => (
+          <MissionCard
+            mission={item}
+            onPress={() =>
+              router.push({
+                pathname: '/missions/[assignmentId]',
+                params: { assignmentId: item.id },
+              })
+            }
+          />
+        )}
         ItemSeparatorComponent={() => <View className="h-3" />}
         contentContainerClassName="grow p-4"
         ListHeaderComponent={header}

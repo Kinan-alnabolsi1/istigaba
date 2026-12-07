@@ -1,11 +1,11 @@
 // One active mission (design 02): type, "category · #SHORTID", severity chip, location text, mission
-// status chip and "Assigned today 22:45". Read only in P1 (the detail screen is P2).
+// status chip and "Assigned today 22:45". A press opens the mission detail (P2).
 // Only the report type, severity, location text, mission status, report id and assigned time are
 // read: no reporter field exists in FieldAssignmentSummary, and any extra payload field is never
 // drawn or announced (H1, NFR-013).
 import { MapPin, Text, useLang, useTokens } from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { formatDay, formatTime, isSameDay } from '../../../lib/dates';
 import { textDirection } from '../../notifications';
 import type { MissionSummary } from '../api/missions.api';
@@ -24,7 +24,13 @@ function useAssignedText(): (iso: string) => string {
         });
 }
 
-export function MissionCard({ mission }: { mission: MissionSummary }) {
+export function MissionCard({
+  mission,
+  onPress,
+}: {
+  mission: MissionSummary;
+  onPress: () => void;
+}) {
   const { t } = useTranslation();
   const tokens = useTokens();
   const lang = useLang();
@@ -48,10 +54,12 @@ export function MissionCard({ mission }: { mission: MissionSummary }) {
     .join(separator);
 
   return (
-    <View
+    <Pressable
       testID={`mission-${mission.id}`}
       accessible
+      accessibilityRole="button"
       accessibilityLabel={label}
+      onPress={onPress}
       className="gap-2 rounded-lg border border-border bg-card p-4"
     >
       <View className="flex-row items-start gap-3">
@@ -91,6 +99,6 @@ export function MissionCard({ mission }: { mission: MissionSummary }) {
           {assigned}
         </Text>
       </View>
-    </View>
+    </Pressable>
   );
 }

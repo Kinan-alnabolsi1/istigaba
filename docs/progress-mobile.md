@@ -1318,3 +1318,70 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Modified: `apps/mobile-field/app/(tabs)/{_layout.tsx,index.tsx}`, `src/components/AppBar.tsx`, `src/features/missions/index.ts`, `src/features/unit/index.ts`, `test/home.test.tsx`, `test/notifications.test.tsx`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
 - Deleted: `apps/mobile-field/src/components/HomePlaceholder.tsx`.
 - Proposed commits (on approval): `feat(i18n): mobile field missions strings [FR-031,NFR-022]`, `feat(mobile-field): tabs and missions list [FR-031,NFR-013]`. The `packages/i18n` change is announced to Track A.
+
+## 2026-12-07 — S7 mobile P2: mission detail, read only (FR-031, NFR-013, NFR-022) (uncommitted)
+
+- Sync: `git fetch` showed `main` = `origin/main` (0/0) at `c0e2ae7`; working tree clean. The two commits after `fd3c083` that touch `packages/i18n` (`ed90455`, `566b32c`) are this track's own `mobile.*` keys; no Track A commit since `fd3c083`, so `/sync-track-a` was not needed.
+- S6: still **suspended at P3**. RT-G1, RT-G2, RT-G3 and N-G7 have no answer in the repo and stay open. P2 builds no realtime and fakes none: the open mission refetches when the app returns to the foreground (TanStack `focusManager`, existing `foregroundRefetch`); no polling.
+- Scope: plan `docs/plans/S7-mobile.md` §5 P2 only (owner Q3, Q4, Q7, Q13). P1 committed (`c0e2ae7`) and reused. No transitions or footnote (P3), no field actions, "unit's part is done" callout or "Back to missions" button on a completed mission (P4: the plan lets the actions block land in P2 or P4; it is left to P4), no package install, no contract or Track A file change.
+
+### Built
+
+- Route `app/missions/[assignmentId].tsx` (stack screen above the tabs, registered in `AuthGate`'s signed-in group). A mission card is now a button that pushes `{ pathname: '/missions/[assignmentId]', params: { assignmentId } }`.
+- `missionsApi.get` (`getFieldAssignment`, `/field/assignments/{assignmentId}`) and `useMission` (query `['missions','detail',id]`; a 404 is final and not retried, other errors retry once as the app default).
+- `AppBar`: optional back arrow on the start side (mirrored for RTL, `field-header-foreground`), accessible name `mobile.missions.detail.back`. Title by status: New mission (`assigned`), Active mission (`en_route`, `on_site`), Completed mission, Cancelled mission (no design); the mission status chip (P1 `MissionStatusBadge`) in the action slot.
+- Active view (designs 03, 04, 05): summary card (type, severity chip, `category · #SHORTID`, description with the bidi rule, divider, Reporter row), progress stepper, location card, report attachments.
+- Reporter (H1, D-19, Q13): only an explicit `is_anonymous: false` shows a person icon + `display_name`; anything else shows the eye-off chip with the app's localized "Anonymous Reporter" label and reads nothing else from the reporter object.
+- Stepper: Assigned / En route / On site / Completed with `assigned_at`, `en_route_at`, `on_site_at`, `completed_at` (time today, otherwise day + time; "—" when not reached). Done = check, current = ringed dot, pending = empty circle; every step announces name, time and state in words ("Done" / "Current step" / "Not reached yet"). A cancelled mission has no current step: a step is done only when the server recorded its time.
+- Location card: address (bold, bidi rule), coordinates in Latin digits to 4 decimals (as the design; Directions uses full precision), "Directions" (`Send` icon) only when `location` is present. **No map** (Q4, plan §7.4). Not drawn when there is neither address nor coordinates.
+- Attachments (Q3): tiles Photo / Video / Voice note (numbered when there are several of one kind) with hints; a photo opens an in-app viewer (`Modal` + `Image` from the signed `download_url`, Close button); video and audio open in the system app. No duration (S7-G8). Empty: "No attachments with this report.". Open failures show a localized message.
+- `src/services/external-links.ts` (OS access through `services/`, field CLAUDE.md): `directionsUrl` (`geo:lat,lng?q=lat,lng` on Android, `maps:?daddr=lat,lng` on iOS), `openDirections`, `openExternalUrl` via `expo-linking` (already installed). Only incident coordinates or a signed attachment URL are passed.
+- Completed view (design 07): compact summary (location line instead of description and reporter) + stepper; no location card or attachments. Cancelled (no design): the same compact view + the neutral info notice of Q7 ("The operations room cancelled this mission for your unit. No action needed.").
+- 404 (another unit's assignment, or gone): the localized `errors:not_found` notice, the missions list is invalidated, and "Back to missions" calls `router.dismissTo('/')`. Network/403/other: "This mission could not be loaded" + localized cause + Try again.
+- `packages/i18n` (append only, ar + en, 0 lines removed): `mobile.missions.detail.{titleAssigned,titleActive,titleCompleted,titleCancelled,back,backToMissions,loadError,reporter,anonymousReporter,progressLabel,step.*,stepState.*,directions,directionsFailed,attachments,attachmentType.*,viewPhotoHint,openExternalHint,noAttachments,attachmentFailed,closeViewer,cancelledNotice}`. Arabic copy from pages 03/04/07 (ar) where the page shows it.
+
+### No design, needs review
+
+- Cancelled mission view and its notice; loading, load error with retry, the 404 notice with "Back to missions"; the photo viewer; the Directions/attachment failure messages; step times on another day (day + time); the attachment tile hints. Dark mode from tokens only.
+
+### Differences from pages 03 / 04 / 05 / 07
+
+- No map tile above the location (Q4; MapLibre deferred). The address, coordinates and Directions button are drawn in one card.
+- No "0:18" on the voice tile (S7-G8). Tiles are labelled Photo / Video / Voice note.
+- No bottom buttons: transitions and the footnote are P3; "Add field action report", the field action card, the "unit's part is done" callout and "Back to missions" on page 07 are P4.
+- On Prism (emulator against `pnpm mock:api`) the detail does **not** load: the static 200 example is invalid and `--errors` turns it into a 500 (S7-G2), so the screen shows the load error. Jest uses full fixtures built from the schema.
+
+### Prism and contract findings
+
+- S7-G2 confirmed: `GET /field/assignments/{id}` → 500 with `sl-violations` for missing `assigned_at`, `attachments`, `report`, `report_id`. `Prefer: dynamic=true` returns a schema-valid generated body; the smoke uses it for the shape check.
+- **New S7-G10 (Track A, api-types):** the generated `ReporterAnonymous.is_anonymous` is typed `"ReporterAnonymous"` (openapi-typescript adds a "discriminator enum property" because `OperationsReporter` declares `discriminator: { propertyName: is_anonymous }` on a boolean with no mapping); the contract and the wire value are `true`. The app does not rely on it (only an explicit `false` counts as identified). The test fixture casts the real payload with a comment. Request to Track A: add a discriminator `mapping` (`"true"`/`"false"`) or drop the discriminator, then regenerate `packages/api-types`.
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `PRISM_URL=http://127.0.0.1:4010 npx jest test/missions.detail.test.tsx test/missions.prism.test.ts --forceExit` (in `apps/mobile-field`), before any code | detail suite failed: `Cannot find module '../app/missions/[assignmentId]'`; Prism suite: `missionsApi.get is not a function` (the direct-path 404/403/dynamic checks already passed: they test the contract, not app code) |
+| Green | same command | 26/26 + 6/6 after fixing two test bugs (a `\d:\d\d` check that also matched step times now looks inside the voice tile only; `UNSAFE_root` does not exist in RNTL 14, the privacy check now scans `screen.toJSON()`) and one Prism expectation (a non-uuid path parameter is a 422 from Prism request validation, not 400) |
+| Mutation | identified-name shown for any reporter; 404 retried; cancelled steps all pending; foreground refetch off | 2, 1, 1 and 1 tests fail respectively; files restored and byte-compared with backups |
+| Field Jest + Prism | `PRISM_URL=http://127.0.0.1:4010 npx jest --forceExit` (in `apps/mobile-field`) | 13 suites passed, 1 skipped; 101 passed, 4 skipped (opt-in real API); 29 new (26 detail + 3 Prism) |
+| Prism smoke | `test/missions.prism.test.ts` against `pnpm mock:api` (4010) | 6/6: list (3, P1) + detail shape via `Prefer: dynamic=true`, 404 `not_found` and 422 path validation, 403 `forbidden` |
+| Citizen Jest + Prism (regression) | same command in `apps/mobile-citizen` | 35 suites passed, 1 skipped; 361 passed, 8 skipped (unchanged) |
+| i18n / mobile-auth | `pnpm --filter @istigaba/i18n test`; `pnpm --filter @istigaba/mobile-auth test` | 8/8 (parity); 55 passed, 16 skipped |
+| tsc | `pnpm --filter mobile-field typecheck` (route types: `/missions/[assignmentId]` generated), `mobile-citizen`, `@istigaba/i18n` | exit 0 (field after the S7-G10 fixture cast) |
+| ESLint + Prettier | `pnpm exec eslint apps/mobile-field packages/i18n`; `pnpm exec prettier --check …`; `pnpm lint` | exit 0 after `prettier --write` on 4 new files |
+| Traceability | `pnpm traceability` | exit 0; FR-031 lists `missions.detail.test.tsx`, `missions.list.test.tsx`, `missions.prism.test.ts`; NFR-013 and NFR-022 list `missions.detail.test.tsx` |
+
+- Privacy (H1, NFR-013) in Jest: an anonymous payload with identity-like extras (`reporter_id`, name, phone, email, reporter location, device info, a non-const `display_name`) draws and announces none of them; an identified reporter shows `display_name` only; nothing of the mission (ids, description, name, address, coordinates, attachment URLs) is written to AsyncStorage.
+- Emulator: **not verified** (the field app needs an EAS dev build; none in this session, and on Prism the detail would show the load error because of S7-G2). Jest covers ar/en strings, the mirrored back arrow, start-edge text, the RTL description inside the English UI, and light/dark chip and bar tokens. A visual comparison with pages 03/04/05/07 in RTL/LTR × Light/Dark is left for P8a.
+- Not verifiable without realtime: a mission cancelled or advanced elsewhere while the detail is open changes only after a foreground return or reopening (P7, RT-G1..G3).
+
+### Open
+
+- Track A: S7-G2 (detail example), **S7-G10 (new, `ReporterAnonymous.is_anonymous` type)**, S7-G8 (voice duration), S7-G5/S7-G6 (cancellation cause, unit informed on D-03), S7-G9 (`/field/*` backend). RT-G1..G3 and N-G7 (S6) unchanged.
+- P2 is complete against Jest and the contract; the emulator pass and a real-API run remain open (P8a/P8b).
+
+### Files
+
+- Created: `apps/mobile-field/app/missions/[assignmentId].tsx`; `apps/mobile-field/src/features/missions/{screens/MissionDetailScreen.tsx,components/MissionSummaryCard.tsx,components/ReporterRow.tsx,components/MissionStepper.tsx,components/LocationCard.tsx,components/AttachmentsBlock.tsx}`; `apps/mobile-field/src/services/external-links.ts`; `apps/mobile-field/test/missions.detail.test.tsx`.
+- Modified: `apps/mobile-field/src/components/AppBar.tsx`, `src/features/auth/components/AuthGate.tsx`, `src/features/missions/{api/missions.api.ts,format.ts,hooks/useMissions.ts,index.ts,components/MissionCard.tsx,screens/MissionsScreen.tsx}`, `test/missions.prism.test.ts`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
+- Proposed commits (on approval): `feat(i18n): mobile field mission detail strings [FR-031,NFR-022]`, `feat(mobile-field): mission detail [FR-031,NFR-013]`. The `packages/i18n` change is announced to Track A, with S7-G10.
