@@ -1,3 +1,6 @@
+# Archived Claude Code worktrees
+/.claude/worktrees/
+
 # Not JS/TS: formatted by their own tools or frozen
 apps/api/
 apps/ai-service/

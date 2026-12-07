@@ -19,6 +19,7 @@ const PHYSICAL_DIRECTION =
 export default tseslint.config(
   {
     ignores: [
+      '.claude/worktrees/**',
       '**/node_modules/**',
       '**/dist/**',
       '**/coverage/**',
