@@ -1,18 +1,21 @@
 // Field notification centre (FR-011; design 10): navy app bar with "Mark all read", the list newest
-// first with pull-to-refresh and the next page on scroll. Tapping a row marks it read (optimistic);
-// no screen can open a notification target before S7 (missions, N-G4), so every tap shows a gentle
-// in-app notice instead (owner Q5). The list refetches when the tab is focused again and when the
-// app returns to the foreground (owner Q4). Empty, loading and error states have no design page
-// (S6 plan §5.4, needs review).
-import { toFormErrors } from '@istigaba/mobile-auth';
+// first with pull-to-refresh and the next page on scroll. Tapping a row marks it read (optimistic).
+// S7 P6 (FR-031; owner Q12 while Track A N-G4 is open): an `assignment` notification (a new mission
+// or a cancellation, D-22b) opens the unit's newest assignment for its `report_id`; any other type,
+// a row without `report_id` or no match shows the gentle in-app notice (owner Q5). Only one lookup
+// runs at a time; a failed lookup shows a localized error and opens nothing. The list refetches when
+// the tab is focused again and when the app returns to the foreground (owner Q4). Empty, loading,
+// error and opening states have no design page (S6 plan §5.4, S7 plan §7.3, needs review).
+import { toFormErrors, type Message } from '@istigaba/mobile-auth';
 import { Bell, Button, FormMessage, Text, useTokens } from '@istigaba/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, View } from 'react-native';
 import { AppBar } from '../../../components/AppBar';
 import { useMessageText } from '../../../lib/messages';
+import { findMissionForReport } from '../../missions';
 import type { Notification } from '../api/notifications.api';
 import { NotificationRow } from '../components/NotificationRow';
 import {
@@ -82,12 +85,65 @@ function useRefetchOnTabFocus() {
   );
 }
 
+type OpenState =
+  | { kind: 'idle' }
+  | { kind: 'opening' }
+  | { kind: 'notOpenable' }
+  | { kind: 'failed'; error: Message };
+
+/**
+ * Opens the mission behind an `assignment` notification (owner Q12). Only an assignment id returned
+ * by the unit's own list for the same `report_id` is ever opened; nothing is opened after unmount.
+ */
+function useOpenNotification() {
+  const router = useRouter();
+  const [state, setState] = useState<OpenState>({ kind: 'idle' });
+  const busy = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const open = async (notification: Notification) => {
+    if (busy.current) return;
+    const reportId = notification.report_id;
+    if (notification.type !== 'assignment' || !reportId) {
+      setState({ kind: 'notOpenable' });
+      return;
+    }
+    busy.current = true;
+    setState({ kind: 'opening' });
+    try {
+      const assignmentId = await findMissionForReport(reportId);
+      if (!mounted.current) return;
+      if (assignmentId) {
+        setState({ kind: 'idle' });
+        router.push({ pathname: '/missions/[assignmentId]', params: { assignmentId } });
+      } else {
+        setState({ kind: 'notOpenable' });
+      }
+    } catch (error) {
+      if (!mounted.current) return;
+      const form = toFormErrors(error, 'other').form;
+      setState({ kind: 'failed', error: form ?? { key: 'errors:unknown_error' } });
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  return { state, open };
+}
+
 export function NotificationsScreen() {
   const { t } = useTranslation();
   const tokens = useTokens();
   const text = useMessageText();
   const [pulling, setPulling] = useState(false);
-  const [notice, setNotice] = useState(false);
+  const opener = useOpenNotification();
+  const notice = opener.state;
   const list = useNotifications();
   const markRead = useMarkRead();
   const markAll = useMarkAllRead();
@@ -109,9 +165,9 @@ export function NotificationsScreen() {
   };
 
   const open = (notification: Notification) => {
-    // Fire and forget: a failed mark read restores the dot. Nothing opens in S6 (missions are S7).
+    // Fire and forget: a failed mark read restores the dot. The mission lookup runs on its own.
     if (!notification.is_read) markRead.mutate(notification);
-    setNotice(true);
+    void opener.open(notification);
   };
 
   let empty = <EmptyState />;
@@ -136,13 +192,23 @@ export function NotificationsScreen() {
   }
 
   const messages =
-    notice || markAll.isError ? (
+    notice.kind !== 'idle' || markAll.isError ? (
       <View className="gap-2 p-4">
         {markAll.isError ? (
           <FormMessage tone="danger" message={t('mobile:notifications.markAllFailed')} />
         ) : null}
-        {notice ? (
+        {notice.kind === 'opening' ? (
+          <FormMessage tone="info" message={t('mobile:notifications.opening')} />
+        ) : null}
+        {notice.kind === 'notOpenable' ? (
           <FormMessage tone="info" message={t('mobile:notifications.notOpenable')} />
+        ) : null}
+        {notice.kind === 'failed' ? (
+          <FormMessage
+            tone="danger"
+            title={t('mobile:notifications.openFailed')}
+            message={text(notice.error)}
+          />
         ) : null}
       </View>
     ) : null;

@@ -1,7 +1,8 @@
 // S6 P3: field notification centre (FR-011, NFR-013, NFR-022; design 10), against a mocked API client
 // in the contract shape (listMyNotifications, markNotificationRead, markAllNotificationsRead).
-// No notification target can be opened in the field app before S7, so every tap shows the gentle
-// notice (owner Q5).
+// S7 P6 (FR-011, FR-031; owner Q12, N-G4 open): tapping an `assignment` notification looks up its
+// `report_id` in the unit's assignments (listFieldAssignments: active first, then the unit's full
+// list) and opens the newest match; any other tap, or no match, shows the gentle S6 notice.
 import type { Schema } from '@istigaba/api-types';
 import { colorsFor } from '@istigaba/config';
 import { resources } from '@istigaba/i18n';
@@ -11,6 +12,7 @@ import type { ReactNode } from 'react';
 import { Alert, AppState, type AppStateStatus } from 'react-native';
 import TabsLayout from '../app/(tabs)/_layout';
 import NotificationsRoute from '../app/(tabs)/notifications';
+import { findMissionForReport } from '../src/features/missions';
 import { NotificationsScreen, textDirection } from '../src/features/notifications';
 import { notificationsApi } from '../src/features/notifications/api/notifications.api';
 import { api } from '../src/lib/api';
@@ -50,6 +52,7 @@ jest.mock('expo-router', () => {
 });
 
 type Notification = Schema<'Notification'>;
+type MissionSummary = Schema<'FieldAssignmentSummary'>;
 
 const ar = resources.ar.mobile.notifications;
 const en = resources.en.mobile.notifications;
@@ -116,6 +119,28 @@ let items: Notification[];
 let listResult: (query: Record<string, unknown>) => Promise<unknown>;
 let markResult: (id: string) => Promise<void>;
 let markAllResult: () => Promise<void>;
+let assignmentsResult: (query: Record<string, unknown>) => Promise<unknown>;
+
+// One assignment of the unit for a report (FieldAssignmentSummary); fields not used are minimal.
+function mission(n: number, reportId: string, extra: Partial<MissionSummary> = {}): MissionSummary {
+  return {
+    id: `a51e0000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+    report_id: reportId,
+    mission_status: 'assigned',
+    assigned_at: `2026-12-0${(n % 9) + 1}T10:00:00Z`,
+    report: {
+      report_type: { id: 1, name: 'Fire', category: 'Civil Defense' },
+      severity: 'high',
+      status: 'assigned',
+      location_text: null,
+    },
+    ...extra,
+  };
+}
+
+function missionPage(data: MissionSummary[], pageNo = 1, total = data.length, perPage = 100) {
+  return { data, meta: { page: pageNo, per_page: perPage, total } };
+}
 
 function page(data: Notification[], pageNo = 1, total = data.length) {
   return {
@@ -139,11 +164,15 @@ function mockApi() {
   markAllResult = async () => {
     items = items.map((n) => ({ ...n, is_read: true }));
   };
+  // By default the unit has no assignment for any notification (Q12: the S6 notice stays).
+  assignmentsResult = async () => missionPage([]);
   request = jest.fn(async (...[method, path, options]: Call) => {
     if (method === 'get' && path === '/me/notifications') return listResult(options?.query ?? {});
     if (method === 'post' && path === '/me/notifications/{notificationId}/read')
       return markResult(String(options?.path?.notificationId));
     if (method === 'post' && path === '/me/notifications/read-all') return markAllResult();
+    if (method === 'get' && path === '/field/assignments')
+      return assignmentsResult(options?.query ?? {});
     throw new Error(`unexpected ${method} ${path}`);
   });
   jest.spyOn(api, 'request').mockImplementation(request as never);
@@ -151,6 +180,7 @@ function mockApi() {
 
 const calls = (path: string) => request.mock.calls.filter((c: Call) => c[1] === path);
 const listCalls = () => calls('/me/notifications').map((c: Call) => c[2]?.query);
+const assignmentCalls = () => calls('/field/assignments').map((c: Call) => c[2]?.query);
 const markCalls = () =>
   calls('/me/notifications/{notificationId}/read').map((c: Call) => c[2]?.path?.notificationId);
 
@@ -283,13 +313,14 @@ describe('FR-011 field notifications tab', () => {
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(2));
   });
 
-  it('FR-011 tapping marks read, navigates nowhere in S6 and shows the gentle notice; mark all read', async () => {
+  it('FR-011 FR-031 tapping marks read; with no matching mission it navigates nowhere and shows the gentle notice; mark all read', async () => {
     const alertSpy = jest.spyOn(Alert, 'alert');
     await renderApp(<NotificationsScreen />);
     await screen.findByText(GAS.title);
     expect(screen.queryByText(ar.notOpenable)).toBeNull();
 
-    // An unread row with a report_id: marked read, no navigation (missions are S7), gentle notice.
+    // An unread row with a report_id but no assignment of the unit for it: marked read, no
+    // navigation, gentle notice (Q12).
     await fireEvent.press(row(GAS));
     expect(markCalls()).toEqual([GAS.id]);
     expect(await screen.findByText(ar.notOpenable)).toBeTruthy();
@@ -568,6 +599,8 @@ describe('NFR-022 field notifications accessibility and language', () => {
       'loadingMore',
       'notOpenable',
       'today',
+      'opening',
+      'openFailed',
     ] as const;
     for (const key of keys) {
       expect(ar[key].trim()).not.toBe('');
@@ -586,5 +619,197 @@ describe('NFR-022 field notifications accessibility and language', () => {
     expect(textDirection('12:30 — بلاغ')).toBe('rtl');
     expect(textDirection('  ')).toBe('auto');
     expect(textDirection('2026')).toBe('auto');
+  });
+});
+
+describe('FR-031 S7 P6 field notification opens its mission (owner Q12, N-G4 open)', () => {
+  const pushedMission = () =>
+    mockRouter.push.mock.calls.map(
+      (c: [{ pathname: string; params: { assignmentId: string } }]) => c[0],
+    );
+
+  it('FR-031 the lookup asks the active list first and returns the matching assignment of the unit', async () => {
+    const own = mission(1, GAS.report_id as string, { mission_status: 'en_route' });
+    assignmentsResult = async () => missionPage([mission(2, FIRE.report_id as string), own]);
+
+    await expect(findMissionForReport(GAS.report_id as string)).resolves.toBe(own.id);
+    // Found among the active missions: the unit's full list is never asked.
+    expect(assignmentCalls()).toEqual([{ active: true, page: 1, per_page: 100 }]);
+  });
+
+  it('FR-031 without an active match it searches the unit full list (history) and picks the newest assignment', async () => {
+    const reportId = CANCELLED.report_id as string;
+    const older = mission(3, reportId, {
+      mission_status: 'mission_completed',
+      assigned_at: '2026-11-02T08:00:00Z',
+    });
+    const newer = mission(4, reportId, {
+      mission_status: 'cancelled',
+      assigned_at: '2026-11-20T08:00:00Z',
+    });
+    assignmentsResult = async (query) => {
+      if (query.active === true) return missionPage([mission(5, GAS.report_id as string)]);
+      // Two pages of the full list: the newest match is on the second page.
+      return query.page === 1
+        ? missionPage([older, mission(6, FIRE.report_id as string)], 1, 103)
+        : missionPage([newer], 2, 103);
+    };
+
+    await expect(findMissionForReport(reportId)).resolves.toBe(newer.id);
+    // `active=false` is not defined by the contract yet (S7-G3): the full list has no filter.
+    expect(assignmentCalls()).toEqual([
+      { active: true, page: 1, per_page: 100 },
+      { page: 1, per_page: 100 },
+      { page: 2, per_page: 100 },
+    ]);
+  });
+
+  it('FR-031 no match anywhere returns null; the scan stops after five pages per list', async () => {
+    assignmentsResult = async (query) =>
+      missionPage([mission(Number(query.page), FIRE.report_id as string)], Number(query.page), 900);
+
+    await expect(findMissionForReport(GAS.report_id as string)).resolves.toBeNull();
+    const asked = assignmentCalls();
+    expect(asked.filter((q) => q?.active === true).map((q) => q?.page)).toEqual([1, 2, 3, 4, 5]);
+    expect(asked.filter((q) => q?.active === undefined).map((q) => q?.page)).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+  });
+
+  it('FR-011 FR-031 tapping a new-mission notification marks it read and opens the unit mission for its report', async () => {
+    const own = mission(7, GAS.report_id as string);
+    assignmentsResult = async () => missionPage([own]);
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText(GAS.title);
+
+    await fireEvent.press(row(GAS));
+
+    await waitFor(() =>
+      expect(pushedMission()).toEqual([
+        { pathname: '/missions/[assignmentId]', params: { assignmentId: own.id } },
+      ]),
+    );
+    expect(markCalls()).toEqual([GAS.id]);
+    expect(screen.queryByText(ar.notOpenable)).toBeNull();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it('FR-031 D-22b a cancellation notification (also type assignment) opens the cancelled mission of the unit', async () => {
+    const cancelled = mission(8, CANCELLED.report_id as string, {
+      mission_status: 'cancelled',
+    });
+    assignmentsResult = async (query) => missionPage(query.active === true ? [] : [cancelled]);
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText(CANCELLED.title);
+
+    await fireEvent.press(row(CANCELLED));
+
+    await waitFor(() =>
+      expect(pushedMission()).toEqual([
+        { pathname: '/missions/[assignmentId]', params: { assignmentId: cancelled.id } },
+      ]),
+    );
+    // Already read: no mark read request.
+    expect(markCalls()).toEqual([]);
+  });
+
+  it('FR-031 only an assignment of the unit whose report_id matches is ever opened (never a guess)', async () => {
+    // The server list is the unit's own (x-ownership); other reports in it are ignored.
+    assignmentsResult = async () =>
+      missionPage([
+        mission(9, FIRE.report_id as string),
+        mission(10, CANCELLED.report_id as string),
+      ]);
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText(GAS.title);
+
+    await fireEvent.press(row(GAS));
+
+    expect(await screen.findByText(ar.notOpenable)).toBeTruthy();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('FR-011 other notification types and an assignment without report_id show the notice without a lookup', async () => {
+    const noReport = note(5, { report_id: null, title: 'مهمة بلا بلاغ' });
+    items = [AREA, noReport];
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText(AREA.title);
+
+    await fireEvent.press(row(AREA));
+    expect(await screen.findByText(ar.notOpenable)).toBeTruthy();
+    await fireEvent.press(row(noReport));
+    expect(screen.getByText(ar.notOpenable)).toBeTruthy();
+
+    expect(assignmentCalls()).toEqual([]);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('FR-031 a failed lookup shows a localized error and opens nothing; a second tap retries', async () => {
+    let fail = true;
+    const own = mission(11, GAS.report_id as string);
+    assignmentsResult = async () => {
+      if (fail) throw apiError(0, 'network_error');
+      return missionPage([own]);
+    };
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText(GAS.title);
+
+    await fireEvent.press(row(GAS));
+    expect(await screen.findByText(ar.openFailed)).toBeTruthy();
+    expect(screen.getByText(resources.ar.errors.network_error)).toBeTruthy();
+    expect(screen.queryByText(ar.notOpenable)).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+
+    fail = false;
+    await fireEvent.press(row(GAS));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText(ar.openFailed)).toBeNull());
+  });
+
+  it('FR-031 while the lookup runs it says so and a second tap starts no second lookup', async () => {
+    let release: (value: unknown) => void = () => {};
+    const own = mission(12, GAS.report_id as string);
+    assignmentsResult = () => new Promise((resolve) => (release = resolve));
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText(GAS.title);
+
+    await fireEvent.press(row(GAS));
+    expect(await screen.findByText(ar.opening)).toBeTruthy();
+    await fireEvent.press(row(FIRE));
+    expect(assignmentCalls()).toHaveLength(1);
+
+    await act(async () => release(missionPage([own])));
+    await waitFor(() =>
+      expect(pushedMission()).toEqual([
+        { pathname: '/missions/[assignmentId]', params: { assignmentId: own.id } },
+      ]),
+    );
+    expect(screen.queryByText(ar.opening)).toBeNull();
+  });
+
+  it('FR-031 leaving the screen before the lookup ends opens nothing', async () => {
+    let release: (value: unknown) => void = () => {};
+    assignmentsResult = () => new Promise((resolve) => (release = resolve));
+    const view = await renderApp(<NotificationsScreen />);
+    await screen.findByText(GAS.title);
+
+    await fireEvent.press(row(GAS));
+    await view.unmount();
+    await act(async () => release(missionPage([mission(13, GAS.report_id as string)])));
+
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('NFR-022 the opening and failure messages read in English', async () => {
+    useLanguageStore.getState().setLanguage('en');
+    let release: (value: unknown) => void = () => {};
+    assignmentsResult = () => new Promise((_, reject) => (release = reject));
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText(GAS.title);
+
+    await fireEvent.press(row(GAS));
+    expect(await screen.findByText(en.opening)).toBeTruthy();
+    await act(async () => release(apiError(500, 'internal_error')));
+    expect(await screen.findByText(en.openFailed)).toBeTruthy();
   });
 });

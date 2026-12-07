@@ -1668,3 +1668,67 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `apps/mobile-field/src/services/location.ts`; `apps/mobile-field/src/features/unit/{api/unit.api.ts,hooks/useUnit.ts,hooks/useUnitLocationUpdates.ts,components/AvailabilityPicker.tsx,components/UnitLocationCard.tsx,components/UnitLocationUpdates.tsx}`; `apps/mobile-field/test/{unit.test.tsx,unit.prism.test.ts}`.
 - Modified: `apps/mobile-field/{package.json,app.json}`, `pnpm-lock.yaml`, `apps/mobile-field/app/(tabs)/_layout.tsx`, `apps/mobile-field/src/features/unit/{index.ts,screens/UnitScreen.tsx}`, `apps/mobile-field/src/features/missions/hooks/useMissionTransition.ts`, `apps/mobile-field/test/{setup.ts,missions.list.test.tsx}`, `packages/i18n/src/locales/{ar,en}.ts`, `docs/engineering/VERSIONS.md`, `docs/progress-mobile.md` (this entry).
 - Proposed commits (on approval, not made): `build(mobile-field): add expo-location for unit location [FR-021]` (package.json, lockfile, app.json, VERSIONS.md), `feat(i18n): mobile unit availability and location strings [FR-021,NFR-022]`, `feat(mobile-field): unit availability and location [FR-021,FR-032,NFR-013]`. Tell Track A about the `packages/i18n` change, together with S7-G1.
+
+## 2026-12-07 — S7 mobile P6: notification → mission (FR-011, FR-031, owner Q12; N-G4 open) (uncommitted)
+
+- Repo: before the session `main` was 5 commits behind `origin/main` (Track A: `6b8590a` named Prism examples on `GET /me`, `00854aa` ESLint ignores `.claude/worktrees/**`, `fe61549` S2 docs, `6fe675c` web-admin, `373940b` AGENTS.md). Fast-forwarded with `git pull --rebase origin main`; clean tree, no local changes.
+- `/sync-track-a` (baseline `fd3c083` → `373940b`): the only contract change is two named examples on `getCurrentUser` 200 (default `citizen`). Prism already answered `Citizen` before (first `RoleName` value), so the field role check behaves the same; no Track B change. Checks green (typecheck citizen/field/ui/mobile-auth/api-client, Jest citizen/field/mobile-auth/i18n, ESLint, Prettier); baseline marked at `373940b`.
+- CI gate for `039f85c`: workflow `CI` run 47856896772 (push, attempt 1, 2026-12-07 15:40–15:44Z) `success`; its four jobs (Secret scan, JS, API, AI service) `success`. Read through the public GitHub REST API (`gh` is not installed). Not checked for `373940b`.
+- Scope check: the session request named "Account / edit profile" as P6; the approved plan's P6 is "Notification → mission, cancellation icon" and the account screens were done in S1. The owner chose **P6 per the plan**.
+- S6 unchanged: suspended at P3; RT-G1, RT-G2, RT-G3, N-G7 open. No realtime, no polling.
+
+### Contract used
+
+- `Notification` has `report_id` (nullable), no `assignment_id` (**N-G4 open**). A cancellation is also type `assignment` (D-22b).
+- `listFieldAssignments` `GET /field/assignments` (Field Unit Representative, `assignment.view_own`, x-ownership: the caller's unit only): `active=true` = not cancelled and not mission_completed; no filter = every assignment of the unit; `per_page` ≤ 100; `FieldAssignmentSummary.report_id`, `assigned_at`. `active=false` is not defined (S7-G3), so it is not used.
+
+### Built (owner Q12 fallback)
+
+- `features/missions/findMission.ts` (`findMissionForReport`, exported through `missions/index.ts`): searches the unit's active assignments, then the unit's full list (history), for the notification's `report_id`; the newest `assigned_at` wins; `per_page=100`, at most 5 pages per list (a bound chosen here, no contract value). Errors propagate. Nothing is cached or stored; the detail screen loads the mission and already handles a 404 (P2).
+- `features/notifications/screens/NotificationsScreen.tsx`: a tap still marks read (optimistic, unchanged). An `assignment` row with a `report_id` starts the lookup: match → `router.push('/missions/[assignmentId]')` with the id the unit's own list returned; no match → the S6 notice (`notOpenable`). Other types and a missing `report_id` → the notice, no request. One lookup at a time ("Opening the mission…"); failure → "The mission could not be opened" + the localized cause, nothing opened, the next tap retries; nothing opens after the screen unmounts. A new mission and a cancellation both open their mission (the cancelled view exists since P2).
+- Cancellation icon: unchanged, the document icon for every `assignment` (plan P6; no distinguishing field).
+- `packages/i18n` (append only, `mobile.notifications`, ar + en): `opening`, `openFailed`.
+- The new import notifications → missions closes a cycle through the two `index.ts` files (missions already imports `textDirection`/`useDayTime` from notifications); bindings are read at render/call time, ESLint passes.
+
+### Classification
+
+| Requirement | Contract / source | Class | Status |
+|---|---|---|---|
+| Open a mission from an `assignment` notification | Q12: `report_id` → `listFieldAssignments` | Prism-Ready with Limitations (Prism rows are generated, never a match) | Done (Jest + Prism smoke) |
+| Open by `assignment_id` | N-G4 | Needs Confirmation / Track A Dependent | Open |
+| Cancellation icon | N-G4 | Needs Confirmation | Document icon kept |
+| Live new/cancelled missions | P7 | Realtime Dependent | Not touched |
+| Backend | `/field/*`, `/me/notifications` | Track A Dependent (S7-G9, N-G5) | Prism only |
+
+### No design, needs review
+
+- "Opening the mission…" info callout and the "could not be opened" error callout (same `FormMessage` styles as the S6 notice).
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `npx jest test/notifications.test.tsx --forceExit` (in `apps/mobile-field`), before any code | 9 failed, 22 passed (`findMissionForReport` missing, keys missing) |
+| Green | same command | 31/31 (11 new P6 tests; the S6 tap test renamed: no match → notice) |
+| Jest field | `pnpm --filter mobile-field test` | 14 suites passed, 6 skipped; 231 passed, 42 skipped |
+| Jest field + Prism | `PRISM_URL=http://127.0.0.1:4010 npx jest --forceExit` (in `apps/mobile-field`) | 19 suites passed, 1 skipped; 269 passed, 4 skipped (opt-in real API). Prism on 4010 was already running (not started in this session) |
+| Prism smoke (new) | `test/notifications.open.prism.test.ts` | 1/1: `active=true, page=1, per_page=100`, then the unfiltered query, all 200 under `--errors` |
+| Citizen Jest (regression) | `pnpm --filter mobile-citizen test` | 33 suites passed, 3 skipped; 353 passed, 16 skipped (unchanged) |
+| i18n | `pnpm --filter @istigaba/i18n test` | 8/8 (parity) |
+| TypeScript | `pnpm --filter mobile-field typecheck`, `mobile-citizen`, `@istigaba/i18n` | exit 0 |
+| ESLint | `pnpm exec eslint apps/mobile-field packages/i18n/src/locales/{ar,en}.ts`; `pnpm lint` | exit 0; exit 0 |
+| Prettier | `pnpm exec prettier --check <touched paths>` | first run: 3 new/edited files flagged; after `--write` on those: exit 0 |
+| Traceability | `pnpm traceability` | exit 0; FR-011 and FR-031 → `notifications.test.tsx`; FR-031 → `notifications.open.prism.test.ts` |
+
+- Emulator / device: **not verified** (EAS dev build needed, P8a).
+
+### Open
+
+- P6 status: **done on Jest and Prism with the Q12 fallback**; N-G4 (`assignment_id`, cancellation icon) still open: when Track A adds it, the lookup is replaced by a direct open. Real API pending (S7-G9, N-G5).
+- Next by the plan: P8a; P5b after S7-G1; P7 after RT-G1..G3 and S6 P4.
+
+### Files
+
+- Created: `apps/mobile-field/src/features/missions/findMission.ts`, `apps/mobile-field/test/notifications.open.prism.test.ts`.
+- Modified: `apps/mobile-field/src/features/missions/index.ts`, `apps/mobile-field/src/features/notifications/screens/NotificationsScreen.tsx`, `apps/mobile-field/test/notifications.test.tsx`, `packages/i18n/src/locales/{ar,en}.ts`, `docs/progress-mobile.md` (this entry).
+- Proposed commits (on approval, not made): `feat(i18n): mobile notification open strings [FR-031,NFR-022]`, `feat(mobile-field): open mission from notification [FR-011,FR-031]`. Tell Track A about the `packages/i18n` change, together with N-G4.
