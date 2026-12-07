@@ -548,6 +548,9 @@ importers:
       expo-localization:
         specifier: ~57.0.2
         version: 57.0.2(expo@57.0.34)(react@19.2.3)
+      expo-location:
+        specifier: ~57.0.24
+        version: 57.0.24(expo@57.0.34)(supports-color@10.2.2)(typescript@5.9.3)
       expo-router:
         specifier: ~57.0.32
         version: 57.0.32(9edc01b6981a866d998b43d2b3be2130)
