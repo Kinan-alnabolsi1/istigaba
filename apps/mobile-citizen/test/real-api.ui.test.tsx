@@ -66,7 +66,8 @@ run('mobile-citizen screens against the real backend', () => {
   it('FR-002 profile screen shows the server data with the localized role', async () => {
     await show(<mod.screens.ProfileScreen />);
     expect(await screen.findByText(email)).toBeTruthy();
-    expect(screen.getByText(phone)).toBeTruthy();
+    // ProfileInfo prefixes a left-to-right mark so "+963…" keeps its order in RTL.
+    expect(screen.getByText(`‎${phone}`)).toBeTruthy();
     expect(screen.getByText(ar.mobile.profile.roles.citizen)).toBeTruthy();
   });
 

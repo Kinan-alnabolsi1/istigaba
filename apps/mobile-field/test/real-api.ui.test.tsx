@@ -54,7 +54,7 @@ run('mobile-field screens against the real backend', () => {
     await press(ar.mobile.auth.loginButton);
   }
 
-  it('FR-004 login screen rejects an account of another role (server-side logout)', async () => {
+  it('FR-004 login screen rejects an account of another role (403, no session issued)', async () => {
     if (!OTHER_EMAIL || !OTHER_PASSWORD) return;
     await login(OTHER_EMAIL, OTHER_PASSWORD);
     expect(await screen.findByText(ar.errors.wrong_app_role)).toBeTruthy();
@@ -62,6 +62,7 @@ run('mobile-field screens against the real backend', () => {
       status: 'signedOut',
       reason: 'roleNotAllowed',
     });
+    expect(mod.auth.session.getAccessToken()).toBeNull();
   });
 
   it('FR-002 login screen signs in the field unit representative', async () => {
@@ -76,7 +77,11 @@ run('mobile-field screens against the real backend', () => {
     const me = await mod.auth.authApi.me();
     const unit = me.field_unit;
     expect(unit).toBeTruthy();
-    expect(screen.getByText(`${unit?.name} · ${unit?.unit_type}`)).toBeTruthy();
+    // PreferencesSection: unit name as the row title, unit type plus the admin note as its subtitle.
+    expect(screen.getByText(unit?.name as string)).toBeTruthy();
+    expect(
+      screen.getByText(`${unit?.unit_type} · ${ar.mobile.profile.unitAssignedByAdmin}`),
+    ).toBeTruthy();
   });
 
   it('FR-003 logout from the profile screen ends the session', async () => {
