@@ -2,6 +2,7 @@ import { createApiClient, isApiError, type ApiClient, type Language } from '@ist
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import { useStore } from 'zustand';
+import type { ApiTarget } from './api-target';
 import { createAuthApi } from './auth-api';
 import { RoleNotAllowedError } from './errors';
 import { createSessionController, type SessionController, type SessionState } from './session';
@@ -22,6 +23,14 @@ const MOBILE_APPLICATION_BY_ROLE = {
   'Field Unit Representative': 'mobile-field',
 } as const satisfies Record<string, NonNullable<LoginRequest['application']>>;
 
+/**
+ * Prism example of GET /me per app, used only on the mock target (S7 P8a, Track A approval in
+ * CONTRACT_NOTES_TRACK_B.md). Prism's default is `citizen`, so the citizen app needs none.
+ */
+const MOCK_ME_EXAMPLE_BY_ROLE: Partial<Record<keyof typeof MOBILE_APPLICATION_BY_ROLE, string>> = {
+  'Field Unit Representative': 'fieldUnitRepresentative',
+};
+
 export interface MobileAuthOptions {
   baseURL: string;
   storage: SecureStorage;
@@ -33,6 +42,11 @@ export interface MobileAuthOptions {
    * `crypto.randomUUID`, so apps that send idempotent requests pass one (e.g. `expo-crypto`).
    */
   generateId?: () => string;
+  /**
+   * The app's resolved API target (`resolveApiTarget`). Only `mock` (Prism) adds the role's
+   * `Prefer: example=…` to GET /me; the real API and an omitted target never get it.
+   */
+  apiTarget?: ApiTarget;
 }
 
 export interface MobileAuth {
@@ -72,7 +86,9 @@ export function createMobileAuth(options: MobileAuthOptions): MobileAuth {
     ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
     ...(options.generateId ? { generateId: options.generateId } : {}),
   });
-  authApi = createAuthApi(api, MOBILE_APPLICATION_BY_ROLE[options.allowedRole]);
+  const meExample =
+    options.apiTarget === 'mock' ? MOCK_ME_EXAMPLE_BY_ROLE[options.allowedRole] : undefined;
+  authApi = createAuthApi(api, MOBILE_APPLICATION_BY_ROLE[options.allowedRole], meExample);
   const auth = authApi;
 
   return {

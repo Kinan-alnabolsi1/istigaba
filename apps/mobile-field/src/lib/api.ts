@@ -24,6 +24,8 @@ export const auth = createMobileAuth({
   storage: secureStore,
   getLanguage: () => useLanguageStore.getState().language,
   allowedRole: 'Field Unit Representative',
+  // Prism only: GET /me asks for the field representative example (S7 P8a, CONTRACT_NOTES_TRACK_B.md).
+  apiTarget: apiTarget.target,
 });
 
 export const api = auth.api;
