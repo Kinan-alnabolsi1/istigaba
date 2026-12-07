@@ -2,6 +2,7 @@ import { Bell, Crosshair, FileText, User, useTokens, type LucideIcon } from '@is
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View, type ColorValue } from 'react-native';
+import { UnitLocationUpdates } from '../../src/features/unit';
 
 /** Tab icon with the design's 3 px indicator above the active tab (DESIGN_TOKENS.md tabbar-active). */
 function tabIcon(Icon: LucideIcon) {
@@ -25,33 +26,37 @@ export default function TabsLayout() {
   const { t } = useTranslation();
   const tokens = useTokens();
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: tokens['tabbar-active'],
-        tabBarInactiveTintColor: tokens['tabbar-inactive'],
-        tabBarLabelStyle: { fontSize: 12 },
-        tabBarStyle: { backgroundColor: tokens.tabbar, borderTopColor: tokens.border },
-        sceneStyle: { backgroundColor: tokens.background },
-      }}
-    >
-      {/* S7 (owner Q1): Missions, Unit, Notifications, Account (designs 02, 09, 10). */}
-      <Tabs.Screen
-        name="index"
-        options={{ title: t('mobile:tabs.missions'), tabBarIcon: tabIcon(FileText) }}
-      />
-      <Tabs.Screen
-        name="unit"
-        options={{ title: t('mobile:tabs.unit'), tabBarIcon: tabIcon(Crosshair) }}
-      />
-      <Tabs.Screen
-        name="notifications"
-        options={{ title: t('mobile:tabs.notifications'), tabBarIcon: tabIcon(Bell) }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{ title: t('mobile:tabs.profile'), tabBarIcon: tabIcon(User) }}
-      />
-    </Tabs>
+    <>
+      {/* S7 P5a: foreground unit location every 60 s while on duty (owner Q10); stops on sign-out. */}
+      <UnitLocationUpdates />
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: tokens['tabbar-active'],
+          tabBarInactiveTintColor: tokens['tabbar-inactive'],
+          tabBarLabelStyle: { fontSize: 12 },
+          tabBarStyle: { backgroundColor: tokens.tabbar, borderTopColor: tokens.border },
+          sceneStyle: { backgroundColor: tokens.background },
+        }}
+      >
+        {/* S7 (owner Q1): Missions, Unit, Notifications, Account (designs 02, 09, 10). */}
+        <Tabs.Screen
+          name="index"
+          options={{ title: t('mobile:tabs.missions'), tabBarIcon: tabIcon(FileText) }}
+        />
+        <Tabs.Screen
+          name="unit"
+          options={{ title: t('mobile:tabs.unit'), tabBarIcon: tabIcon(Crosshair) }}
+        />
+        <Tabs.Screen
+          name="notifications"
+          options={{ title: t('mobile:tabs.notifications'), tabBarIcon: tabIcon(Bell) }}
+        />
+        <Tabs.Screen
+          name="profile"
+          options={{ title: t('mobile:tabs.profile'), tabBarIcon: tabIcon(User) }}
+        />
+      </Tabs>
+    </>
   );
 }

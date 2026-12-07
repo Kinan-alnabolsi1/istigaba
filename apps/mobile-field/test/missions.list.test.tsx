@@ -222,10 +222,14 @@ describe('FR-031 field tab bar', () => {
     expect(await screen.findByText('حريق')).toBeTruthy();
   });
 
-  it('FR-031 the unit tab exists with its app bar; its content arrives in P5a (no request is sent)', async () => {
+  // P5a replaced P1's interim notice with the unit screen (test/unit.test.tsx); opening the tab still
+  // sends no request, because the unit's state has no field read yet (S7-G1).
+  it('FR-031 FR-021 the unit tab exists with its app bar and opens without any request (S7-G1)', async () => {
     await renderApp(<UnitRoute />);
     expect(screen.getByRole('header', { name: resources.ar.mobile.unit.title })).toBeTruthy();
-    expect(screen.getByText(resources.ar.mobile.unit.notYet)).toBeTruthy();
+    expect(screen.getByText(resources.ar.mobile.unit.availabilityTitle)).toBeTruthy();
+    expect(screen.queryByText(resources.ar.mobile.unit.notYet)).toBeNull();
+    await act(async () => undefined);
     expect(request).not.toHaveBeenCalled();
   });
 });

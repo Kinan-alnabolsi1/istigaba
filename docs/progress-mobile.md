@@ -1581,3 +1581,90 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `apps/mobile-field/src/services/image-picker.ts`, `apps/mobile-field/src/features/missions/{actionAttachment.ts,components/ActionAttachmentField.tsx}`.
 - Modified: `apps/mobile-field/{package.json,app.json}`, `pnpm-lock.yaml`, `apps/mobile-field/src/features/missions/{components/FieldActionForm.tsx,hooks/useFieldActions.ts}`, `apps/mobile-field/test/{missions.actions.test.tsx,setup.ts}`, `packages/ui/src/icons.ts`, `packages/i18n/src/locales/{ar,en}.ts`, `docs/engineering/VERSIONS.md`, `docs/progress-mobile.md` (this entry).
 - Proposed commits (on approval, not made): `build(mobile-field): add expo-image-picker for field action photos [FR-033]` (package.json, lockfile, app.json, VERSIONS.md), `feat(i18n): mobile field action report strings [FR-033,NFR-022]`, `feat(mobile-field): field action report with photo and list [FR-033,NFR-013]` (incl. `packages/ui` icon). Tell Track A about the `packages/i18n` change and S7-G7.
+
+## 2026-12-07 — S7 mobile P5a: Unit screen, availability and unit location (FR-021, D-21, D-32, NFR-013, NFR-022) (uncommitted)
+
+- Repo: `main` = `origin/main` at `69523fc` (0 ahead / 0 behind after `git fetch`), clean tree before the session. The 13 commits since the last Track A sync point `fd3c083` are all Track B's own (mobile i18n keys, field app, the P4 lockfile change): no `/sync-track-a` run was needed.
+- Package: `expo-location` was **approved** in P0 (plan §9, owner Q2) but not yet installed in `mobile-field` (only in citizen). The owner allowed the install in this session ("Install it"). `pnpm add expo-location@~57.0.24` in `apps/mobile-field` installed **57.0.24**, the SDK 57 version and the same as mobile-citizen; `pnpm-lock.yaml` gained only the field importer entry (3 lines). No other package added or changed.
+- S6 unchanged: suspended at P3; RT-G1, RT-G2, RT-G3, N-G7 open. No realtime, no polling, no fixed data added.
+
+### Contract used (openapi.yaml)
+
+- One operation: `updateMyFieldUnit` `PATCH /field/unit` (Field Unit Representative, `field_unit.update_own`, own unit only). Body `UpdateFieldUnitRequest`: `availability` (`UnitAvailability`: `available` | `busy` | `offline`) and/or `location` (`GeoPoint` `{latitude −90..90, longitude −180..180}`), `minProperties: 1`, `additionalProperties: false`. 200 `FieldUnit` (`id`, `name`, `unit_type`, `availability`, `location` | null, `location_updated_at` | null). Errors in the contract: 400, 401, 403, 422, 500 (no 409; no 429 although the server limit is 10/min, apps/api/CLAUDE.md).
+- Availability and location are **two separate calls** in this app: the contract allows either field alone and ties neither to the other (D-21: no automatic availability). No field such as `accuracy`, `heading`, `speed` or a timestamp is sent.
+- No field-audience read of the unit exists (**S7-G1**, open).
+
+### Built
+
+- `app.json`: `expo-location` plugin with `locationWhenInUsePermission` only (no background, no foreground service, D-32).
+- `src/services/location.ts` (citizen P0/S3 pattern, apps cannot share code): foreground permission read/request (`granted` / `undetermined` / `denied` / `blocked`), one balanced fix with a 15 s timeout, **only a valid WGS-84 point is returned** (NaN / out of range → `unavailable`), `silent` fixes never open the system settings dialog, `openAppSettings`, and `createForegroundUpdates` (60 s, never asks for the permission, a rejected tick is skipped, no burst on resume, a fix in progress is dropped after `stop`). Nothing is logged.
+- `features/unit/api/unit.api.ts`: `unitApi.update(body)` → `PATCH /field/unit` through `@istigaba/api-client`.
+- `features/unit/hooks/useUnit.ts`:
+  - `['unit','self']` cache with `queryFn: skipToken`: it never fetches; it holds only a 200 `FieldUnit` the server returned to a PATCH of this session; memory only, removed on sign-out.
+  - Out-of-order answers: each PATCH takes a ticket; an older answer never replaces a newer one (an earlier "busy" tick cannot override a later "offline").
+  - `useSetAvailability`: `PATCH {availability}`, `retry: false`, double-press guard, pressing the confirmed value sends nothing; no optimistic update.
+  - `useUpdateLocationNow`: permission (asked here, the user pressed the button) → one fix → `PATCH {location}`; phases `locating` / `sending`; errors `denied` / `blocked` / `unavailable` / `timeout` / API.
+  - `useSendUnitLocation`: one silent send after a confirmed transition, only with a permission already granted; failures dropped.
+- `features/unit/hooks/useUnitLocationUpdates.ts` + `components/UnitLocationUpdates.tsx`, mounted in `app/(tabs)/_layout.tsx`: every 60 s while the app is active **and** the last server-confirmed availability is `available` or `busy`. Unknown availability (S7-G1) → the sender does not run ("on duty" is never guessed). Stops on background, on `offline`, on sign-out (unit state forgotten). A 429/network tick is skipped silently.
+- `features/missions/hooks/useMissionTransition.ts`: after a 200 transition calls `useSendUnitLocation()` (plan P3/Q10); a failed transition sends nothing; a failed location send never touches the transition result.
+- `features/unit/screens/UnitScreen.tsx` (design 09): navy app bar; unit card (generic `Shield` tile, name, type from `/me`; **no availability chip**, Q9/P5b); `AvailabilityPicker` radio cards Available / Busy / Offline (dot from `avail-*-solid` tokens + label + description + radio mark + `accessibilityState`; never colour only); unknown-state notice while nothing is confirmed; pending card says "Saving…" and every card is locked; failure callout "The availability was not changed" + localized cause, previous confirmed selection kept; `UnitLocationCard` ("Unit location · updated HH:MM" and coordinates **from the server's answer only**, else the instruction line; "Update location now" busy while locating/sending; denied → message + "Try again"; blocked → message + "Open settings"; no fix / timeout → message; send failure → "The location was not sent" + cause); map note.
+- `packages/i18n` (append only inside `mobile.unit`, ar + en, 0 lines removed): `availabilityTitle`, `availability.*`, `availabilityHint.*`, `availabilityUnknown`, `saving`, `availabilityFailed`, `locationTitle`, `locationUpdated`, `locationNotSent`, `updateLocation`, `locating`, `sendingLocation`, `locationFailed`, `locationDenied`, `locationBlocked`, `locationUnavailable`, `locationTimeout`, `mapNote`. Reused: `common:retry`, `mobile:permissions.openSettings`, `errors:*`. The P1 key `mobile.unit.notYet` is left in place (no longer shown; existing keys are never removed by Track B).
+- `docs/engineering/VERSIONS.md`: row "expo-location (mobile-field)" (plan P5a DoD).
+
+### S7-G1 and P5b (still open)
+
+- Not built, on purpose: any read of the unit's state on mount, focus, foreground or through a hook/effect; a preselected availability on open; the header/unit-card availability chip (designs 02/09); "on duty" after a restart.
+- Effect in P5a: every launch starts with no selected availability and no known location, and the periodic sender stays off until the representative sets an availability (or until any PATCH answer in this session carries one). The selected card and the location line are always a server answer of this session, never a default, mock or stored value.
+- Documented behaviour: a `PATCH {location}` answer also carries `availability`; it is kept as the last known state (plan P5a: "the 200 FieldUnit is kept … as the last known state"). This is not a read of the state and does not close S7-G1.
+- P5b (after Track A answers S7-G1 and regenerates `packages/api-types`): read the unit's availability/location/`location_updated_at` from the agreed source, preselect the radio, show the chip on 02/09, and use the read value for "on duty".
+
+### Classification
+
+| Requirement | Contract / source | Class | Status |
+|---|---|---|---|
+| Set availability | `updateMyFieldUnit {availability}` → `FieldUnit` | Prism-Ready | Done (Jest + Prism) |
+| Send current location | `updateMyFieldUnit {location}` (`GeoPoint`) | Prism-Ready with Limitations (real GPS only on a device) | Done (Jest + Prism) |
+| Location permission | `expo-location` foreground (plan §9, Q10) | Prism-Ready (device API, mocked in Jest) | Done in Jest; device not run |
+| Periodic send while on duty | Q10, CLAUDE.md | Prism-Ready with Limitations ("on duty" known only after a PATCH answer, S7-G1) | Done in Jest |
+| Send after each transition | plan P3/P5a, Q10 | Prism-Ready | Done in Jest |
+| Initial availability / chip | none for the field audience | **Track A Dependent (S7-G1)** | Not built (P5b) |
+| Ops map shows the unit | `field_unit.updated` (ops) | Realtime Dependent / Track A (web-ops) | Out of mobile scope |
+| Backend | `/field/unit` | Track A Dependent (S7-G9) | Prism only |
+
+### No design, needs review
+
+- Unknown-state notice, "Saving…" card, availability failure callout, location busy lines, permission denied/blocked, no fix, timeout, send failure. No map tile (MapLibre waits for an EAS dev build).
+
+### Differences from page 09
+
+- No availability chip on the unit card (Q9, S7-G1); no radio selected on open; generic `Shield` tile instead of the flame (no type → icon list); no map tile.
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `PRISM_URL=http://127.0.0.1:4010 npx jest test/unit.test.tsx test/unit.prism.test.ts --forceExit` (in `apps/mobile-field`), before any code | both suites failed at load: `Cannot find module '../src/services/location'` / `…/features/unit/api/unit.api` |
+| Green | same command | 46/46 + 10/10, three runs in a row. Test-side fixes on the way: `await` on RNTL 14 `fireEvent`/`renderHook`; the radio name matched the Offline description ("…كوحدة متاحة"), now anchored to the label; a stateful permission mock (a granted request is what later checks return); remount through `rerender` instead of a manual `unmount` + new render; waiting for the "Saving…" re-render |
+| Mutation | default availability `'available'`; ticket order check removed; sender not gated by on-duty; no send after transition; no point validation | 7, 1, 4, 2 and 1 tests fail respectively; files restored and byte-compared |
+| Jest (field + Prism) | `PRISM_URL=http://127.0.0.1:4010 npx jest --forceExit` (in `apps/mobile-field`) | first run: 1 failure, P1's `missions.list.test.tsx` asserted the interim `notYet` notice that P5a replaces → test updated to the P5a screen, still asserting no request on open (S7-G1). Then 18 suites passed, 1 skipped; 257 passed, 4 skipped (opt-in real API). Rerun after formatting: same |
+| Prism smoke | `test/unit.prism.test.ts` against `pnpm mock:api` (4010, already running) | 10/10: `{availability}` ×3 and `{location}` → `FieldUnit`; `{}` → 422 (minProperties); extra `accuracy` → 422; `on_duty` → 422; latitude 91 → 422; `Prefer: code=401/403` → `ApiError` |
+| Citizen Jest + Prism (regression) | same command in `apps/mobile-citizen` | 35 suites passed, 1 skipped; 361 passed, 8 skipped (unchanged) |
+| i18n / mobile-auth | `pnpm --filter @istigaba/i18n test`; `pnpm --filter @istigaba/mobile-auth test` | 8/8 (parity); 55 passed, 16 skipped |
+| TypeScript | `pnpm --filter mobile-field typecheck`, `mobile-citizen`, `@istigaba/i18n` | field first exit 2: a test helper passed `null` to `renderApp` → fragment; then exit 0; others exit 0 |
+| ESLint | `pnpm exec eslint apps/mobile-field packages/i18n`; `pnpm lint` | exit 0; exit 0 |
+| Prettier | `pnpm exec prettier --check <touched paths>` | first run: 6 files flagged (5 created in P5a + the tab layout re-indented by the fragment); after `--write` on those: exit 0 |
+| Traceability | `pnpm traceability` | exit 0; FR-021 → `unit.test.tsx`, `unit.prism.test.ts`, `missions.list.test.tsx`; FR-032 and NFR-013/NFR-022 → `unit.test.tsx` |
+
+- Privacy (NFR-013) in Jest: coordinates never reach `console.*` nor AsyncStorage; the unit state stays in memory and is removed on sign-out. Greps: no `GET /field/unit`, no `listFieldUnits`, no background/watch location API, no `console.*` in the new code.
+- Emulator / device: **not verified** (EAS dev build needed): real GPS fixes, the permission prompts, and the visual match with 09 in RTL/LTR × Light/Dark are left for P8a. Jest covers ar/en strings and the light/dark availability tokens.
+
+### Open
+
+- Track A: **S7-G1** (field read of the own unit; P5b), S7-G9 (backend), and the other S7 gaps unchanged. RT-G1..G3 and N-G7 (S6) unchanged.
+- P5a status: **complete on Jest and Prism** within its scope (availability, location now, periodic and after-transition sends, permissions); the initial state is P5b (S7-G1). Device run and real API pending (P8a/P8b). Next by the plan: P8a, or P5b when S7-G1 is answered.
+
+### Files
+
+- Created: `apps/mobile-field/src/services/location.ts`; `apps/mobile-field/src/features/unit/{api/unit.api.ts,hooks/useUnit.ts,hooks/useUnitLocationUpdates.ts,components/AvailabilityPicker.tsx,components/UnitLocationCard.tsx,components/UnitLocationUpdates.tsx}`; `apps/mobile-field/test/{unit.test.tsx,unit.prism.test.ts}`.
+- Modified: `apps/mobile-field/{package.json,app.json}`, `pnpm-lock.yaml`, `apps/mobile-field/app/(tabs)/_layout.tsx`, `apps/mobile-field/src/features/unit/{index.ts,screens/UnitScreen.tsx}`, `apps/mobile-field/src/features/missions/hooks/useMissionTransition.ts`, `apps/mobile-field/test/{setup.ts,missions.list.test.tsx}`, `packages/i18n/src/locales/{ar,en}.ts`, `docs/engineering/VERSIONS.md`, `docs/progress-mobile.md` (this entry).
+- Proposed commits (on approval, not made): `build(mobile-field): add expo-location for unit location [FR-021]` (package.json, lockfile, app.json, VERSIONS.md), `feat(i18n): mobile unit availability and location strings [FR-021,NFR-022]`, `feat(mobile-field): unit availability and location [FR-021,FR-032,NFR-013]`. Tell Track A about the `packages/i18n` change, together with S7-G1.
