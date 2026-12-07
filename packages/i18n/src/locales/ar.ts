@@ -429,6 +429,9 @@ export const ar = {
       fieldEmptyBody: 'ستظهر هنا المهام الجديدة والتحديثات.',
       notOpenable: 'لا يمكن فتح هذا الإشعار هنا بعد.',
       today: 'اليوم {{time}}',
+      // S7 P6: an `assignment` notification opens the unit's mission for its report (owner Q12).
+      opening: 'جارٍ فتح المهمة…',
+      openFailed: 'تعذّر فتح المهمة',
     },
     // S7 P1: field missions list (design 02). History stays disabled until Track A defines
     // active=false (owner Q6); the order note is kept with the client order (owner Q8).
