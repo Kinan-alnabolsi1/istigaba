@@ -554,6 +554,38 @@ export const en = {
     unit: {
       title: 'Unit',
       notYet: 'Unit availability and location will be available in a later update.',
+      // S7 P5a: availability and unit location (design 09; owner Q9, Q10). The unknown-state notice,
+      // the busy labels, the failure titles and the permission/fix messages have no design. The
+      // header chip and the preselected availability wait for S7-G1 (P5b).
+      availabilityTitle: 'Unit availability',
+      availability: {
+        available: 'Available',
+        busy: 'Busy',
+        offline: 'Offline',
+      },
+      availabilityHint: {
+        available: 'Ready to take a new mission',
+        busy: 'Currently handling a mission',
+        offline: 'Out of service and not shown as available',
+      },
+      availabilityUnknown:
+        "The unit's current availability is not shown here yet. Choose one to set it.",
+      saving: 'Saving…',
+      availabilityFailed: 'The availability was not changed',
+      locationTitle: 'Unit location',
+      locationUpdated: 'Unit location · updated {{time}}',
+      locationNotSent: "Press “Update location now” to send your unit's current location.",
+      updateLocation: 'Update location now',
+      locating: 'Getting your location…',
+      sendingLocation: 'Sending the location…',
+      locationFailed: 'The location was not sent',
+      locationDenied: "Location access is off. Allow it to send your unit's location.",
+      locationBlocked: 'Location access is off for this app. You can turn it on in Settings.',
+      locationUnavailable:
+        'Your location could not be determined. Check that location is on and try again.',
+      locationTimeout: 'Getting your location took too long. Try again.',
+      mapNote:
+        "The unit's availability and location appear on the operations room map when a unit is chosen for assignment.",
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).

@@ -538,6 +538,35 @@ export const ar = {
     unit: {
       title: 'الوحدة',
       notYet: 'ستتوفر حالة الوحدة وموقعها في تحديث لاحق.',
+      // S7 P5a: availability and unit location (design 09; owner Q9, Q10). The unknown-state notice,
+      // the busy labels, the failure titles and the permission/fix messages have no design. The
+      // header chip and the preselected availability wait for S7-G1 (P5b).
+      availabilityTitle: 'حالة توفر الوحدة',
+      availability: {
+        available: 'متاحة',
+        busy: 'مشغولة',
+        offline: 'غير متصلة',
+      },
+      availabilityHint: {
+        available: 'جاهزة لاستلام مهمة جديدة',
+        busy: 'تنفّذ مهمة حالياً',
+        offline: 'خارج الخدمة ولا تظهر كوحدة متاحة',
+      },
+      availabilityUnknown: 'لا تظهر حالة الوحدة الحالية هنا بعد. اختر حالة لتعيينها.',
+      saving: 'جارٍ الحفظ…',
+      availabilityFailed: 'لم تتغير حالة التوفر',
+      locationTitle: 'موقع الوحدة',
+      locationUpdated: 'موقع الوحدة · آخر تحديث {{time}}',
+      locationNotSent: 'اضغط «تحديث الموقع الآن» لإرسال موقع وحدتك الحالي.',
+      updateLocation: 'تحديث الموقع الآن',
+      locating: 'جارٍ تحديد موقعك…',
+      sendingLocation: 'جارٍ إرسال الموقع…',
+      locationFailed: 'لم يُرسل الموقع',
+      locationDenied: 'الوصول إلى الموقع متوقف. اسمح به لإرسال موقع وحدتك.',
+      locationBlocked: 'الوصول إلى الموقع متوقف لهذا التطبيق. يمكنك تفعيله من الإعدادات.',
+      locationUnavailable: 'تعذر تحديد موقعك. تأكد من تفعيل الموقع ثم حاول مرة أخرى.',
+      locationTimeout: 'استغرق تحديد موقعك وقتاً طويلاً. حاول مرة أخرى.',
+      mapNote: 'تظهر حالة الوحدة وموقعها على خريطة غرفة العمليات عند اختيار وحدة للإسناد.',
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).
