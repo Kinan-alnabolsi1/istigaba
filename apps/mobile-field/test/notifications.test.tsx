@@ -204,12 +204,18 @@ describe('FR-011 field notifications api', () => {
 });
 
 describe('FR-011 field notifications tab', () => {
-  it('FR-011 the tab bar is Home, Notifications, Account in S6 (Missions and Unit arrive in S7)', async () => {
+  it('FR-011 the notifications tab sits third, after Missions and Unit (S7 owner Q1)', async () => {
     await renderApp(<TabsLayout />);
 
-    expect(declaredTabs().map((s) => s.name)).toEqual(['index', 'notifications', 'profile']);
+    expect(declaredTabs().map((s) => s.name)).toEqual([
+      'index',
+      'unit',
+      'notifications',
+      'profile',
+    ]);
     expect(declaredTabs().map((s) => s.title)).toEqual([
-      resources.ar.mobile.tabs.home,
+      resources.ar.mobile.tabs.missions,
+      resources.ar.mobile.tabs.unit,
       resources.ar.mobile.tabs.notifications,
       resources.ar.mobile.tabs.profile,
     ]);

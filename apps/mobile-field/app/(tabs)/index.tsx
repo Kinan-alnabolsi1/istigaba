@@ -1,5 +1,6 @@
-import { HomePlaceholder } from '../../src/components/HomePlaceholder';
+import { MissionsScreen } from '../../src/features/missions';
 
-export default function HomeRoute() {
-  return <HomePlaceholder />;
+// The first tab is Missions (S7 owner Q1); it replaces the S0 Home placeholder.
+export default function MissionsRoute() {
+  return <MissionsScreen />;
 }

@@ -1260,3 +1260,61 @@ Compared with the design pages 01–05: layout matches, apart from the parts hid
 - Created: `apps/mobile-citizen/scripts/generate-route-types.mjs`, `apps/mobile-field/scripts/generate-route-types.mjs`.
 - Modified: `apps/mobile-citizen/package.json`, `apps/mobile-field/package.json`, `docs/progress-mobile.md` (this entry).
 - Proposed commit (on approval): `build(mobile): generate Expo Router route types before typecheck [NFR-022]`.
+
+## 2026-12-07 — S7 mobile P1: tabs and missions list (FR-031, NFR-013, NFR-022) (uncommitted)
+
+- Sync: `git fetch` showed `main` = `origin/main` (0/0) at `b8879c4`; working tree clean. No Track A commit since `fd3c083` (already synced in S6 P3), so `/sync-track-a` was not needed.
+- S6: still **suspended at P3**. RT-G1, RT-G2, RT-G3 and N-G7 have no answer in the repo and stay open. P1 does not depend on them: no realtime is built or faked; refetch on tab focus, foreground and pull-to-refresh is the plan's documented non-realtime behaviour (§5 P7), not a substitute.
+- Scope: plan `docs/plans/S7-mobile.md` §5 P1 only (owner Q1, Q6, Q8, Q9). No detail screen (P2), no transitions (P3), no package install, no contract or Track A file change.
+
+### Built
+
+- Tab bar (Q1): Missions (Lucide `FileText`), Unit (`Crosshair`), Notifications, Account. `app/(tabs)/index.tsx` is now the Missions route (kept as `index`, so the first tab and the signed-in landing route stay the same); the S0 `HomePlaceholder` was removed.
+- `features/missions`: `api/missions.api.ts` (`listFieldAssignments` through `@istigaba/api-client`), `hooks/useMissions.ts` (infinite query `['missions','list',{active:true}]`, 20 per page, `active=true`), `format.ts` (`sortMissions`, `shortId`, `presentText`), `components/{MissionCard,SeverityBadge,MissionStatusBadge,MissionTabs}.tsx`, `screens/MissionsScreen.tsx`.
+- Header: unit type (overline, `field-header-muted`) and unit name from `/me` (`field_unit`). `AppBar` gained an optional `overline`. No availability chip (Q9, S7-G1).
+- Active / History switch: Active count from `meta.total`, no count before the first answer. History (Q6) is announced as disabled, drawn with `text-disabled`; a tap shows the info notice `historyUnavailable`. No `active=false` request is ever sent.
+- Card (design 02): type, `category · #SHORTID` (first 8 characters of `report_id`, upper case), severity pill with icon + "Severity: …" (`null` → "Severity: not set" on the neutral chip), location text with the bidi rule (no line when empty), mission status dot + label (`statusTone` from `@istigaba/config`), "Assigned today 22:45" / "Assigned 14 Nov 16:22". The card is not pressable in P1 (detail is P2). One accessible name per card.
+- Order (Q8): severity critical → high → medium → low → not set, then oldest `assigned_at`, stable, across all loaded pages; the design note "ordered by severity" is kept under the list.
+- Refetch: tab focus (not the first focus), app foreground (existing `foregroundRefetch`), pull-to-refresh. Next page on scroll. No polling.
+- Unit tab: navy app bar "Unit" and an info notice that availability and location arrive later. It sends no request. This interim screen has no design and needs review. P5a replaces it.
+- `packages/i18n` (append only, ar + en): `mobile.tabs.{missions,unit}`; `mobile.missions.{title,tabsLabel,active,activeCount,history,historyUnavailable,assignedToday,assignedOn,orderNote,emptyTitle,emptyBody,loadError,loadingMore,severity,severityNone,status.*}`; `mobile.unit.{title,notYet}`. Severity level words reuse `mobile.reports.severity.*`.
+
+### No design, needs review
+
+- First load, empty Active (document tile + `emptyTitle` + `emptyBody`), load error with retry, next-page text, the disabled History look and its notice, the interim Unit screen. Dark mode from tokens only.
+
+### Differences from pages 02 / 08
+
+- No "Busy" chip in the header (Q9, S7-G1).
+- History tab disabled; page 08 (history rows, cancelled note) not built (Q6, S7-G3/G4/G5).
+- On Prism the list values are generated (`"string"` names, 2019 dates, `meta` all zeros, so "Active (0)" with one card): the list has no example in the contract.
+
+### Verification
+
+| Check | Command | Result |
+|---|---|---|
+| Tests first (red) | `PRISM_URL=http://127.0.0.1:4010 npx jest test/missions.list.test.tsx test/missions.prism.test.ts --forceExit` (in `apps/mobile-field`), before any code | both suites failed: `Cannot find module '../app/(tabs)/unit'` / `missions.api` |
+| Green | same command | 22/22 + 3/3 (the Active segment first needed `accessible` to be found as a radio) |
+| Mutation | client sort disabled; tab-focus refetch removed; History `disabled` state removed; unit type overline removed | 3, 1, 2 and 1 tests fail respectively; files restored from backups |
+| Field Jest + Prism | `PRISM_URL=http://127.0.0.1:4010 npx jest --forceExit` (in `apps/mobile-field`) | 12 suites passed, 1 skipped; 72 passed, 4 skipped (opt-in real API); 25 new |
+| Prism smoke | `test/missions.prism.test.ts` against `pnpm mock:api` (4010, started for this session) | 3/3: list shape (`FieldAssignmentSummary`, `PageMeta`), invalid `per_page` → 400 (`--errors`), `Prefer: code=403` → `ApiError` 403 `forbidden` |
+| Citizen Jest + Prism (regression) | same command in `apps/mobile-citizen` | 35 suites passed, 1 skipped; 361 passed, 8 skipped (unchanged) |
+| i18n / mobile-auth | `pnpm --filter @istigaba/i18n test`; `pnpm --filter @istigaba/mobile-auth test` | 8/8 (parity); 55 passed, 16 skipped |
+| tsc | `pnpm --filter mobile-field typecheck` (with route types), `mobile-citizen`, `@istigaba/i18n` | exit 0 (after `overline?: string \| undefined` for `exactOptionalPropertyTypes` and named fixtures for `noUncheckedIndexedAccess` in the test) |
+| ESLint + Prettier | `pnpm exec eslint apps/mobile-field packages/i18n`; `pnpm exec prettier --check …`; `pnpm lint` | exit 0 after `prettier --write` on the 4 new or edited files |
+| Traceability | `pnpm traceability` | exit 0; FR-031 lists `missions.list.test.tsx` and `missions.prism.test.ts`; NFR-013 and NFR-022 list `missions.list.test.tsx` |
+
+- Regression tests changed (behaviour changed by owner Q1, not weakened): `test/notifications.test.tsx` tab-order test now expects Missions, Unit, Notifications, Account; `test/home.test.tsx` checks the shell (ar default, en after switch) with a probe instead of the removed placeholder; the dark-token test is unchanged.
+- Emulator: **not verified** (the field app needs an EAS dev build; none in this session). Jest covers ar/en strings, start-edge text, light and dark chip/header tokens. A visual comparison with page 02 in RTL/LTR × Light/Dark is left for P8a.
+- Not verifiable without realtime: a new or cancelled mission appears only after focus, foreground or pull (P7, RT-G1..G3).
+
+### Open
+
+- Track A: S7-G1 (header chip, P5b), S7-G3 (History filter and server order), S7-G4, S7-G5 (history rows), S7-G9 (`/field/*` backend). RT-G1..G3 and N-G7 (S6) unchanged.
+
+### Files
+
+- Created: `apps/mobile-field/app/(tabs)/unit.tsx`; `apps/mobile-field/src/features/missions/{api/missions.api.ts,hooks/useMissions.ts,format.ts,components/MissionCard.tsx,components/SeverityBadge.tsx,components/MissionStatusBadge.tsx,components/MissionTabs.tsx,screens/MissionsScreen.tsx}`; `apps/mobile-field/src/features/unit/screens/UnitScreen.tsx`; `apps/mobile-field/test/{missions.list.test.tsx,missions.prism.test.ts}`.
+- Modified: `apps/mobile-field/app/(tabs)/{_layout.tsx,index.tsx}`, `src/components/AppBar.tsx`, `src/features/missions/index.ts`, `src/features/unit/index.ts`, `test/home.test.tsx`, `test/notifications.test.tsx`; `packages/i18n/src/locales/{ar,en}.ts`; `docs/progress-mobile.md` (this entry).
+- Deleted: `apps/mobile-field/src/components/HomePlaceholder.tsx`.
+- Proposed commits (on approval): `feat(i18n): mobile field missions strings [FR-031,NFR-022]`, `feat(mobile-field): tabs and missions list [FR-031,NFR-013]`. The `packages/i18n` change is announced to Track A.

@@ -1,4 +1,4 @@
-import { Bell, House, User, useTokens, type LucideIcon } from '@istigaba/ui';
+import { Bell, Crosshair, FileText, User, useTokens, type LucideIcon } from '@istigaba/ui';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View, type ColorValue } from 'react-native';
@@ -35,11 +35,15 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: tokens.background },
       }}
     >
+      {/* S7 (owner Q1): Missions, Unit, Notifications, Account (designs 02, 09, 10). */}
       <Tabs.Screen
         name="index"
-        options={{ title: t('mobile:tabs.home'), tabBarIcon: tabIcon(House) }}
+        options={{ title: t('mobile:tabs.missions'), tabBarIcon: tabIcon(FileText) }}
       />
-      {/* S6 (owner Q1): Home, Notifications, Account; Missions and Unit replace Home in S7. */}
+      <Tabs.Screen
+        name="unit"
+        options={{ title: t('mobile:tabs.unit'), tabBarIcon: tabIcon(Crosshair) }}
+      />
       <Tabs.Screen
         name="notifications"
         options={{ title: t('mobile:tabs.notifications'), tabBarIcon: tabIcon(Bell) }}
