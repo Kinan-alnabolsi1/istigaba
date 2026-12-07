@@ -506,6 +506,20 @@ export const en = {
         cancelledNotice:
           'The operations room cancelled this mission for your unit. No action needed.',
       },
+      // S7 P3: mission status transitions (designs 03, 04, 05). The completion confirmation (owner Q5)
+      // and the failure title have no design.
+      transition: {
+        enRoute: 'Start moving · En route',
+        onSite: 'We are on site',
+        complete: 'Mission completed',
+        footnote:
+          'The reporter and the operations room are notified automatically on every update.',
+        confirmCompleteTitle: 'Complete this mission?',
+        confirmCompleteBody: "Your unit's part of this mission ends. This cannot be undone.",
+        confirmCancel: 'Not yet',
+        confirmComplete: 'Complete mission',
+        failed: 'The mission status was not updated',
+      },
     },
     // S7 P1: Unit tab; availability and location arrive in P5a.
     unit: {

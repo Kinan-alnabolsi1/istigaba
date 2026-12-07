@@ -493,6 +493,18 @@ export const ar = {
         closeViewer: 'إغلاق',
         cancelledNotice: 'ألغت غرفة العمليات هذه المهمة لوحدتك. لا يلزم أي إجراء.',
       },
+      // S7 P3: انتقالات حالة المهمة (التصاميم 03 و04 و05).
+      transition: {
+        enRoute: 'بدء التحرك · في الطريق',
+        onSite: 'وصلنا إلى الموقع',
+        complete: 'اكتملت المهمة',
+        footnote: 'يُشعَر المبلّغ وغرفة العمليات تلقائياً عند كل تحديث.',
+        confirmCompleteTitle: 'إنهاء هذه المهمة؟',
+        confirmCompleteBody: 'ينتهي دور وحدتك في هذه المهمة. لا يمكن التراجع عن ذلك.',
+        confirmCancel: 'ليس بعد',
+        confirmComplete: 'إنهاء المهمة',
+        failed: 'لم يتم تحديث حالة المهمة',
+      },
     },
     // S7 P1: Unit tab; availability and location arrive in P5a.
     unit: {
