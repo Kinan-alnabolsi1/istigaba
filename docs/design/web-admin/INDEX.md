@@ -7,16 +7,26 @@ Routes and folders are under `apps/web-admin/src`. "—" means not built yet; th
 | NN | Slug | Shows | Route / component | Slice |
 |---|---|---|---|---|
 | 01 | `login` | Split login frame: brand hero + sign-in form (admin copy) | `/login` → `features/auth` `LoginPage` (`AuthLayout`, `LoginForm` in `packages/web-ui`) | **S1** |
-| 02 | `user-management` | Console shell (near-black admin chrome, sidebar, top bar) around the users table | Shell: `app/layout/RootLayout` + `AppShell` (**S1**). Content: — (`features/users`) | **S1** (shell), S2 (FR-034) |
-| 03 | `create-user` | Create user account dialog | — (`features/users`) | S2 (FR-034) |
-| 04 | `deactivate-account` | Deactivate account confirmation | — (`features/users`) | S2 (FR-034) |
-| 05 | `roles-permissions` | Roles and their permissions | — (`features/roles`) | S2 (FR-004, FR-034) |
-| 06 | `system-settings-report-types` | System settings and report types | — (`features/settings`, `features/report-types`) | S2 (FR-036, FR-008) |
-| 07 | `field-unit-management` | Field unit management (`field_unit.manage`) | — (`features/field-units`) | S2 |
-| 08 | `audit-log` | Audit log viewer | — (`features/audit-logs`) | S2 (FR-035) |
+| 02 | `user-management` | Console shell (near-black admin chrome, sidebar, top bar) around the users table | `/users` → `features/users/pages/UsersPage`, inside `RootLayout` and `AppShell` | **S1** (shell), S2 (FR-034), verified |
+| 03 | `create-user` | Create user account dialog | `/users?new=1` → `features/users/components/UserFormDialog` (create) | S2 (FR-034), verified after role-order correction |
+| 04 | `deactivate-account` | Deactivate account confirmation | `/users` → `features/users/components/DeactivateUserDialog` | S2 (FR-034), verified |
+| 05 | `roles-permissions` | Roles and their permissions | `/roles` → `features/roles/pages/RolesPage` | S2 (FR-004, FR-034), verified |
+| 06 | `system-settings-report-types` | System settings and report types | `/settings` → `features/settings/pages/SettingsPage` with `features/report-types` | S2 (FR-036, FR-008), verified |
+| 07 | `field-unit-management` | Field unit management (`field_unit.manage`) | `/field-units` → `features/field-units/pages/FieldUnitsPage` | S2 (FR-021 dependency), verified |
+| 08 | `audit-log` | Audit log viewer | `/audit-logs` → `features/audit-logs/pages/AuditLogsPage` | S2 (FR-035), verified |
 | 09 | `identity-disclosure-request` | Identity reveal: request with mandatory reason | — (`features/identity-reveal`) | S4 (FR-037) |
 | 10 | `identity-disclosure-confirmation` | Identity reveal: confirmation modal | — (`features/identity-reveal`) | S4 (FR-037) |
 | 11 | `identity-disclosure-result` | Identity reveal: revealed identity (no-store, audited) | — (`features/identity-reveal`) | S4 (FR-037) |
 | 12 | `simulated-integration-log` | Simulated authority integration log (`/admin/simulated-integration-logs`) | — (no feature folder yet) | S7 (FR-039) |
+
+For 02–08, English LTR and Arabic RTL were compared with the approved light-mode PNGs. Dark mode was inspected against the existing theme tokens. The follow-up for 03 checked the four language and theme combinations after the role-order correction. See the [S2 Part C verification checkpoint](../../progress.md#s2-administration-part-c-final-verification-track-a-2026-12-07).
+
+Three edit dialogs were reviewed against the established design system in both languages and themes. There are no dedicated reference PNGs for these dialogs.
+
+| Dialog | Implementation |
+|---|---|
+| Edit user | `/users` → `features/users/components/UserFormDialog` (edit) |
+| Edit report type | `/settings` → `EditReportTypeDialog` in `features/report-types/components/ReportTypesTable` |
+| Edit field unit | `/field-units` → `EditDialog` in `features/field-units/pages/FieldUnitsPage` |
 
 No page: `/profile`, `/profile/password` (S1, "no design, needs review").

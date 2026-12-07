@@ -415,3 +415,48 @@
 | 2026-12-04 | `composer lint`, `composer analyse` | Pint passed; Larastan 0 errors |
 | 2026-12-04 | `pnpm traceability` | pass (FR-021, FR-035, NFR-010 covered) |
 | 2026-12-04 | Bite check | `UpdateUserAction` writing the email value into its audit row turns the H6 privacy test red; restored identical to HEAD |
+
+---
+
+# S2 Administration, Part C final verification (Track A) 2026-12-07
+
+**Status: locally verified on the code candidate.** Synchronization and publication await owner approval. CI for the eventual published S2 revision is pending.
+
+## Tested revision
+
+- Clean detached candidate `44a1df97cb3d7810831127b6b51d58b7ca52cee1` includes the archived-worktree lint exclusion (`2d01b36`), the named `/me` Prism examples (`41edf6c`), and the Create User role-order correction and regression test (`44a1df9`). The clean checkout excludes the unrelated working-tree audit-log edit.
+- The earlier Part C runtime checkpoint used the working tree at `2d01b36` with the verified `/me` examples. The final focused Prism check used the corrected Create User dialog in the working tree. The local audit-log edit was outside that check.
+- Upstream advanced to `039f85c` during verification. Its four GitHub Actions jobs passed. The combined revision needs validation after the owner approves synchronization.
+
+## Runtime and design
+
+- **Prism:** GET `/me` defaults to Citizen. The named Administrator example returns the expected seven permissions. The Web Admin sign-in flow rejects Citizen, accepts an Administrator session and restores it after reload. OpenAPI lint and API-type verification passed with no generated type diff.
+- **Laravel:** The previous browser and API checkpoint verified seeded sessions, role and permission guards, user lifecycle, role-permission changes, settings, report types, field units and audit filters. It matched all 25 audit rows and checked that the audit payloads omitted protected values. The audit route exposes GET and HEAD only. The earlier POST probe expected 405, while Laravel intentionally maps a method mismatch to 404 `not_found`.
+- **References 02–08:** Compared the approved English LTR and Arabic RTL light-mode PNGs with the authenticated screens. Inspected both languages in dark mode against the theme tokens. The three edit dialogs were reviewed against the established design system in both languages and themes. The design index records the mappings.
+- **Reference 03:** The follow-up checked English LTR and Arabic RTL in light and dark. The Create User cards follow reading order Dispatcher, Field Unit Representative, System Administrator, Citizen. Dispatcher remains selected by default, and the field-unit selector still appears for the Field Unit Representative role. Before-and-after captures and the focused regression test support the correction.
+
+## Automated gates
+
+| Command | Result |
+|---|---|
+| `pnpm lint` | PASS |
+| `pnpm typecheck` | PASS. The mobile typechecks automatically generated 12 Citizen and 9 Field routes and produced no tracked diff. |
+| `pnpm test` | PASS on retry, 843 passed, 63 skipped, zero failed. The first run hit a Windows Jest transform-cache `EPERM`. The retry used a separate temporary cache and the same test command. |
+| `pnpm --filter web-admin run build` and `pnpm --filter web-ops run build` | PASS with external output directories. Both reported bundle-size warnings. |
+| `pnpm tokens:check` | PASS, no generated CSS diff. |
+| `pnpm audit --audit-level high` | PASS under the existing audit policy. One high advisory was already ignored. One low and four moderate findings remain. |
+| `pnpm openapi:lint` | PASS with 18 warnings. |
+| `pnpm api-types:check` | PASS, no generated declaration diff. |
+| `composer test -- --configuration <temporary-phpunit-xml> --do-not-cache-result` (in `apps/api`) | PASS, 438 passed, 3,332 assertions, zero failed or skipped. Architecture, unit, feature, contract, database, privacy, authorization and security coverage ran. |
+| `pnpm lint:api` | PASS. Pint passed and Larastan reported zero errors. |
+| `pnpm schema:drift` | PASS. 19 tables and eight enums matched the ERD. |
+| `pnpm traceability` | PASS. 16 requirements declared, including FR-034, FR-035 and FR-036. |
+| `git diff --check` | PASS. |
+
+The full Pest suite used a disposable `istigaba_s2_pest_test` database in a separate local PostgreSQL and PostGIS cluster on `127.0.0.1:15477`. The name satisfies the Laravel test bootstrap's `_test` guard. The runner verified `current_database()` before executing the suites. Read-only fingerprints of the development and seeded browser databases matched before and after. The disposable cluster was then stopped.
+
+The skipped JavaScript cases are opt-in mobile integration checks against Prism or the real API (16 in Mobile Auth, 16 in Mobile Citizen, 31 in Mobile Field). Part C requires the authenticated Web Admin browser flows against both backends. Those ran separately. Jest also reported worker teardown warnings.
+
+## Traceability
+
+S2 registers `FR-034` for audited user administration, `FR-035` for the filtered read-only audit log, and `FR-036` for audited system settings and report types. `FR-004` and the relevant `NFR-006`, `NFR-007`, `NFR-010`, `NFR-021` and `NFR-022` coverage remain in the existing S0 and S1 declarations. The S2 work on `FR-008` and `FR-021` covers dependencies only. The plan preserves the pre-Q18 findings and records the approved 8–128 character rule for new passwords and the existing overlength login behavior.
