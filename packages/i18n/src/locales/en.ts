@@ -467,6 +467,45 @@ export const en = {
         mission_completed: 'Mission completed',
         cancelled: 'Assignment cancelled',
       },
+      // S7 P2: mission detail, read only (designs 03, 04, 05, 07).
+      detail: {
+        titleAssigned: 'New mission',
+        titleActive: 'Active mission',
+        titleCompleted: 'Completed mission',
+        titleCancelled: 'Cancelled mission',
+        back: 'Back',
+        backToMissions: 'Back to missions',
+        loadError: 'This mission could not be loaded',
+        reporter: 'Reporter',
+        anonymousReporter: 'Anonymous Reporter',
+        progressLabel: 'Mission progress',
+        step: {
+          assigned: 'Assigned',
+          en_route: 'En route',
+          on_site: 'On site',
+          completed: 'Completed',
+        },
+        stepState: {
+          done: 'Done',
+          current: 'Current step',
+          pending: 'Not reached yet',
+        },
+        directions: 'Directions',
+        directionsFailed: 'The maps app could not be opened.',
+        attachments: 'Report attachments',
+        attachmentType: {
+          image: 'Photo',
+          video: 'Video',
+          audio: 'Voice note',
+        },
+        viewPhotoHint: 'Opens the photo in the app',
+        openExternalHint: 'Opens in another app',
+        noAttachments: 'No attachments with this report.',
+        attachmentFailed: 'This attachment could not be opened.',
+        closeViewer: 'Close',
+        cancelledNotice:
+          'The operations room cancelled this mission for your unit. No action needed.',
+      },
     },
     // S7 P1: Unit tab; availability and location arrive in P5a.
     unit: {
