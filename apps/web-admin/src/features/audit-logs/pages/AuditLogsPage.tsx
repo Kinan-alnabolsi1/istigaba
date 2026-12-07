@@ -134,7 +134,7 @@ function Details({ entry }: { entry: AuditLogEntry | undefined }) {
       )}
       {entry.action === SENSITIVE_ACTION ? (
         <Alert tone="danger" className="flex items-start gap-2.5">
-          <Lock className="mt-0.5 size-[18px] shrink-0" aria-hidden />
+          <Lock className="mt-0.5 size-4.5 shrink-0" aria-hidden />
           <span>{t('web:admin.audit.identityNote')}</span>
         </Alert>
       ) : null}
