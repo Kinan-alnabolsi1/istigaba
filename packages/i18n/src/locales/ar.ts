@@ -505,6 +505,34 @@ export const ar = {
         confirmComplete: 'إنهاء المهمة',
         failed: 'لم يتم تحديث حالة المهمة',
       },
+      // S7 P4: field action report (designs 05, 06, 07). The blank-text message, the busy state, the
+      // failure title, the "not allowed yet" notice, the empty line and the load error have no design.
+      action: {
+        title: 'تقرير الإجراء الميداني',
+        add: 'إرفاق تقرير الإجراء الميداني',
+        addAnother: 'إضافة تقرير إجراء آخر',
+        actionTaken: 'الإجراء المتخذ (إلزامي)',
+        actionTakenHelp: 'يطّلع عليه مشغل غرفة العمليات قبل إغلاق البلاغ.',
+        actionTakenRequired: 'اكتب الإجراء الذي اتخذته وحدتك.',
+        submit: 'إرسال التقرير',
+        failed: 'لم يتم إرسال التقرير',
+        notAllowed:
+          'يمكن إضافة تقرير الإجراء الميداني عند وصول وحدتك إلى الموقع أو بعد اكتمال المهمة.',
+        oneAttachment: 'مرفق واحد',
+        doneNotice: 'انتهى دور الوحدة. البلاغ بانتظار الإغلاق من غرفة العمليات.',
+        empty: 'لا يوجد تقرير إجراء ميداني بعد.',
+        loadError: 'تعذر تحميل تقارير الإجراء الميداني',
+        // P4 photo attachment (owner Q11). "Add a photo", the picker messages and the progress have
+        // no design.
+        attachment: 'مرفق واحد (اختياري)',
+        addPhoto: 'إضافة صورة',
+        removeAttachment: 'إزالة المرفق',
+        sizeMb: '{{size}} ميغابايت',
+        imageType: 'يمكن إرفاق صور بصيغة JPEG أو PNG أو WebP فقط.',
+        imageSize: 'يجب ألا يتجاوز حجم الصورة {{max}} ميغابايت.',
+        pickFailed: 'تعذر فتح الصور. تحقق من إذن الوصول إلى الصور في الإعدادات.',
+        sending: 'جارٍ الإرسال… {{percent}}%',
+      },
     },
     // S7 P1: Unit tab; availability and location arrive in P5a.
     unit: {

@@ -520,6 +520,35 @@ export const en = {
         confirmComplete: 'Complete mission',
         failed: 'The mission status was not updated',
       },
+      // S7 P4: field action report (designs 05, 06, 07). The blank-text message, the busy state, the
+      // failure title, the "not allowed yet" notice, the empty line and the load error have no design.
+      action: {
+        title: 'Field action report',
+        add: 'Add field action report',
+        addAnother: 'Add another action report',
+        actionTaken: 'Action taken (required)',
+        actionTakenHelp: 'The dispatcher reads this before closing the report.',
+        actionTakenRequired: 'Describe the action your unit took.',
+        submit: 'Submit report',
+        failed: 'The report was not sent',
+        notAllowed:
+          'A field action report can be added once your unit is on site or the mission is completed.',
+        oneAttachment: '1 attachment',
+        doneNotice:
+          "The unit's part is done. The report is waiting to be closed by the operations room.",
+        empty: 'No field action report yet.',
+        loadError: 'Field action reports could not be loaded',
+        // P4 photo attachment (owner Q11). "Add a photo", the picker messages and the progress have
+        // no design.
+        attachment: 'One attachment (optional)',
+        addPhoto: 'Add a photo',
+        removeAttachment: 'Remove attachment',
+        sizeMb: '{{size}} MB',
+        imageType: 'Only JPEG, PNG or WebP photos can be attached.',
+        imageSize: 'The photo must not be larger than {{max}} MB.',
+        pickFailed: "Your photos could not be opened. Check the app's photo access in Settings.",
+        sending: 'Sending… {{percent}}%',
+      },
     },
     // S7 P1: Unit tab; availability and location arrive in P5a.
     unit: {
