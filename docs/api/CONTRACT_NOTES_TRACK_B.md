@@ -89,6 +89,7 @@ The contract types `Error.code` as a free string, so `packages/api-client/src/er
 | `forbidden` | 403 | openapi | yes |
 | `not_found` | 404 | openapi | yes |
 | `invalid_state_transition` | 409 | openapi | yes (generic 409) |
+| `payload_too_large` | 413 | openapi (S3 A02) | pending S3 upload handling |
 | `validation_failed` | 422 | openapi | yes |
 | `rate_limited` | 429 | openapi | yes |
 | `internal_error` | 500 | openapi | yes |
@@ -307,3 +308,29 @@ Prism serves static snapshots. Select the next snapshot explicitly for each desi
 - The assignment snapshots passed ID, report status, timestamp, reporter projection and attachment metadata checks. The existing Citizen and Administrator examples matched the prior contract.
 - OpenAPI lint passed with 14 existing warnings, down from 18. Regeneration only removed the obsolete inline `@example` comment. The TypeScript declarations match the baseline, repeat generation is byte-identical, and the database schema drift check passed.
 - Resume the P8a Prism device pass after review and sync. The device pass itself is pending.
+
+## S3 A02 — Contract Notes for Track B
+
+The approved A02 contract, generated types, shared 413 catalog and localization, and Mobile Auth companion passed local verification before publication. The [S3 plan](../plans/S3.md#a02-checkpoint--local-approvals-and-publication) records the exact approvals and the [Track A log](../progress.md#s3-a02--local-contract-close-out-2026-12-08) records verification.
+
+| Operation | Contract | Backend | Tested | Reachable on Laravel |
+| --- | --- | --- | --- | --- |
+| `createManualReport` (`POST /me/reports`) | JSON and multipart, anonymous `201`, body-level `413`, field-level `422` | Pending A03–A05 | Prism 201 and 413 fixtures, G1 multipart controls, Citizen JSON smoke, and shared 413 tests | Pending S3 route |
+| `listMyReports` (`GET /me/reports`) | Optional `status`, query-only `open`, and 400/422 errors | Pending A06 | Prism `ownReports`, named errors and Citizen comma-separated filter smoke | Pending S3 route |
+| `getMyReport` (`GET /me/reports/{reportId}`) | Owner-scoped detail and timeline | Pending A07 | Prism `anonymous` and Citizen detail smoke | Pending S3 route |
+| `listOperationsReports` (`GET /operations/reports`) | Queue, optional status/date filters, and 400/422 errors | Pending A08 | Prism `queue`, both reporter variants and named errors | Pending S3 route |
+| `getOperationsMapReports` (`GET /operations/reports/map`) | Reporter-free points, optional status/date filters, and 400/422 errors | Pending A09 | Prism `mapPoints` and named errors | Pending S3 route |
+| `getOperationsReport` (`GET /operations/reports/{reportId}`) | Anonymous and identified detail | Pending A10 | Both Prism reporter variants | Pending S3 route |
+
+### Client compatibility and fixtures
+
+- JSON uses optional Boolean `is_anonymous`. Multipart uses optional `is_anonymous` as `0` or `1`, `location[latitude]` and `location[longitude]`, and one `attachments[]` part per file. The contract defaults omitted anonymity to false. Preserve upload progress. Use one explicit manual POST and check My Reports before resubmitting after an uncertain outcome. Runtime no-replay enforcement belongs to the integration gate.
+- `413 payload_too_large` is a localized form-level error. `422 validation_failed` retains field errors such as `errors.attachments.0`. `ApiErrorCode` now includes the 413 code. The owner-authorized Mobile Auth map entry keeps `FIELD_FOR_CODE` exhaustive and a focused test verifies `errors:payload_too_large` with an empty field map.
+- Serialize status arrays as comma-separated values. The Q7 server contract also accepts repeated and mixed forms. Keep `open` in query input. Field and Operations reporter responses retain their Boolean wire discriminators. Generated unions now narrow on `is_anonymous`. Both mobile apps typechecked with the new declarations.
+- Use Prism at its root and select static fixtures with `Prefer: code=<status>, example=<name>` where named. Raw malformed escapes returned 422 in Prism, while empty status and unsupported filters returned 200. Use the named 400/422 fixtures for UI states and verify raw parsing through Laravel once routes exist. See [API environments](../engineering/API_ENVIRONMENTS.md).
+
+### Runtime evidence and release
+
+The installed Laravel request helper returned false for a missing multipart anonymity field. The actual manual POST and three Q7 GETs returned 404 because the S3 routes are pending. Raw `QUERY_STRING` preserved duplicate values in the framework probe, and Laravel's normalized query retained the last value. The generic Laravel 413 handler currently renders `internal_error`. The proposed 4,096-byte raw-query cap still requires production ingress/PHP-FPM verification and approval. Verify both anonymity branches, attachment persistence, the localized 413 envelope, and Q7 parsing and date bounds over real HTTP before marking runtime integration complete.
+
+Once the reviewed files are available on `main`, Track B should pull the revision named in the handoff notification, run `/sync-track-a` in Claude Code, and record the revision, compatibility results and device reachability. Track B confirmation is pending.

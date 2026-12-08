@@ -480,3 +480,24 @@ S2 registers `FR-034` for audited user administration, `FR-035` for the filtered
 Ready for review. The approved example-only change resolves S7-G2 (FR-031) and the missing Field Unit Representative `/me` example (FR-002, FR-004). The [Track B handoff](api/CONTRACT_NOTES_TRACK_B.md#s7-p8a--contract-notes-for-track-b-2026-12-08) records selectors, assignment IDs, and the approval to use the field profile `Prefer` header on `GET /me` against Prism only. Track B's P8a device run and the S7-G9 Laravel implementation are pending.
 
 Prism with `--errors` returned nine schema-valid HTTP 200 responses covering every named and default selection. The first run against the original contract reproduced the assignment 500 and the missing profile example's 404. OpenAPI lint passed with 14 pre-existing warnings. The parsed contract matched the baseline outside the approved examples, and repeated API-type regeneration was byte-identical after removing the obsolete generated example comment. Schema drift, traceability, workspace lint and typecheck, and Pint and Larastan passed. The JS suite with Prism enabled passed 954 tests, with 24 opt-in live Laravel cases skipped. Pest passed 453 tests and 3,442 assertions, including privacy, after retrying with a 512 MiB PHP CLI memory limit.
+
+## S3 A02 — Local contract close-out (2026-12-08)
+
+**Status: locally verified and approved for publication.** Baseline `10fcbb397797ff5e98b394b4fd72c2a043ce195f`. The owner approved the initial G-01 OpenAPI/type patch and the G-09 catalog/locale patch. The one-time G-09 exception authorized only the `payload_too_large: null` map entry in `packages/mobile-auth/src/errors.ts` and the focused form-level 413 regression in `packages/mobile-auth/test/errors.test.ts`. The exhaustive `Record<ApiErrorCode, FormField | null>` check remains in place. Track B retains ownership. The [S3 plan](plans/S3.md#a02-checkpoint--local-approvals-and-publication) records both patch hashes, and the [Track B handoff](api/CONTRACT_NOTES_TRACK_B.md#s3-a02--contract-notes-for-track-b) records the six operations and fixture/runtime status.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Mobile Auth tests and typecheck | 64 passed, 16 opt-in network tests skipped. The targeted typecheck reproduced TS1360 and TS7053 before the map entry and passed after it. |
+| Citizen report submission | 33 tests passed across the report form, attachments, attachment limits and report translations. The first in-band Jest run retained an open handle after passing its assertions. The worker-mode rerun exited successfully with a teardown warning. |
+| Citizen Prism smoke and contract fixtures | All four opt-in Citizen smoke tests passed. The approved contract previously passed 26 named/status Prism fixture checks, including the G1 controls. |
+| Workspace `pnpm test`, `pnpm typecheck`, `pnpm lint` | Passed. The test run reported 913 passed and 74 skipped, with mobile test teardown warnings. Both mobile app typechecks also passed in the focused run. |
+| `pnpm openapi:lint` | Passed with zero errors and 12 existing S7 warnings. |
+| Generated type freshness | `openapi-typescript` 7.13.0 regenerated into a temporary file. The output matched the approved working-tree declaration byte for byte, SHA-256 `fef811586af521281874cf31c4f5d9a7e5d320bdf54bbaeb2bc59f276f99c3c6`. |
+
+### Runtime limitations
+
+- The local Laravel probe returned false for omitted multipart anonymity and `0`, and true for `1`. The actual manual POST and all three Q7 GETs returned 404. The probe preserved the raw query string, and Laravel's normalized `status` retained the last value. End-to-end multipart persistence, query parsing and dates still require implemented routes and real HTTP coverage.
+- Nginx 1.25.2 with the default 8 KiB buffer forwarded raw queries of 4,095, 4,096 and 4,097 bytes unchanged to PHP FastCGI. With a 4 KiB buffer, the full HTTP/1.1 request line exceeded the limit and returned 414. The proposed 4,096-byte raw-query cap requires evidence from the production ingress and PHP-FPM and separate owner approval. Laravel currently renders a generic `PostTooLargeException` as `413 internal_error`. The production upload cap and localized `413 payload_too_large` behavior remain runtime work.
+- Next: share the published revision and have Track B record `/sync-track-a` and reachability. M1 remains open pending its handoff and compatibility evidence.
