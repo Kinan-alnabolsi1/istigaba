@@ -2717,7 +2717,7 @@ paths:
       operationId: createManualReport
       summary: "[FR-007, FR-008, FR-009] Create a manual report"
       description: |-
-        Creates a report with `source = manual`, `current_status = received`, `reporter_id` = caller, plus the first `report_timeline` row (changed_by null = system). The report type must not be the SOS type (422 `sos_type_not_allowed`, D-25). `is_anonymous = true` hides identity from operators and field units only; the caller still tracks and chats about the report. Attachments (images, video, short voice note) are stored as `report_attachments`; the manual voice note is a normal attachment and is NOT subject to the AI-voice deletion rule. The report and its first timeline row are created in one transaction and the `report.created` real-time event is emitted after commit.
+        Creates a report with `source = manual`, `current_status = received`, `reporter_id` = caller, plus the first `report_timeline` row (changed_by null = system). The report type must not be the SOS type (422 `sos_type_not_allowed`, D-25). `is_anonymous = true` hides identity from operators and field units only; the caller still tracks and chats about the report. Attachments (images, video, short voice note) are stored as `report_attachments`; the manual voice note is a normal attachment and is NOT subject to the AI-voice deletion rule. The report and its first timeline row are created in one transaction and the internal `report.created` event is emitted after commit. Broadcasting starts in S6. Clients must not automatically replay this POST. If the outcome is uncertain, check My Reports before submitting again (S3 manual reporting exception to D-10).
 
         **Authorization**
         - Authentication required (Bearer JWT).
@@ -2725,7 +2725,7 @@ paths:
         - Enforced on the backend; the frontend is never trusted (NFR-007).
 
         **Privacy**
-        - Uploads are validated by real MIME type and size; limits are pending approval (D-24).
+        - Validate actual media formats. Strip EXIF/GPS from every accepted image (D-23). D-24 limits are documented on the multipart schema.
       x-required-roles:
         - Citizen
       x-required-permissions: []
@@ -2752,7 +2752,11 @@ paths:
               $ref: "#/components/schemas/CreateManualReportRequest"
           multipart/form-data:
             schema:
-              $ref: "#/components/schemas/CreateManualReportRequest"
+              $ref: "#/components/schemas/CreateManualReportMultipartRequest"
+            encoding:
+              "attachments[]":
+                style: form
+                explode: true
       responses:
         "201":
           description: Report created.
@@ -2760,12 +2764,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CitizenReport"
+              examples:
+                anonymous:
+                  summary: Anonymous report created without attachments
+                  value: {"id": "0b9f2c4a-6d1e-4a77-8a52-2a3f9d6c1e10", "source": "manual", "report_type": {"id": 1, "category": "الطوارئ المدنية", "name": "حريق"}, "status": "received", "created_at": "2026-12-08T10:00:00Z", "is_anonymous": true, "description": "Smoke visible at the incident location.", "location": {"latitude": 33.5138, "longitude": 36.2765}, "severity": null, "timeline": [{"status": "received", "changed_at": "2026-12-08T10:00:00Z"}], "attachments": []}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "422":
           $ref: "#/components/responses/ValidationFailed"
         "429":
@@ -2783,6 +2793,9 @@ paths:
         - Allowed roles: Citizen.
         - Ownership: Only reports where `reporter_id` is the caller (anonymous ones included).
         - Enforced on the backend; the frontend is never trusted (NFR-007).
+
+        **Query parsing**
+        - The raw-query rules in the shared `ReportStatusFilter` parameter apply to every query parameter on this operation.
       x-required-roles:
         - Citizen
       x-required-permissions: []
@@ -2830,12 +2843,18 @@ paths:
                       $ref: "#/components/schemas/CitizenReportSummary"
                   meta:
                     $ref: "#/components/schemas/PageMeta"
+              examples:
+                ownReports:
+                  summary: The citizen tracks their anonymous report
+                  value: {"data": [{"id": "0b9f2c4a-6d1e-4a77-8a52-2a3f9d6c1e10", "source": "manual", "report_type": {"id": 1, "category": "الطوارئ المدنية", "name": "حريق"}, "status": "received", "created_at": "2026-12-08T10:00:00Z", "is_anonymous": true}], "meta": {"page": 1, "per_page": 25, "total": 1}}
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/S3ReportQueryBadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/S3CitizenReportQueryValidationFailed"
         "500":
           $ref: "#/components/responses/InternalError"
   /me/reports/sos:
@@ -2935,6 +2954,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CitizenReport"
+              examples:
+                anonymous:
+                  summary: Anonymous report detail
+                  value: {"id": "0b9f2c4a-6d1e-4a77-8a52-2a3f9d6c1e10", "source": "manual", "report_type": {"id": 1, "category": "الطوارئ المدنية", "name": "حريق"}, "status": "received", "created_at": "2026-12-08T10:00:00Z", "is_anonymous": true, "description": "Smoke visible at the incident location.", "location": {"latitude": 33.5138, "longitude": 36.2765}, "severity": null, "timeline": [{"status": "received", "changed_at": "2026-12-08T10:00:00Z"}], "attachments": []}
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3308,6 +3331,9 @@ paths:
 
         **Privacy**
         - Uses `OperationsReportSummary`; anonymous reports return `ReporterAnonymous` and no identity-bearing field anywhere.
+
+        **Query parsing**
+        - The raw-query rules in the shared `ReportStatusFilter` parameter apply to every query parameter on this operation.
       x-required-roles:
         - Dispatcher
       x-required-permissions:
@@ -3365,7 +3391,11 @@ paths:
           name: created_from
           in: query
           required: false
-          description: Created at or after.
+          description: |-
+            Inclusive lower bound. Use a real RFC3339 calendar instant with an explicit Z or numeric
+            offset and at most six fractional digits. Normalize to UTC before comparing. A leap-second
+            value is rejected instead of normalized. An invalid lower bound returns 422 with errors.created_from.
+            If the UTC lower bound exceeds the upper bound, return 422 with errors.created_to.
           schema:
             type: string
             format: date-time
@@ -3373,7 +3403,11 @@ paths:
           name: created_to
           in: query
           required: false
-          description: Created at or before.
+          description: |-
+            Inclusive upper bound. Use a real RFC3339 calendar instant with an explicit Z or numeric
+            offset and at most six fractional digits. Normalize to UTC before comparing. A leap-second
+            value is rejected instead of normalized. An invalid upper bound or a reversed UTC range
+            returns 422 with errors.created_to. Equal UTC bounds are allowed.
           schema:
             type: string
             format: date-time
@@ -3407,37 +3441,18 @@ paths:
                       $ref: "#/components/schemas/OperationsReportSummary"
                   meta:
                     $ref: "#/components/schemas/PageMeta"
-              example:
-                data:
-                  - id: 0b9f2c4a-6d1e-4a77-8a52-2a3f9d6c1e10
-                    source: manual
-                    report_type:
-                      id: 3
-                      category: الطوارئ المدنية
-                      name: حريق
-                    reporter:
-                      is_anonymous: true
-                      display_name: Anonymous Reporter
-                    severity: high
-                    priority_score: 82.5
-                    status: received
-                    administrative_area: Damascus
-                    location:
-                      latitude: 33.5138
-                      longitude: 36.2765
-                    location_text: Near the central market
-                    waiting_seconds: 120
-                    created_at: "2026-11-14T10:00:00Z"
-                meta:
-                  page: 1
-                  per_page: 25
-                  total: 1
+              examples:
+                queue:
+                  summary: queue
+                  value: {"data": [{"id": "0b9f2c4a-6d1e-4a77-8a52-2a3f9d6c1e10", "source": "manual", "report_type": {"id": 1, "category": "الطوارئ المدنية", "name": "حريق"}, "status": "received", "created_at": "2026-12-08T10:00:00Z", "severity": null, "priority_score": null, "administrative_area": null, "location": {"latitude": 33.5138, "longitude": 36.2765}, "reporter": {"is_anonymous": true, "display_name": "Anonymous Reporter"}}, {"id": "cb28e220-0fe1-4c62-9f2e-3bb4db2a912d", "source": "manual", "report_type": {"id": 1, "category": "الطوارئ المدنية", "name": "حريق"}, "status": "received", "created_at": "2026-12-08T10:00:00Z", "severity": null, "priority_score": null, "administrative_area": null, "location": {"latitude": 33.5138, "longitude": 36.2765}, "reporter": {"is_anonymous": false, "display_name": "Sample Reporter", "phone": null}}], "meta": {"page": 1, "per_page": 25, "total": 2}}
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/S3ReportQueryBadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/S3OperationsReportQueryValidationFailed"
         "500":
           $ref: "#/components/responses/InternalError"
   /operations/reports/map:
@@ -3457,6 +3472,9 @@ paths:
 
         **Privacy**
         - No reporter data of any kind.
+
+        **Query parsing**
+        - The raw-query rules in the shared `ReportStatusFilter` parameter apply to every query parameter on this operation.
       x-required-roles:
         - Dispatcher
       x-required-permissions:
@@ -3498,12 +3516,18 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/MapReportPoint"
+              examples:
+                mapPoints:
+                  summary: mapPoints
+                  value: {"data": [{"id": "0b9f2c4a-6d1e-4a77-8a52-2a3f9d6c1e10", "report_type": {"id": 1, "category": "الطوارئ المدنية", "name": "حريق"}, "severity": null, "status": "received", "location": {"latitude": 33.5138, "longitude": 36.2765}}]}
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/S3ReportQueryBadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/S3OperationsReportQueryValidationFailed"
         "500":
           $ref: "#/components/responses/InternalError"
   /operations/reports/{reportId}:
@@ -3547,12 +3571,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OperationsReport"
-              example:
-                id: 0b9f2c4a-6d1e-4a77-8a52-2a3f9d6c1e10
-                reporter:
-                  is_anonymous: true
-                  display_name: Anonymous Reporter
-                status: received
+              examples:
+                anonymous:
+                  summary: anonymous
+                  value: {"id": "0b9f2c4a-6d1e-4a77-8a52-2a3f9d6c1e10", "source": "manual", "report_type": {"id": 1, "category": "الطوارئ المدنية", "name": "حريق"}, "status": "received", "created_at": "2026-12-08T10:00:00Z", "severity": null, "priority_score": null, "administrative_area": null, "location": {"latitude": 33.5138, "longitude": 36.2765}, "reporter": {"is_anonymous": true, "display_name": "Anonymous Reporter"}, "description": "Smoke visible at the incident location.", "timeline": [{"status": "received", "changed_at": "2026-12-08T10:00:00Z", "changed_by_role": "system"}], "attachments": []}
+                identified:
+                  summary: identified
+                  value: {"id": "cb28e220-0fe1-4c62-9f2e-3bb4db2a912d", "source": "manual", "report_type": {"id": 1, "category": "الطوارئ المدنية", "name": "حريق"}, "status": "received", "created_at": "2026-12-08T10:00:00Z", "severity": null, "priority_score": null, "administrative_area": null, "location": {"latitude": 33.5138, "longitude": 36.2765}, "reporter": {"is_anonymous": false, "display_name": "Sample Reporter", "phone": null}, "description": "Smoke visible at the incident location.", "timeline": [{"status": "received", "changed_at": "2026-12-08T10:00:00Z", "changed_by_role": "system"}], "attachments": []}
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4427,13 +4452,46 @@ components:
     ReportStatusFilter:
       name: status
       in: query
-      description: Filter by `reports.current_status`. Repeat or comma-separate for several values.
+      description: |-
+        The raw-query rules apply to GET /me/reports, GET /operations/reports and GET /operations/reports/map.
+
+        Parse repeated status keys from the original QUERY_STRING before using PHP's normalized query representation.
+        For a nonempty query, split on literal & and then at the first literal = in each pair. Require nonempty
+        parameter names. Form-decode each name and value exactly once (+ is space, and %HH is a byte). Validate UTF-8
+        and reject control characters. Bare keys, malformed escapes, invalid UTF-8, control characters, empty names or
+        pairs, bracket or nested keys, and repeated singleton keys return 400 malformed_request. Unsupported but
+        otherwise well-formed filter keys return 422 validation_failed with an error for the affected field.
+        A 4,096-byte raw-query cap is proposed and requires explicit owner approval after checking upstream proxy
+        and PHP request-line limits. This contract proposal does not enforce the cap or implement the parser.
+
+        Comma-separated status values are canonical for generated clients. The server also accepts repeated status
+        keys and mixed repeated/comma forms. Once decoded, split comma-separated values, expand aliases, merge and
+        deduplicate in actual ReportStatus enum order. The open alias expands to received, under_review, assigned,
+        en_route, on_site and mission_completed. open,closed selects all seven enum values. open is query-only and
+        must never be stored in the database or used in response status enums. An omitted status applies no status
+        filter. Empty values or empty list items and unknown status values return 422 with errors.status.
       style: form
       explode: false
       schema:
         type: array
         items:
-          $ref: "#/components/schemas/ReportStatus"
+          oneOf:
+            - $ref: "#/components/schemas/ReportStatus"
+            - type: string
+              const: open
+      examples:
+        commaSeparated:
+          summary: Canonical generated-client form
+          description: 'Raw query: `status=assigned,received`. Normalized selection: received, assigned.'
+          value: [assigned, received]
+        repeated:
+          summary: Repeated keys accepted by the server
+          description: 'Raw query: `status=assigned&status=received&status=assigned`. The value shows the equivalent canonical array.'
+          value: [received, assigned]
+        mixed:
+          summary: Mixed repetition and comma separation accepted by the server
+          description: 'Raw query: `status=open,received&status=closed,assigned`. The value shows the equivalent canonical array.'
+          value: [open, closed]
   headers:
     RetryAfter:
       description: Seconds to wait before retrying.
@@ -4497,6 +4555,67 @@ components:
           example:
             code: invalid_state_transition
             message: Report cannot move from 'received' to 'assigned'.
+            request_id: req_01
+    S3ReportQueryBadRequest:
+      description: Malformed S3 report query structure or encoding.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            malformedPercentEscape:
+              summary: "Raw query: status=%ZZ"
+              value: {"code": "malformed_request", "message": "Malformed query string.", "request_id": "req_s3_query"}
+    S3CitizenReportQueryValidationFailed:
+      description: Well-formed citizen report query with invalid filters.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+          examples:
+            unknownStatus:
+              summary: "Raw query: status=unknown"
+              value: {"code": "validation_failed", "message": "Invalid query filter.", "request_id": "req_s3_query", "errors": {"status": ["Unknown report status."]}}
+            emptyStatus:
+              summary: "Raw query: status="
+              value: {"code": "validation_failed", "message": "Invalid query filter.", "request_id": "req_s3_query", "errors": {"status": ["Status cannot be empty."]}}
+            unsupportedFilter:
+              summary: "Raw query: unexpected_filter=value"
+              value: {"code": "validation_failed", "message": "Invalid query filter.", "request_id": "req_s3_query", "errors": {"unexpected_filter": ["This filter is not supported."]}}
+    S3OperationsReportQueryValidationFailed:
+      description: Well-formed operations report query with invalid filters or UTC date bounds.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+          examples:
+            unknownStatus:
+              summary: "Raw query: status=unknown"
+              value: {"code": "validation_failed", "message": "Invalid query filter.", "request_id": "req_s3_query", "errors": {"status": ["Unknown report status."]}}
+            emptyStatus:
+              summary: "Raw query: status="
+              value: {"code": "validation_failed", "message": "Invalid query filter.", "request_id": "req_s3_query", "errors": {"status": ["Status cannot be empty."]}}
+            unsupportedFilter:
+              summary: "Raw query: unexpected_filter=value"
+              value: {"code": "validation_failed", "message": "Invalid query filter.", "request_id": "req_s3_query", "errors": {"unexpected_filter": ["This filter is not supported."]}}
+            invalidLowerDate:
+              summary: "Raw query: created_from=2026-02-30T00:00:00Z"
+              value: {"code": "validation_failed", "message": "Invalid query filter.", "request_id": "req_s3_query", "errors": {"created_from": ["Use a valid RFC3339 calendar instant."]}}
+            invalidUpperDate:
+              summary: "Raw query: created_to=2026-12-08T23:59:60Z"
+              value: {"code": "validation_failed", "message": "Invalid query filter.", "request_id": "req_s3_query", "errors": {"created_to": ["Use a valid RFC3339 calendar instant without a leap second."]}}
+            reversedDateRange:
+              summary: "Raw query: created_from=2026-12-09T00:00:00Z&created_to=2026-12-08T00:00:00Z"
+              value: {"code": "validation_failed", "message": "Invalid query filter.", "request_id": "req_s3_query", "errors": {"created_to": ["The UTC upper bound must be at or after the lower bound."]}}
+    PayloadTooLarge:
+      description: Manual report multipart body exceeds 264241152 bytes (252 MiB), including its envelope.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: payload_too_large
+            message: The report upload exceeds the allowed request size.
             request_id: req_01
     ValidationFailed:
       description: 422 - Field-level validation failed.
@@ -4832,8 +4951,7 @@ components:
       description: |
         Attachment metadata. The internal storage reference (`file_url`) is never returned; `download_url`
         is a short-lived signed URL. No uploader information is included (ERD has none) so attachments
-        cannot reveal an anonymous reporter. Servers SHOULD strip embedded metadata (EXIF/GPS) from
-        uploads of anonymous reports (D-23).
+        cannot reveal an anonymous reporter. Servers strip embedded EXIF/GPS metadata from every processed image (D-23).
       required:
         - id
         - file_type
@@ -5339,14 +5457,47 @@ components:
           type: string
           maxLength: 255
         is_anonymous:
-          type: boolean
-          default: false
-        attachments:
+          description: Optional JSON Boolean. The server must use false when the field is omitted.
+          allOf:
+            - type: boolean
+              default: false
+    CreateManualReportMultipartRequest:
+      type: object
+      description: |-
+        Multipart body limit is 252 MiB (264241152 bytes), including form fields, part headers and boundaries. Above the body limit, return 413 payload_too_large. At most five attachments are accepted, independently of category mix. Validate the actual format. Image cap is 10 MiB for input and output, video cap is 50 MiB and audio cap is 5 MiB. Audio playable duration is at most 60 seconds without rounding. Reject unsupported, animated or corrupt image input. Strip image EXIF/GPS, correct orientation and preserve dimensions without resizing or reducing image quality. File validation errors are 422 under attachments or attachments.N.
+      required:
+        - report_type_id
+        - description
+      additionalProperties: false
+      properties:
+        report_type_id:
+          type: integer
+        description:
+          type: string
+          minLength: 1
+        "location[latitude]":
+          $ref: "#/components/schemas/GeoPoint/properties/latitude"
+        "location[longitude]":
+          $ref: "#/components/schemas/GeoPoint/properties/longitude"
+        location_text:
+          type: string
+          maxLength: 255
+        is_anonymous:
+          description: Optional multipart field. The server must treat an omitted part the same as "0" and use false.
+          allOf:
+            - type: string
+              enum: ["0", "1"]
+              default: "0"
+        "attachments[]":
           type: array
-          description: Image/video/short audio files (multipart only). Count and size limits are pending approval (D-24).
+          maxItems: 5
+          description: Repeat the attachments[] part for supported JPEG, PNG, WebP, MP4, M4A, MP3 or WAV files.
           items:
             type: string
             format: binary
+      dependentRequired:
+        "location[latitude]": ["location[longitude]"]
+        "location[longitude]": ["location[latitude]"]
     CreateSosRequest:
       type: object
       additionalProperties: false
@@ -5578,8 +5729,6 @@ components:
       oneOf:
         - $ref: "#/components/schemas/ReporterIdentified"
         - $ref: "#/components/schemas/ReporterAnonymous"
-      discriminator:
-        propertyName: is_anonymous
     FieldReporter:
       oneOf:
         - type: object

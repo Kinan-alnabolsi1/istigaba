@@ -1158,12 +1158,15 @@ export interface paths {
          *     - Allowed roles: Citizen.
          *     - Ownership: Only reports where `reporter_id` is the caller (anonymous ones included).
          *     - Enforced on the backend; the frontend is never trusted (NFR-007).
+         *
+         *     **Query parsing**
+         *     - The raw-query rules in the shared `ReportStatusFilter` parameter apply to every query parameter on this operation.
          */
         get: operations["listMyReports"];
         put?: never;
         /**
          * [FR-007, FR-008, FR-009] Create a manual report
-         * @description Creates a report with `source = manual`, `current_status = received`, `reporter_id` = caller, plus the first `report_timeline` row (changed_by null = system). The report type must not be the SOS type (422 `sos_type_not_allowed`, D-25). `is_anonymous = true` hides identity from operators and field units only; the caller still tracks and chats about the report. Attachments (images, video, short voice note) are stored as `report_attachments`; the manual voice note is a normal attachment and is NOT subject to the AI-voice deletion rule. The report and its first timeline row are created in one transaction and the `report.created` real-time event is emitted after commit.
+         * @description Creates a report with `source = manual`, `current_status = received`, `reporter_id` = caller, plus the first `report_timeline` row (changed_by null = system). The report type must not be the SOS type (422 `sos_type_not_allowed`, D-25). `is_anonymous = true` hides identity from operators and field units only; the caller still tracks and chats about the report. Attachments (images, video, short voice note) are stored as `report_attachments`; the manual voice note is a normal attachment and is NOT subject to the AI-voice deletion rule. The report and its first timeline row are created in one transaction and the internal `report.created` event is emitted after commit. Broadcasting starts in S6. Clients must not automatically replay this POST. If the outcome is uncertain, check My Reports before submitting again (S3 manual reporting exception to D-10).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1171,7 +1174,7 @@ export interface paths {
          *     - Enforced on the backend; the frontend is never trusted (NFR-007).
          *
          *     **Privacy**
-         *     - Uploads are validated by real MIME type and size; limits are pending approval (D-24).
+         *     - Validate actual media formats. Strip EXIF/GPS from every accepted image (D-23). D-24 limits are documented on the multipart schema.
          */
         post: operations["createManualReport"];
         delete?: never;
@@ -1378,6 +1381,9 @@ export interface paths {
          *
          *     **Privacy**
          *     - Uses `OperationsReportSummary`; anonymous reports return `ReporterAnonymous` and no identity-bearing field anywhere.
+         *
+         *     **Query parsing**
+         *     - The raw-query rules in the shared `ReportStatusFilter` parameter apply to every query parameter on this operation.
          */
         get: operations["listOperationsReports"];
         put?: never;
@@ -1407,6 +1413,9 @@ export interface paths {
          *
          *     **Privacy**
          *     - No reporter data of any kind.
+         *
+         *     **Query parsing**
+         *     - The raw-query rules in the shared `ReportStatusFilter` parameter apply to every query parameter on this operation.
          */
         get: operations["getOperationsMapReports"];
         put?: never;
@@ -1872,8 +1881,7 @@ export interface components {
         /**
          * @description Attachment metadata. The internal storage reference (`file_url`) is never returned; `download_url`
          *     is a short-lived signed URL. No uploader information is included (ERD has none) so attachments
-         *     cannot reveal an anonymous reporter. Servers SHOULD strip embedded metadata (EXIF/GPS) from
-         *     uploads of anonymous reports (D-23).
+         *     cannot reveal an anonymous reporter. Servers strip embedded EXIF/GPS metadata from every processed image (D-23).
          */
         AttachmentOut: {
             /** Format: uuid */
@@ -2078,10 +2086,20 @@ export interface components {
             description: string;
             location?: components["schemas"]["GeoPoint"];
             location_text?: string;
-            /** @default false */
-            is_anonymous: boolean;
-            /** @description Image/video/short audio files (multipart only). Count and size limits are pending approval (D-24). */
-            attachments?: string[];
+            /** @description Optional JSON Boolean. The server must use false when the field is omitted. */
+            is_anonymous?: boolean;
+        };
+        /** @description Multipart body limit is 252 MiB (264241152 bytes), including form fields, part headers and boundaries. Above the body limit, return 413 payload_too_large. At most five attachments are accepted, independently of category mix. Validate the actual format. Image cap is 10 MiB for input and output, video cap is 50 MiB and audio cap is 5 MiB. Audio playable duration is at most 60 seconds without rounding. Reject unsupported, animated or corrupt image input. Strip image EXIF/GPS, correct orientation and preserve dimensions without resizing or reducing image quality. File validation errors are 422 under attachments or attachments.N. */
+        CreateManualReportMultipartRequest: {
+            report_type_id: number;
+            description: string;
+            "location[latitude]"?: components["schemas"]["GeoPoint"]["latitude"];
+            "location[longitude]"?: components["schemas"]["GeoPoint"]["longitude"];
+            location_text?: string;
+            /** @description Optional multipart field. The server must treat an omitted part the same as "0" and use false. */
+            is_anonymous?: "0" | "1";
+            /** @description Repeat the attachments[] part for supported JPEG, PNG, WebP, MP4, M4A, MP3 or WAV files. */
+            "attachments[]"?: string[];
         };
         /**
          * @description Sent only after the client-side cancellation countdown expires. `is_anonymous` is NOT accepted:
@@ -2172,11 +2190,8 @@ export interface components {
         };
         /** @description Reporter shown to a Dispatcher for a NON-anonymous report. Email and internal ids are never included. */
         ReporterIdentified: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            is_anonymous: "ReporterIdentified";
+            /** @constant */
+            is_anonymous: false;
             display_name: string;
             phone?: string | null;
         };
@@ -2185,11 +2200,8 @@ export interface components {
          *     It is fixed: no id, name, phone, email, or link is ever added to it.
          */
         ReporterAnonymous: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            is_anonymous: "ReporterAnonymous";
+            /** @constant */
+            is_anonymous: true;
             /** @constant */
             display_name: "Anonymous Reporter";
         };
@@ -2637,6 +2649,49 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description Malformed S3 report query structure or encoding. */
+        S3ReportQueryBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Well-formed citizen report query with invalid filters. */
+        S3CitizenReportQueryValidationFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ValidationError"];
+            };
+        };
+        /** @description Well-formed operations report query with invalid filters or UTC date bounds. */
+        S3OperationsReportQueryValidationFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ValidationError"];
+            };
+        };
+        /** @description Manual report multipart body exceeds 264241152 bytes (252 MiB), including its envelope. */
+        PayloadTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "code": "payload_too_large",
+                 *       "message": "The report upload exceeds the allowed request size.",
+                 *       "request_id": "req_01"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description 422 - Field-level validation failed. */
         ValidationFailed: {
             headers: {
@@ -2792,8 +2847,26 @@ export interface components {
         FromParam: string;
         /** @description Inclusive upper bound (UTC). */
         ToParam: string;
-        /** @description Filter by `reports.current_status`. Repeat or comma-separate for several values. */
-        ReportStatusFilter: components["schemas"]["ReportStatus"][];
+        /**
+         * @description The raw-query rules apply to GET /me/reports, GET /operations/reports and GET /operations/reports/map.
+         *
+         *     Parse repeated status keys from the original QUERY_STRING before using PHP's normalized query representation.
+         *     For a nonempty query, split on literal & and then at the first literal = in each pair. Require nonempty
+         *     parameter names. Form-decode each name and value exactly once (+ is space, and %HH is a byte). Validate UTF-8
+         *     and reject control characters. Bare keys, malformed escapes, invalid UTF-8, control characters, empty names or
+         *     pairs, bracket or nested keys, and repeated singleton keys return 400 malformed_request. Unsupported but
+         *     otherwise well-formed filter keys return 422 validation_failed with an error for the affected field.
+         *     A 4,096-byte raw-query cap is proposed and requires explicit owner approval after checking upstream proxy
+         *     and PHP request-line limits. This contract proposal does not enforce the cap or implement the parser.
+         *
+         *     Comma-separated status values are canonical for generated clients. The server also accepts repeated status
+         *     keys and mixed repeated/comma forms. Once decoded, split comma-separated values, expand aliases, merge and
+         *     deduplicate in actual ReportStatus enum order. The open alias expands to received, under_review, assigned,
+         *     en_route, on_site and mission_completed. open,closed selects all seven enum values. open is query-only and
+         *     must never be stored in the database or used in response status enums. An omitted status applies no status
+         *     filter. Empty values or empty list items and unknown status values return 422 with errors.status.
+         */
+        ReportStatusFilter: (components["schemas"]["ReportStatus"] | "open")[];
     };
     requestBodies: never;
     headers: {
@@ -4215,7 +4288,25 @@ export interface operations {
     listMyReports: {
         parameters: {
             query?: {
-                /** @description Filter by `reports.current_status`. Repeat or comma-separate for several values. */
+                /**
+                 * @description The raw-query rules apply to GET /me/reports, GET /operations/reports and GET /operations/reports/map.
+                 *
+                 *     Parse repeated status keys from the original QUERY_STRING before using PHP's normalized query representation.
+                 *     For a nonempty query, split on literal & and then at the first literal = in each pair. Require nonempty
+                 *     parameter names. Form-decode each name and value exactly once (+ is space, and %HH is a byte). Validate UTF-8
+                 *     and reject control characters. Bare keys, malformed escapes, invalid UTF-8, control characters, empty names or
+                 *     pairs, bracket or nested keys, and repeated singleton keys return 400 malformed_request. Unsupported but
+                 *     otherwise well-formed filter keys return 422 validation_failed with an error for the affected field.
+                 *     A 4,096-byte raw-query cap is proposed and requires explicit owner approval after checking upstream proxy
+                 *     and PHP request-line limits. This contract proposal does not enforce the cap or implement the parser.
+                 *
+                 *     Comma-separated status values are canonical for generated clients. The server also accepts repeated status
+                 *     keys and mixed repeated/comma forms. Once decoded, split comma-separated values, expand aliases, merge and
+                 *     deduplicate in actual ReportStatus enum order. The open alias expands to received, under_review, assigned,
+                 *     en_route, on_site and mission_completed. open,closed selects all seven enum values. open is query-only and
+                 *     must never be stored in the database or used in response status enums. An omitted status applies no status
+                 *     filter. Empty values or empty list items and unknown status values return 422 with errors.status.
+                 */
                 status?: components["parameters"]["ReportStatusFilter"];
                 /** @description Filter by source. */
                 source?: components["schemas"]["ReportSource"];
@@ -4244,9 +4335,10 @@ export interface operations {
                     };
                 };
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["S3ReportQueryBadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["S3CitizenReportQueryValidationFailed"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -4260,7 +4352,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateManualReportRequest"];
-                "multipart/form-data": components["schemas"]["CreateManualReportRequest"];
+                "multipart/form-data": components["schemas"]["CreateManualReportMultipartRequest"];
             };
         };
         responses: {
@@ -4276,6 +4368,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
@@ -4554,7 +4647,25 @@ export interface operations {
     listOperationsReports: {
         parameters: {
             query?: {
-                /** @description Filter by `reports.current_status`. Repeat or comma-separate for several values. */
+                /**
+                 * @description The raw-query rules apply to GET /me/reports, GET /operations/reports and GET /operations/reports/map.
+                 *
+                 *     Parse repeated status keys from the original QUERY_STRING before using PHP's normalized query representation.
+                 *     For a nonempty query, split on literal & and then at the first literal = in each pair. Require nonempty
+                 *     parameter names. Form-decode each name and value exactly once (+ is space, and %HH is a byte). Validate UTF-8
+                 *     and reject control characters. Bare keys, malformed escapes, invalid UTF-8, control characters, empty names or
+                 *     pairs, bracket or nested keys, and repeated singleton keys return 400 malformed_request. Unsupported but
+                 *     otherwise well-formed filter keys return 422 validation_failed with an error for the affected field.
+                 *     A 4,096-byte raw-query cap is proposed and requires explicit owner approval after checking upstream proxy
+                 *     and PHP request-line limits. This contract proposal does not enforce the cap or implement the parser.
+                 *
+                 *     Comma-separated status values are canonical for generated clients. The server also accepts repeated status
+                 *     keys and mixed repeated/comma forms. Once decoded, split comma-separated values, expand aliases, merge and
+                 *     deduplicate in actual ReportStatus enum order. The open alias expands to received, under_review, assigned,
+                 *     en_route, on_site and mission_completed. open,closed selects all seven enum values. open is query-only and
+                 *     must never be stored in the database or used in response status enums. An omitted status applies no status
+                 *     filter. Empty values or empty list items and unknown status values return 422 with errors.status.
+                 */
                 status?: components["parameters"]["ReportStatusFilter"];
                 /** @description Filter by exact type. */
                 report_type_id?: number;
@@ -4566,9 +4677,19 @@ export interface operations {
                 source?: components["schemas"]["ReportSource"];
                 /** @description Filter by administrative area. */
                 administrative_area?: string;
-                /** @description Created at or after. */
+                /**
+                 * @description Inclusive lower bound. Use a real RFC3339 calendar instant with an explicit Z or numeric
+                 *     offset and at most six fractional digits. Normalize to UTC before comparing. A leap-second
+                 *     value is rejected instead of normalized. An invalid lower bound returns 422 with errors.created_from.
+                 *     If the UTC lower bound exceeds the upper bound, return 422 with errors.created_to.
+                 */
                 created_from?: string;
-                /** @description Created at or before. */
+                /**
+                 * @description Inclusive upper bound. Use a real RFC3339 calendar instant with an explicit Z or numeric
+                 *     offset and at most six fractional digits. Normalize to UTC before comparing. A leap-second
+                 *     value is rejected instead of normalized. An invalid upper bound or a reversed UTC range
+                 *     returns 422 with errors.created_to. Equal UTC bounds are allowed.
+                 */
                 created_to?: string;
                 /** @description Sort order. */
                 sort?: "priority" | "created_at" | "-created_at";
@@ -4589,57 +4710,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "data": [
-                     *         {
-                     *           "id": "0b9f2c4a-6d1e-4a77-8a52-2a3f9d6c1e10",
-                     *           "source": "manual",
-                     *           "report_type": {
-                     *             "id": 3,
-                     *             "category": "الطوارئ المدنية",
-                     *             "name": "حريق"
-                     *           },
-                     *           "reporter": {
-                     *             "is_anonymous": true,
-                     *             "display_name": "Anonymous Reporter"
-                     *           },
-                     *           "severity": "high",
-                     *           "priority_score": 82.5,
-                     *           "status": "received",
-                     *           "administrative_area": "Damascus",
-                     *           "location": {
-                     *             "latitude": 33.5138,
-                     *             "longitude": 36.2765
-                     *           },
-                     *           "location_text": "Near the central market",
-                     *           "waiting_seconds": 120,
-                     *           "created_at": "2026-11-14T10:00:00Z"
-                     *         }
-                     *       ],
-                     *       "meta": {
-                     *         "page": 1,
-                     *         "per_page": 25,
-                     *         "total": 1
-                     *       }
-                     *     }
-                     */
                     "application/json": {
                         data: components["schemas"]["OperationsReportSummary"][];
                         meta: components["schemas"]["PageMeta"];
                     };
                 };
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["S3ReportQueryBadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["S3OperationsReportQueryValidationFailed"];
             500: components["responses"]["InternalError"];
         };
     };
     getOperationsMapReports: {
         parameters: {
             query?: {
-                /** @description Filter by `reports.current_status`. Repeat or comma-separate for several values. */
+                /**
+                 * @description The raw-query rules apply to GET /me/reports, GET /operations/reports and GET /operations/reports/map.
+                 *
+                 *     Parse repeated status keys from the original QUERY_STRING before using PHP's normalized query representation.
+                 *     For a nonempty query, split on literal & and then at the first literal = in each pair. Require nonempty
+                 *     parameter names. Form-decode each name and value exactly once (+ is space, and %HH is a byte). Validate UTF-8
+                 *     and reject control characters. Bare keys, malformed escapes, invalid UTF-8, control characters, empty names or
+                 *     pairs, bracket or nested keys, and repeated singleton keys return 400 malformed_request. Unsupported but
+                 *     otherwise well-formed filter keys return 422 validation_failed with an error for the affected field.
+                 *     A 4,096-byte raw-query cap is proposed and requires explicit owner approval after checking upstream proxy
+                 *     and PHP request-line limits. This contract proposal does not enforce the cap or implement the parser.
+                 *
+                 *     Comma-separated status values are canonical for generated clients. The server also accepts repeated status
+                 *     keys and mixed repeated/comma forms. Once decoded, split comma-separated values, expand aliases, merge and
+                 *     deduplicate in actual ReportStatus enum order. The open alias expands to received, under_review, assigned,
+                 *     en_route, on_site and mission_completed. open,closed selects all seven enum values. open is query-only and
+                 *     must never be stored in the database or used in response status enums. An omitted status applies no status
+                 *     filter. Empty values or empty list items and unknown status values return 422 with errors.status.
+                 */
                 status?: components["parameters"]["ReportStatusFilter"];
                 /** @description Filter by exact type. */
                 report_type_id?: number;
@@ -4651,9 +4756,19 @@ export interface operations {
                 source?: components["schemas"]["ReportSource"];
                 /** @description Filter by administrative area. */
                 administrative_area?: string;
-                /** @description Created at or after. */
+                /**
+                 * @description Inclusive lower bound. Use a real RFC3339 calendar instant with an explicit Z or numeric
+                 *     offset and at most six fractional digits. Normalize to UTC before comparing. A leap-second
+                 *     value is rejected instead of normalized. An invalid lower bound returns 422 with errors.created_from.
+                 *     If the UTC lower bound exceeds the upper bound, return 422 with errors.created_to.
+                 */
                 created_from?: string;
-                /** @description Created at or before. */
+                /**
+                 * @description Inclusive upper bound. Use a real RFC3339 calendar instant with an explicit Z or numeric
+                 *     offset and at most six fractional digits. Normalize to UTC before comparing. A leap-second
+                 *     value is rejected instead of normalized. An invalid upper bound or a reversed UTC range
+                 *     returns 422 with errors.created_to. Equal UTC bounds are allowed.
+                 */
                 created_to?: string;
                 /** @description min_lon,min_lat,max_lon,max_lat. */
                 bbox?: string;
@@ -4675,9 +4790,10 @@ export interface operations {
                     };
                 };
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["S3ReportQueryBadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["S3OperationsReportQueryValidationFailed"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -4698,16 +4814,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "id": "0b9f2c4a-6d1e-4a77-8a52-2a3f9d6c1e10",
-                     *       "reporter": {
-                     *         "is_anonymous": true,
-                     *         "display_name": "Anonymous Reporter"
-                     *       },
-                     *       "status": "received"
-                     *     }
-                     */
                     "application/json": components["schemas"]["OperationsReport"];
                 };
             };
