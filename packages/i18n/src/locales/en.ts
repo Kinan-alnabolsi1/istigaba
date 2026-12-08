@@ -31,6 +31,7 @@ export const en = {
     forbidden: 'You do not have permission to do this.',
     not_found: 'The requested item was not found.',
     invalid_state_transition: 'This action is not allowed in the current state.',
+    payload_too_large: 'The report upload exceeds the allowed request size.',
     validation_failed: 'Please check the highlighted fields.',
     rate_limited: 'Too many requests. Please try again shortly.',
     internal_error: 'Something went wrong. Please try again later.',

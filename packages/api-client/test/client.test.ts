@@ -1,6 +1,6 @@
 import MockAdapter from 'axios-mock-adapter';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createApiClient, type ApiClientOptions } from '../src';
+import { ApiError, createApiClient, isApiErrorCode, type ApiClientOptions } from '../src';
 
 const BASE = 'http://api.test/api/v1';
 
@@ -136,6 +136,25 @@ describe('S0 api-client error normalisation', () => {
       message: 'msg',
       request_id: 'req-9',
     });
+  });
+
+  it('FR-007 preserves a catalogued report upload 413 without replay', async () => {
+    const { client, mock, refresh } = setup();
+    const body = {
+      code: 'payload_too_large',
+      message: 'The report upload exceeds the allowed request size.',
+      request_id: 'req_01',
+    };
+    mock.onPost('/me/reports').reply(413, body);
+
+    await expect(client.http.post('/me/reports', {})).rejects.toMatchObject({
+      status: 413,
+      ...body,
+      errors: undefined,
+    });
+    expect(isApiErrorCode(body.code)).toBe(true);
+    expect(mock.history.post).toHaveLength(1);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('S0 keeps field errors on 422', async () => {

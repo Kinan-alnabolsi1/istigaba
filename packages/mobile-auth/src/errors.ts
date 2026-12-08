@@ -42,6 +42,7 @@ const FIELD_FOR_CODE = {
   forbidden: null,
   not_found: null,
   invalid_state_transition: null,
+  payload_too_large: null,
   validation_failed: null,
   rate_limited: null,
   internal_error: null,

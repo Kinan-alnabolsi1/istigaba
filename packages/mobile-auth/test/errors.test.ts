@@ -31,6 +31,13 @@ describe('toFormErrors (official S1 codes, docs/plans/S1.md)', () => {
     expect(result.form).toEqual({ key: 'errors:validation_failed' });
   });
 
+  it('FR-007 maps report upload 413 to the localized form message', () => {
+    expect(toFormErrors(httpError(413, 'payload_too_large'), 'other')).toEqual({
+      fields: {},
+      form: { key: 'errors:payload_too_large' },
+    });
+  });
+
   it('FR-002 maps 401 invalid_credentials and 403 account_deactivated on login', () => {
     expect(toFormErrors(httpError(401, 'invalid_credentials'), 'login').form).toEqual({
       key: 'errors:invalid_credentials',

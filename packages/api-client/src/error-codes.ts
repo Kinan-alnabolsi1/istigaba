@@ -10,6 +10,7 @@ export const CONTRACT_ERROR_CODES = [
   'forbidden',
   'not_found',
   'invalid_state_transition',
+  'payload_too_large',
   'validation_failed',
   'rate_limited',
   'internal_error',
