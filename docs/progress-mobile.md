@@ -2207,3 +2207,82 @@ Voice/report suites 66/66, including "FR-007 413 payload_too_large shows the loc
 - Owner reply: "Approve as recommended". `docs/plans/S8-mobile.md` is **approved with the recommended answers to Q1–Q17**, recorded in its §19.3 "Owner decisions".
 - S8-G1..G9 are approved to be sent to Track A; they are still open (no answer recorded).
 - Status: **Approved — implementation not started.** P0 starts only on a separate instruction. S6 and S7 unchanged.
+
+## 2026-12-08 — S8 mobile P0 + P1: AI draft API, checked audio delete, home AI card and assistant shell (FR-013..FR-018, FR-009, NFR-011, NFR-014, NFR-015, NFR-020, NFR-022) — Done on Jest + Prism (uncommitted)
+
+### Before the change
+
+- `git fetch`: nothing new. `main` = `origin/main` = `fdbc332846ac19f6b5b5a3166dfad996633f61fe`, 0 ahead / 0 behind, clean tree.
+- The SessionStart notice names the same 4 Track A commits (`4f9c096`, `06a7b04`, `235ec08`, `14bb589`) already analysed by `/sync-track-a` in the S3 A02 session. No new Track A commit, so no rerun. Baseline stays `6993f90`.
+- CI on `fdbc332`: run `48110280295` (CI, push) `completed / success`; all 4 jobs green (Secret scan, JS, API, AI service). It was still running at the start of the session and finished green during it.
+- Scope: `docs/plans/S8-mobile.md` §8 (P0) and §9 (P1) only, with the owner decisions in §19.3.
+
+### P0 — Foundation and AI draft API
+
+- **Design pages** (Q1): PDF pages 8/24, 9/25, 10/26 of "Estijaba (استجابة) — UI UX" rendered at 1x (488 × 1055, same as pages 06–08) with the Windows built-in PDF renderer → `design/09-ai-assistant`, `10-voice-message`, `11-ai-review` (`.ar/.en.png`). Each page was opened and checked against the plan's description. `design/INDEX.md` gains rows 09–11, the PDF page numbers and the note that PDF p1/17 are Login (the home card is on `01-home`).
+- **`src/features/ai-draft/api/aiDrafts.api.ts`**: the six operations as typed wrappers through the shared client (`api.request` for the five JSON calls, `api.http.post` for the multipart audio):
+  - `createFromText(text, {signal})` → POST `/me/ai-drafts/text` with `{ input_text }` only (`is_anonymous` is optional in the contract and is chosen on review; the generated type marks the defaulted field as required, so the body is cast with a comment).
+  - `createFromAudio({uri}, {signal, onProgress})` → one multipart part `audio` = `{uri, name: 'voice.m4a', type: 'audio/mp4'}`; no `is_anonymous` (S8-G7). It never deletes the file: the caller deletes it after the promise settles (the client may re-read it for the one 401 replay; plan §6.3 D6, P3).
+  - `get`, `update` (sends exactly the given changes), `cancel` (no body), `confirm(id, {location?})` (always a JSON object: `{}` without a location, S8-G9; only `location` is forwarded).
+  - Per-request timeouts 65 s (text) and 150 s (audio), provisional until S8-G5 (plan §17); default stays 30 s for the rest of the app.
+- **`src/features/ai-draft/errors.ts`**: `isAiUnavailable(error)` = 503 + `ai_component_unavailable` only (S8-G6: `ApiError` has no `fallback`).
+- **`src/services/audio.ts`**: new `deleteRecordingChecked(uri): boolean` (plan §6.4): true only when the file is confirmed gone afterwards (an already-gone file counts); false when the delete fails, the file remains, the file system cannot tell, or the uri is empty; never throws. `deleteRecording` keeps its `void` signature and behaviour for the S3 callers (`useAttachments`, recorder) and now delegates to it. No AI flow consumes the result yet (P3).
+- **`packages/ui/src/icons.ts`**: re-exports `ChevronDown`, `Lock`, `Sparkles`, `Square` (plan §1.3). No dependency added.
+- **Fixtures** (`test/fixtures.tsx`): contract-shaped `draft()` and `confirmedDraft()`; tests never read Prism's placeholder values (R1).
+
+### P1 — Home AI card and assistant shell
+
+- `HomeScreen`: `EntryCard row` with `Sparkles`, «الإبلاغ بالمساعد الذكي» / "Report with the AI assistant", «صف الحادثة نصاً أو صوتاً» / "Describe the incident by text or voice", between the security card and the manual card (01-home). Press → `router.push('/ai-draft')`; no request. The row chevron gets a test id (`entry-chevron-left|right`); otherwise the card component is unchanged.
+- Route `app/ai-draft/index.tsx` (thin) + `Stack.Screen name="ai-draft/index"` inside the signed-in `Stack.Protected` of `AuthGate`.
+- `AssistantScreen` (shell): `BackHeader` with title and subtitle, the intro bubble (`ChatBubble`, start-aligned, card surface) anchored to the bottom, the identity note with a lock, and the composer (voice button at the start, text field, send at the end, send icon mirrored in Arabic). The composer is **disabled** (`editable=false`, buttons `disabled`, 60 % opacity) until P2/P3; the disabled look has **no design, needs review**. The screen sends nothing.
+- `packages/i18n`: new `mobile.aiDraft.home.{title,body}` and `mobile.aiDraft.assistant.{title,subtitle,intro,privacy,placeholder,voice,send}` (ar + en), appended at the end of the `mobile` namespace. Copy from 01-home and page 09. No existing key changed.
+
+### Tests (TDD: the new suites failed first — missing modules / missing card — then passed)
+
+- `test/ai-draft-api.test.ts` (16): method, path, body, timeout and signal for each operation; multipart holds only the `audio` part with the m4a descriptor; upload progress only with a known total; the API layer leaves the file in place on failure; path encoding; 409/422/503 reach the caller as `ApiError`; `isAiUnavailable` true only for 503 + `ai_component_unavailable`.
+- `test/audio-delete.test.ts` (9): success, already gone, delete throws with the file still there, delete returns but the file remains, delete throws but the file is gone, `exists` throws, empty uri, and `deleteRecording` unchanged (void, never throws, still deletes).
+- `test/ai-drafts.prism.test.ts` (15, opt-in, node env): every operation against Prism, with `Prefer: code=…` set by a test-only interceptor. Node's `FormData` is recovered in the test (setup installs React Native's) so the audio request goes on the wire as a real multipart file part.
+- `test/ai-assistant.test.tsx` (5): header/subtitle/intro/privacy in ar and en, RTL/LTR back arrow, Back → `router.back()`, composer disabled with no draft/report/API call, identity note read as one sentence with its lock.
+- `test/home.test.tsx`: the order test now expects the AI card; new tests for the card copy and position (ar), English copy and LTR chevron, and navigation to `/ai-draft` with no extra API call.
+- `test/sos-home.test.tsx`: the S5 test that asserted "no AI assistant" on home now expects the card between security and manual (the slice now exists); nothing else changed.
+
+### Prism run (`pnpm mock:api`, port 4010, `--errors`)
+
+- `PRISM_URL=http://127.0.0.1:4010 pnpm --filter mobile-citizen exec jest prism ai-assistant ai-draft-api` → 5 suites, 44 tests passed (ai-drafts 15, reports 4, notifications 4, ai-draft-api 16, ai-assistant 5).
+- Prism's validator logged "The request passed the validation rules" for both audio requests; a multipart request without the `audio` part returns 422, so the check is meaningful.
+- **Limits:** Prism validates request shapes and returns schema-generated bodies. It proves nothing about Laravel, the AI service, transcription, extraction, deletion on the server or timings. Real API and NFR-003 stay **deferred** (plan §16).
+
+### Gates
+
+| Gate | Command | Result |
+|---|---|---|
+| Typecheck | `pnpm --filter mobile-citizen typecheck` | exit 0 (13 routes, incl. `/ai-draft`) |
+| Jest | `pnpm --filter mobile-citizen test` | 37 suites passed, 4 skipped; 398 passed, 31 skipped (opt-in Prism/live) |
+| Jest + Prism | see above | 5 suites, 44 passed |
+| ESLint | `pnpm exec eslint apps/mobile-citizen packages/ui packages/i18n` | exit 0 |
+| Prettier | `pnpm exec prettier --check <touched paths>` | exit 0 (3 new files formatted first) |
+| i18n | `pnpm --filter @istigaba/i18n test` / `typecheck` | 8 passed / exit 0 |
+| ui | `pnpm --filter @istigaba/ui typecheck` | exit 0 |
+| mobile-field | `pnpm --filter mobile-field typecheck` (shares ui/i18n) | exit 0 |
+| Traceability | `pnpm traceability` | exit 0 |
+
+### Android emulator check (P1 visual review against 01-home and page 09)
+
+- Device: `Pixel_8` AVD (API 37). The snapshot boot was too slow to install anything (guest clock ~1 min per 20 host min), so the emulator was cold-booted (`-no-snapshot-load`). The existing local citizen debug APK from the S3 build was installed (`adb install -r`); P0/P1 add no native module, so no rebuild was needed. Metro: `EXPO_PUBLIC_API_TARGET=mock npx expo start --dev-client --port 8081` with `adb reverse` 8081; Prism on the host (`10.0.2.2:4010`). Signed in on Prism with the test fixture account from `test/fixtures.tsx`.
+- Checked: home and the assistant shell in **en light, en dark, ar dark, ar light** (dark through the system night mode, theme preference `system`; language through Account → Language). The card opens the assistant; Back returns home. Metro logged no error; logcat's crash buffer only holds the emulator's UWB hardware service, not the app.
+
+| # | Screen | Lang / mode | Difference from the design | Decision |
+|---|---|---|---|---|
+| 1 | Home | en | The page draws the row chevron as "<" in English too; the app points it to the end (">"), as the existing manual card does | Kept (existing S3 convention, plan §7.2) |
+| 2 | Home | all | No "My area alerts" card, so the security card is full width | By design (S5 owner decision 6, until S10) |
+| 3 | Assistant | all | Composer at 60 % opacity, send button greyed: it is disabled until P2/P3 | No design for the disabled look, needs review |
+| 4 | Assistant | all | Page 09 also shows the user bubble, the result bubble and the extracted card | P2 scope |
+| 5 | Assistant | all | The dev-only "API: Prism mock" badge covers part of the mic button | Dev builds only (existing `DevApiTargetBadge`); not a product difference |
+
+- Not verified: physical phones and iOS (as for every earlier mobile slice).
+
+### Not done / still open
+
+- P2–P5 not started. S8-G1..G9 still open (no Track A answer). Real API and NFR-003 deferred.
+- `deleteRecordingChecked` has no AI consumer yet (P3 owns deletion points D2, D3, D5, D6).
+- S6 (suspended at P3) and S7 (P8a partial) unchanged; their open gaps stay open.
