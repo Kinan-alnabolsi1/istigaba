@@ -26,3 +26,15 @@ export function formatDuration(ms: number): string {
   const seconds = total % 60;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
+
+/**
+ * Recording timer as "mm:ss" with Latin digits (AI voice message, design 10: "00:14"). Display only:
+ * partial seconds are dropped, never rounded up (59.999 s reads 00:59). `formatDuration` stays the
+ * "m:ss" format of the S3 voice note.
+ */
+export function formatTimer(ms: number): string {
+  const total = Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 1000)) : 0;
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}

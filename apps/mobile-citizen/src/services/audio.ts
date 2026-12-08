@@ -42,10 +42,25 @@ export const VOICE_NOTE_MIME_TYPE = 'audio/mp4';
 export const VOICE_NOTE_EXTENSION = 'm4a';
 
 /**
+ * Recordings whose deletion was not confirmed, kept in memory only (never persisted, never sent) so a
+ * file that could not be deleted stays known and can be tried again (S8 plan §6.4).
+ */
+const undeletedRecordings = new Set<string>();
+
+function isGone(uri: string): boolean {
+  try {
+    return !new File(uri).exists;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Deletes a local recording and reports the outcome: true only when the file is confirmed gone
  * afterwards (a file that was already gone counts). False when the delete failed, the file is still
  * there, or the file system could not tell (also for an empty uri). Never throws. A false result is
- * never shown as "deleted"; the caller still drops the uri so the file is never sent (S8 plan §6.4).
+ * never shown as "deleted"; the caller still drops the uri so the file is never sent, and the uri is
+ * listed by `getUndeletedRecordings` until a later delete confirms it gone (S8 plan §6.4).
  */
 export function deleteRecordingChecked(uri: string): boolean {
   if (!uri) return false;
@@ -55,10 +70,36 @@ export function deleteRecordingChecked(uri: string): boolean {
   } catch {
     // The outcome is decided by checking the file again below, not by the delete call.
   }
+  const gone = isGone(uri);
+  if (gone) undeletedRecordings.delete(uri);
+  else undeletedRecordings.add(uri);
+  return gone;
+}
+
+/** Recordings whose deletion was attempted and not confirmed (in memory, this app session only). */
+export function getUndeletedRecordings(): string[] {
+  return [...undeletedRecordings];
+}
+
+/** Tries again to delete every listed recording; returns the ones that are still not deleted. */
+export function retryUndeletedRecordings(): string[] {
+  for (const uri of [...undeletedRecordings]) deleteRecordingChecked(uri);
+  return getUndeletedRecordings();
+}
+
+/** What the file system says about a recording right now (read again before an upload, S8 P3). */
+export type RecordingFileState =
+  { state: 'present'; size: number } | { state: 'missing' } | { state: 'unknown' };
+
+export function readRecordingFile(uri: string): RecordingFileState {
+  if (!uri) return { state: 'missing' };
   try {
-    return !new File(uri).exists;
+    const file = new File(uri);
+    if (!file.exists) return { state: 'missing' };
+    const size = file.size;
+    return Number.isFinite(size) && size >= 0 ? { state: 'present', size } : { state: 'unknown' };
   } catch {
-    return false;
+    return { state: 'unknown' };
   }
 }
 
@@ -139,8 +180,11 @@ export interface VoiceRecorderOptions {
   maxMs: number;
   /** The caller now owns the file and must delete it when it is no longer needed. */
   onRecorded: (recording: VoiceRecording, reason: VoiceStopReason) => void;
-  /** The recording could not be made; its file, if any, is already deleted. */
-  onFailed: () => void;
+  /**
+   * The recording could not be made. Its file, if any, has been deleted with `deleteRecordingChecked`:
+   * `deleted` is that result (null when there was no file).
+   */
+  onFailed: (deleted: boolean | null) => void;
 }
 
 /** A native stop within this margin of the cap counts as the cap being reached. */
@@ -206,10 +250,11 @@ export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderO
     await resetAudioMode();
   }, [recorder]);
 
-  const discard = useCallback(() => {
+  /** Deletes the unfinished file; true/false = the checked result, null = there was no file. */
+  const discard = useCallback((): boolean | null => {
     const uri = uriRef.current;
     uriRef.current = null;
-    if (uri) deleteRecording(uri);
+    return uri ? deleteRecordingChecked(uri) : null;
   }, []);
 
   const fail = useCallback(async () => {
@@ -217,9 +262,9 @@ export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderO
     const was = phaseRef.current;
     setPhase('stopping');
     if (was === 'recording' || was === 'starting') await stopNative();
-    discard();
+    const deleted = discard();
     setPhase('idle');
-    if (mounted.current) callbacks.current.onFailed();
+    if (mounted.current) callbacks.current.onFailed(deleted);
   }, [discard, setPhase, stopNative]);
 
   const finish = useCallback(
@@ -234,9 +279,9 @@ export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderO
       const size = uri ? sizeOf(uri) : 0;
       if (!uri || size === 0 || !mounted.current) {
         // Nothing usable, or the screen is gone and nobody would delete the file later.
-        discard();
+        const deleted = discard();
         setPhase('idle');
-        if (mounted.current) callbacks.current.onFailed();
+        if (mounted.current) callbacks.current.onFailed(deleted);
         return;
       }
       // The finalized file is what gets uploaded and what the server measures (D-24, 60,000 ms
@@ -301,13 +346,18 @@ export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderO
 
   const stop = useCallback(() => finish('user'), [finish]);
 
-  const cancel = useCallback(async () => {
+  /**
+   * Ends the recording without handing it over and deletes its file. Resolves with the checked
+   * deletion result, or null when there was no file yet (while starting, `start` deletes the prepared
+   * file after its pending step).
+   */
+  const cancel = useCallback(async (): Promise<boolean | null> => {
     clearTimer();
     const was = phaseRef.current;
     setPhase('idle');
     if (was === 'recording' || was === 'stopping') await stopNative();
     // While starting, `start` sees the phase change and cleans up after its pending step.
-    if (was !== 'starting') discard();
+    return was !== 'starting' ? discard() : null;
   }, [discard, setPhase, stopNative]);
 
   // No background recording (app.json): leaving the app ends the note and keeps what was recorded.
@@ -340,7 +390,8 @@ export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderO
       void stopping
         .catch(() => {})
         .finally(() => {
-          if (uri) deleteRecording(uri);
+          // Checked delete: a file that stays is listed by getUndeletedRecordings (S8 plan §6.4).
+          if (uri) deleteRecordingChecked(uri);
           if (was === 'recording') void resetAudioMode();
         });
     };

@@ -8,3 +8,4 @@ export type {
 } from './api/aiDrafts.api';
 export { isAiUnavailable } from './errors';
 export { AssistantScreen } from './screens/AssistantScreen';
+export { VoiceMessageScreen } from './screens/VoiceMessageScreen';

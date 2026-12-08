@@ -61,6 +61,8 @@ export function AuthGate({ onReady }: { onReady: () => void }) {
         <Stack.Screen name="notifications" />
         {/* S8 P1: AI assistant (FR-013); opened from the home card. */}
         <Stack.Screen name="ai-draft/index" />
+        {/* S8 P3: voice message (FR-014); opened from the assistant mic button. */}
+        <Stack.Screen name="ai-draft/voice" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

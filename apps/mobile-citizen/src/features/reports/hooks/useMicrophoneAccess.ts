@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Alert } from 'react-native';
 import { getMicrophonePermission, requestMicrophonePermission } from '../../../services/audio';
 
+export type MicrophoneAccess = 'granted' | 'dismissed' | 'blocked';
+
 export function useMicrophoneAccess() {
   const { t } = useTranslation();
   const [blocked, setBlocked] = useState(false);
@@ -30,20 +32,29 @@ export function useMicrophoneAccess() {
     [t],
   );
 
-  /** True when the recorder may open. "Not now" returns false without showing anything. */
-  const ensure = useCallback(async (): Promise<boolean> => {
+  /**
+   * The outcome of asking: `granted`; `dismissed` when the user chose "Not now" (nothing is shown);
+   * `blocked` when access stays off (the caller shows the settings link).
+   */
+  const request = useCallback(async (): Promise<MicrophoneAccess> => {
     setBlocked(false);
     let permission = await getMicrophonePermission();
     if (permission === 'undetermined' || permission === 'denied') {
-      if (!(await explain())) return false;
+      if (!(await explain())) return 'dismissed';
       permission = await requestMicrophonePermission();
     }
     if (permission !== 'granted') {
       setBlocked(true);
-      return false;
+      return 'blocked';
     }
-    return true;
+    return 'granted';
   }, [explain]);
 
-  return { ensure, blocked };
+  /** True when the recorder may open. "Not now" returns false without showing anything. */
+  const ensure = useCallback(
+    async (): Promise<boolean> => (await request()) === 'granted',
+    [request],
+  );
+
+  return { ensure, request, blocked };
 }

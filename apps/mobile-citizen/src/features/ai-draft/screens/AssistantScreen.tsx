@@ -1,107 +1,123 @@
-// AI assistant (FR-013; design 09-ai-assistant), opened from the home card. S8 P1 is the shell: back
-// header with title and subtitle, the intro bubble anchored to the bottom of the conversation, the
-// identity note (NFR-014) and the composer (voice button at the start, text field, send at the end).
-// Sending a description (P2) and the voice message (P3) are not wired yet, so the composer is shown
-// disabled and the screen makes no request. Nothing here creates a draft or a report (FR-017, H5).
-import { font, typeScale } from '@istigaba/config';
-import { Lock, Mic, Send, Text, useLang, useTokens } from '@istigaba/ui';
-import { useRouter } from 'expo-router';
+// AI assistant (FR-013, FR-014, FR-015; design 09-ai-assistant), opened from the home card.
+// - P1: back header with title and subtitle, the intro bubble anchored to the bottom, the identity
+//   note (NFR-014) and the composer.
+// - P2: the trimmed description is sent once with `createFromText`; the user bubble appears at send
+//   time with a "working" bubble; on 201 the draft is cached and the result bubble shows the
+//   extracted-data card. Any error puts the text back in the composer (nothing is lost) and shows a
+//   localized message. 503 `ai_component_unavailable` shows the manual-report notice; the hand-off to
+//   the manual form is P5 (S8 plan §13.2).
+// - P3 (Q2): the voice screen returns here with `draftId`; the transcript becomes the user bubble.
+// One draft per visit (Q11): after a draft exists the composer is disabled. Nothing here confirms a
+// draft or creates a report: the card only opens the review (FR-017, H5).
+import { Text } from '@istigaba/ui';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader } from '../../../components/BackHeader';
-import { ChatBubble } from '../components/ChatBubble';
+import { useMessageText } from '../../../lib/messages';
+import { useReportDates } from '../../my-reports';
+import type { AiDraft } from '../api/aiDrafts.api';
+import { ChatBubble, ErrorBubble, PendingBubble, UserBubble } from '../components/ChatBubble';
+import { Composer } from '../components/Composer';
+import { ExtractedDraftCard } from '../components/ExtractedDraftCard';
+import { PrivacyNote } from '../components/PrivacyNote';
+import { describeAiDraftError, type AiDraftFailure } from '../errors';
+import { useAiDraft } from '../hooks/useAiDraft';
+import { useCreateTextDraft } from '../hooks/useCreateTextDraft';
+import { sendableDescription } from '../schemas/assistant.schema';
 
-function PrivacyNote() {
-  const { t } = useTranslation();
-  const tokens = useTokens();
-  const text = t('mobile:aiDraft.assistant.privacy');
-  return (
-    <View
-      testID="ai-privacy-note"
-      accessible
-      accessibilityLabel={text}
-      className="flex-row items-start gap-2 px-4 pt-3"
-    >
-      <Lock
-        size={16}
-        color={tokens['text-secondary']}
-        strokeWidth={2}
-        style={{ marginTop: 2 }}
-        testID="ai-privacy-lock"
-      />
-      <Text
-        variant="caption"
-        className="flex-1 text-start"
-        style={{ color: tokens['text-secondary'] }}
-      >
-        {text}
-      </Text>
-    </View>
-  );
+/** The message the citizen sent in this visit, kept until the draft or an error replaces it. */
+interface SentMessage {
+  text: string;
+  at: string;
 }
 
-/** Disabled until P2/P3 wire sending and the voice message (no design for the disabled look). */
-function Composer() {
+/**
+ * The review screen of a draft, `/ai-draft/[id]` (S8 plan §10, P4). Its route file arrives with P4,
+ * so the generated typed-routes table does not list it yet.
+ */
+const reviewHref = (id: string) => `/ai-draft/${encodeURIComponent(id)}` as Href;
+
+function ResultBubble({ draft, onReview }: { draft: AiDraft; onReview: () => void }) {
   const { t } = useTranslation();
-  const tokens = useTokens();
-  const lang = useLang();
-  const disabled = true;
   return (
-    <View className="flex-row items-center gap-3 px-4 py-3">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('mobile:aiDraft.assistant.voice')}
-        accessibilityState={{ disabled }}
-        disabled={disabled}
-        className="h-12 w-12 items-center justify-center rounded-md bg-surface-tint opacity-60"
-      >
-        <Mic size={22} color={tokens['callout-info-fg']} strokeWidth={2} />
-      </Pressable>
-      <View className="min-h-12 flex-1 justify-center rounded-full border border-input bg-card px-4 opacity-60">
-        <TextInput
-          editable={false}
-          accessibilityLabel={t('mobile:aiDraft.assistant.placeholder')}
-          accessibilityState={{ disabled }}
-          placeholder={t('mobile:aiDraft.assistant.placeholder')}
-          placeholderTextColor={tokens['text-placeholder']}
-          className="min-h-12 text-start"
-          style={{
-            color: tokens.foreground,
-            fontFamily: font.native[lang][400],
-            fontSize: typeScale['body-lg'].size,
-          }}
-        />
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('mobile:aiDraft.assistant.send')}
-        accessibilityState={{ disabled }}
-        disabled={disabled}
-        className="h-12 w-12 items-center justify-center rounded-full bg-primary opacity-60"
-      >
-        {/* The paper plane points along the reading direction (mirrored in Arabic). */}
-        <Send
-          size={20}
-          color={tokens['primary-foreground']}
-          strokeWidth={2}
-          style={{ transform: [{ scaleX: lang === 'ar' ? -1 : 1 }] }}
-        />
-      </Pressable>
-    </View>
+    <ChatBubble testID="ai-bubble-result">
+      <Text variant="body-lg" className="text-start">
+        {t(
+          draft.input_mode === 'voice'
+            ? 'mobile:aiDraft.assistant.resultVoice'
+            : 'mobile:aiDraft.assistant.result',
+        )}
+      </Text>
+      <ExtractedDraftCard draft={draft} onReview={onReview} />
+    </ChatBubble>
   );
 }
 
 export function AssistantScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const text = useMessageText();
+  const { time } = useReportDates();
+  const params = useLocalSearchParams<{ draftId?: string }>();
+  const routeDraftId = typeof params.draftId === 'string' && params.draftId ? params.draftId : null;
+
+  const [value, setValue] = useState('');
+  const [sent, setSent] = useState<SentMessage | null>(null);
+  const [failure, setFailure] = useState<AiDraftFailure | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const create = useCreateTextDraft();
+  const inFlight = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const draftId = createdId ?? routeDraftId;
+  const draftQuery = useAiDraft(draftId);
+  const draft = draftQuery.data ?? null;
+  const pending = create.isPending || (draftId !== null && draftQuery.isPending);
+  const hasDraft = draftId !== null;
+  const canSend = !pending && !hasDraft && sendableDescription(value) !== null;
+
+  const send = async () => {
+    const description = sendableDescription(value);
+    if (description === null || inFlight.current || hasDraft) return;
+    inFlight.current = true;
+    setSent({ text: description, at: new Date().toISOString() });
+    setValue('');
+    setFailure(null);
+    try {
+      const created = await create.mutateAsync(description);
+      if (mounted.current) setCreatedId(created.id);
+    } catch (error) {
+      if (!mounted.current) return;
+      // The text goes back into the composer: an error never loses what the citizen wrote.
+      setValue(description);
+      setSent(null);
+      setFailure(describeAiDraftError(error, 'input_text'));
+    } finally {
+      inFlight.current = false;
+    }
+  };
+
+  // The citizen's bubble: the text sent in this visit, else the transcript of a voice draft.
+  const userMessage: SentMessage | null =
+    sent ??
+    (draft?.input_mode === 'voice' && draft.input_text?.trim()
+      ? { text: draft.input_text.trim(), at: draft.created_at }
+      : null);
+  const loadFailure =
+    draftQuery.isError && !create.isPending
+      ? describeAiDraftError(draftQuery.error, 'input_text')
+      : null;
+  const shownFailure = failure ?? loadFailure;
+
   return (
     <View className="flex-1 bg-background">
       <BackHeader
@@ -120,10 +136,27 @@ export function AssistantScreen() {
           <ChatBubble testID="ai-bubble-assistant">
             {t('mobile:aiDraft.assistant.intro')}
           </ChatBubble>
+          {userMessage ? <UserBubble text={userMessage.text} time={time(userMessage.at)} /> : null}
+          {pending ? <PendingBubble label={t('mobile:aiDraft.assistant.working')} /> : null}
+          {draft && !pending ? (
+            <ResultBubble draft={draft} onReview={() => router.push(reviewHref(draft.id))} />
+          ) : null}
+          {shownFailure && !pending ? <ErrorBubble message={text(shownFailure.message)} /> : null}
         </ScrollView>
         <SafeAreaView edges={['bottom']} className="border-t border-border bg-card">
-          <PrivacyNote />
-          <Composer />
+          <PrivacyNote text={t('mobile:aiDraft.assistant.privacy')} />
+          <Composer
+            value={value}
+            onChangeText={(next) => {
+              setValue(next);
+              if (failure) setFailure(null);
+            }}
+            onSend={() => void send()}
+            onVoice={() => router.push('/ai-draft/voice')}
+            editable={!pending && !hasDraft}
+            canSend={canSend}
+            canRecord={!pending && !hasDraft}
+          />
         </SafeAreaView>
       </KeyboardAvoidingView>
     </View>

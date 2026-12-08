@@ -8,6 +8,8 @@ import { AppState, type AppStateStatus } from 'react-native';
 import {
   deleteRecording,
   getMicrophonePermission,
+  getUndeletedRecordings,
+  retryUndeletedRecordings,
   requestMicrophonePermission,
   useVoiceRecorder,
   type VoiceRecording,
@@ -75,6 +77,7 @@ beforeEach(() => {
   files.existing.clear();
   files.sizes.clear();
   files.deleted.length = 0;
+  retryUndeletedRecordings();
   resetRecorder();
   appStateListeners = [];
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
@@ -399,5 +402,79 @@ describe('FR-007 voice note recorder (services/audio)', () => {
       .mocked(Audio.requestRecordingPermissionsAsync)
       .mockResolvedValueOnce(response('denied', false));
     expect(await requestMicrophonePermission()).toBe('blocked');
+  });
+});
+
+// S8 P3: the recorder's own deletions (AI voice points D1, D3, D4) use deleteRecordingChecked and
+// pass its result on, so the AI flow never claims a deletion it does not have (S8 plan §6.4).
+describe('FR-018 H2 checked deletions inside the recorder (S8 P3)', () => {
+  const failDeletes = () =>
+    jest.spyOn(File.prototype, 'delete').mockImplementation(() => {
+      throw new Error('EACCES');
+    });
+
+  it('FR-018 H2 D1 cancel resolves with the checked result: true when the file is gone', async () => {
+    const { result } = await setup();
+    await act(() => result.current.start());
+
+    let deleted: boolean | null = null;
+    await act(async () => {
+      deleted = await result.current.cancel();
+    });
+
+    expect(deleted).toBe(true);
+    expect(files.existing.has(URI)).toBe(false);
+    expect(getUndeletedRecordings()).toEqual([]);
+  });
+
+  it('FR-018 H2 D1 cancel resolves false when the delete fails, and the file stays listed', async () => {
+    const { result } = await setup();
+    await act(() => result.current.start());
+    failDeletes();
+
+    let deleted: boolean | null = null;
+    await act(async () => {
+      deleted = await result.current.cancel();
+    });
+
+    expect(deleted).toBe(false);
+    expect(files.existing.has(URI)).toBe(true);
+    expect(getUndeletedRecordings()).toEqual([URI]);
+  });
+
+  it('FR-018 H2 D4 onFailed receives the checked result of the failed recording delete', async () => {
+    recorder.prepareToRecordAsync.mockImplementation(async () => {
+      recorder.uri = URI;
+      files.existing.add(URI);
+      throw new Error('busy');
+    });
+    const { result, onFailed } = await setup();
+
+    await act(() => result.current.start());
+
+    expect(onFailed).toHaveBeenCalledWith(true);
+  });
+
+  it('FR-018 H2 D4 an empty recording reports false to onFailed when its delete fails', async () => {
+    resetRecorder({ size: 0 });
+    const { result, onFailed } = await setup();
+    await act(() => result.current.start());
+    failDeletes();
+
+    await act(() => result.current.stop());
+
+    expect(onFailed).toHaveBeenCalledWith(false);
+    expect(getUndeletedRecordings()).toEqual([URI]);
+  });
+
+  it('FR-018 H2 D3 unmounting while recording uses the checked delete: a failed delete is listed', async () => {
+    const { result, unmount } = await setup();
+    await act(() => result.current.start());
+    failDeletes();
+
+    await act(async () => unmount());
+
+    expect(files.existing.has(URI)).toBe(true);
+    expect(getUndeletedRecordings()).toEqual([URI]);
   });
 });

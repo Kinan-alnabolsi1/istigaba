@@ -12,8 +12,14 @@
 // (S8-G1), so only shapes and codes are asserted, never values.
 import type * as ApiClient from '@istigaba/api-client';
 import { ApiError } from '@istigaba/api-client';
+import { File } from 'expo-file-system';
 import { aiDraftsApi, type AiDraft } from '../src/features/ai-draft/api/aiDrafts.api';
-import { isAiUnavailable } from '../src/features/ai-draft/errors';
+import { describeAiDraftError, isAiUnavailable } from '../src/features/ai-draft/errors';
+import { submitVoiceDraft } from '../src/features/ai-draft/voice-draft';
+
+// voice-draft reads the D-24 limits through the reports feature's public index, which also exports
+// its screens; their router is not used here.
+jest.mock('expo-router', () => ({ useRouter: jest.fn(), useLocalSearchParams: () => ({}) }));
 
 const PRISM_URL = process.env.PRISM_URL;
 const DRAFT_ID = '5e0c8f1a-2b3c-4d5e-8f60-718293a4b5c6';
@@ -196,5 +202,82 @@ describeIfPrism('Prism contract smoke: AI drafts (S8 P0)', () => {
     const error = await rejection(aiDraftsApi.confirm(DRAFT_ID));
     expect(error.status).toBe(429);
     expect(error.code).toBe('rate_limited');
+  });
+});
+
+// S8 P2/P3: the screens' own logic against Prism. The local recording is a mocked file
+// (test/setup.ts); the request built from it goes to Prism as a real multipart part. As above, only
+// shapes and codes are asserted; nothing here proves the real backend, transcription or extraction.
+type MockFile = typeof File & { existing: Set<string>; sizes: Map<string, number> };
+const files = File as MockFile;
+const RECORDING = 'file:///cache/Audio/prism-voice-draft.m4a';
+
+describeIfPrism('Prism: assistant text and voice flows (S8 P2/P3)', () => {
+  const installedFormData = globalThis.FormData;
+  beforeAll(async () => {
+    (globalThis as { FormData: unknown }).FormData = await deviceFormData();
+  });
+  afterAll(() => {
+    (globalThis as { FormData: unknown }).FormData = installedFormData;
+  });
+  beforeEach(() => {
+    prism.prefer = null;
+    files.existing.clear();
+    files.sizes.clear();
+  });
+
+  const recorded = (size = 64, durationMs = 14_000) => {
+    files.existing.add(RECORDING);
+    files.sizes.set(RECORDING, size);
+    return { uri: RECORDING, size, durationMs };
+  };
+
+  it('NFR-020 FR-013 a text 503 maps to the manual-fallback notice (unavailable)', async () => {
+    prism.prefer = 'code=503';
+    const failure = describeAiDraftError(
+      await rejection(aiDraftsApi.createFromText('نص')),
+      'input_text',
+    );
+    expect(failure).toEqual({
+      unavailable: true,
+      message: { key: 'errors:ai_component_unavailable' },
+    });
+  });
+
+  it('NFR-011 FR-013 a text 429 maps to a rate-limit message', async () => {
+    prism.prefer = 'code=429';
+    const failure = describeAiDraftError(
+      await rejection(aiDraftsApi.createFromText('نص')),
+      'input_text',
+    );
+    expect(failure.unavailable).toBe(false);
+    expect(failure.message).toEqual(
+      expect.objectContaining({ key: expect.stringMatching(/rate_?[lL]imited/) }),
+    );
+  });
+
+  it('FR-014 FR-018 a valid recording is sent to Prism (201 AiDraft) and deleted after the call settled', async () => {
+    const result = await submitVoiceDraft(recorded(), {});
+    expect(result.kind).toBe('created');
+    if (result.kind === 'created') expectAiDraftShape(result.draft);
+    expect(result.deleted).toBe(true);
+    expect(files.existing.has(RECORDING)).toBe(false);
+  });
+
+  it('NFR-020 FR-018 a voice 503 is ai_component_unavailable and the recording is still deleted', async () => {
+    prism.prefer = 'code=503';
+    const result = await submitVoiceDraft(recorded(), {});
+    expect(result.kind).toBe('failed');
+    if (result.kind === 'failed') expect(isAiUnavailable(result.error)).toBe(true);
+    expect(result.deleted).toBe(true);
+    expect(files.existing.has(RECORDING)).toBe(false);
+  });
+
+  it('FR-014 FR-018 a recording over 5 MB never reaches Prism and is deleted', async () => {
+    const spy = jest.spyOn(aiDraftsApi, 'createFromAudio');
+    const result = await submitVoiceDraft(recorded(5 * 1024 * 1024 + 1), {});
+    expect(result).toEqual({ kind: 'refused', reason: 'tooLarge', deleted: true });
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });
