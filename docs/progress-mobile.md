@@ -1982,3 +1982,148 @@ Neither is a regression or a fixture problem. Both are stale test assertions, pr
 
 - Rerun the citizen live suite once the register limit resets.
 - Track A, FYI: `.claude/launch.json` `api (test DB)` calls bare `php`, which picks up an 8.2 PATH entry on this machine.
+
+## 2026-12-08 — S3 A02 sync: published report contract checked against the mobile apps (FR-007, FR-008, FR-009, FR-010, NFR-022) — compatibility check only, M1 not complete (uncommitted)
+
+### Sync
+
+- Pulled `origin/main` and fast-forwarded `10fcbb3` → `14bb589c37b368eb7277de1346c96416879767d1`. The target revision is in HEAD.
+- `/sync-track-a` (baseline `6993f90`, still valid) found 4 Track A commits (`4f9c096`, `06a7b04`, `235ec08`, `14bb589`). Changed areas: contract, contract-docs, api-types, api-client, i18n, plans and progress. The lockfile and config did not change.
+- Contract status, from Contract Notes "S3 A02": all six S3 report operations are contract-only. Their backend work is pending (A03–A10) and each operation still shows "Pending S3 route" on Laravel.
+
+### Review
+
+| Change | Mobile impact | Result |
+| --- | --- | --- |
+| `CreateManualReportMultipartRequest`: `location[latitude]`, `location[longitude]`, `is_anonymous` `"0"`/`"1"`, repeated `attachments[]`, max 5 | `reportsApi.createWithAttachments` already sends exactly these names (former S3 gap G1). It always sends `is_anonymous`, which the contract allows | Compatible, no change |
+| JSON `is_anonymous` optional Boolean, default false | `toCreateRequest` sends a Boolean | Compatible |
+| No automatic replay of `POST /me/reports` | Mutations use the TanStack default (no retry), and the shared client replays only after a 401 refresh | Compatible. A new test asserts a single POST after a 413 |
+| `413 payload_too_large` | api-client catalog, i18n `errors.payload_too_large` (ar/en), Mobile Auth `FIELD_FOR_CODE` entry (owner-authorized Track A edit) and its test. `NewReportScreen` falls through to `setFormError(result.form)` | Compatible. A screen-level test was added |
+| `422` with `errors.attachments.N` | `attachmentIndex()` already maps these to per-item errors | Compatible |
+| `ReportStatusFilter`: comma-separated canonical, `open` query-only alias | `serializeQuery` sends `status=a,b`. The app expands "open" locally to `OPEN_STATUSES` and never sends the `open` literal, which is still valid | Compatible |
+| `S3ReportQueryBadRequest` (`malformed_request`) / 422 query fixtures | `malformed_request` is already catalogued. The app builds no raw queries that could trigger it | Compatible |
+| `OperationsReporter` discriminator removed | The Field app uses `FieldReporter`, which did not change. The Citizen app has no operations surface | No impact. Both typechecks pass |
+
+### Files changed
+
+- `apps/mobile-citizen/test/reports.test.tsx`: new test "FR-007 413 payload_too_large shows the localized form-level message and is not replayed (S3 A02)".
+
+### Gates (all run this session)
+
+- `@istigaba/mobile-auth`: typecheck green; test 64 passed, 16 opt-in skipped (includes "FR-007 maps report upload 413 to the localized form message").
+- `mobile-citizen`: typecheck green. Report-focused suites (reports, attachments, attachment-limits, my-reports, voice-note): 60/60 passed. Full suite: 354 passed, 16 skipped.
+- `mobile-field`: typecheck green. Full suite: 233 passed, 42 skipped. The first full run had a suite-level failure in `ui-primitives.test.tsx` with no failed assertion. That suite passed alone and in a second full run, so it was transient.
+- `@istigaba/ui` typecheck, `@istigaba/api-client` typecheck, `@istigaba/i18n` test (8/8): green.
+- ESLint and Prettier on all Track B paths: green.
+
+### Prism (`pnpm mock:api`, 127.0.0.1:4010, published `openapi.yaml`)
+
+- `reports.prism.test.ts` (`PRISM_URL` set): 4/4 passed. Covers `listReportTypes`, JSON `createManualReport`, `listMyReports` with a comma-separated status, and `getMyReport`.
+- Direct probes:
+  - `POST /me/reports` returned 201 for JSON, for JSON without `is_anonymous`, and for multipart with `location[...]`, `is_anonymous=1` and one `attachments[]` JPEG.
+  - `Prefer: code=413` returned 413 with the `payload_too_large` body.
+  - `GET /me/reports` with `example=ownReports` returned 200, and `status=assigned,received` returned 200.
+  - `code=400, example=malformedPercentEscape` returned 400 `malformed_request`, and `code=422, example=unknownStatus` returned 422 with `errors.status`.
+  - `GET /me/reports/{id}` with `example=anonymous` returned 200.
+- Prism returns static examples: the omitted-anonymity branch still returns `is_anonymous: true`. The real default can only be verified on Laravel.
+
+### Real Laravel
+
+- Unreachable this session: neither 127.0.0.1:8000 nor :8010 accepted connections, and Laravel was not started.
+- Contract Notes also say the S3 routes return 404 and the generic 413 currently renders `internal_error`. No S3 endpoint was exercised on Laravel.
+
+### Open compatibility issues / decisions
+
+1. **Voice-note duration rounding.** Resolved in the same session (owner decision below).
+2. Runtime integration (both anonymity branches, attachment persistence, localized 413 envelope, Q7 parsing) is pending the Laravel S3 routes (A03–A10).
+3. M1 is **not** complete: Laravel evidence is missing, and the Prism device pass for the S3 screens was not run this session.
+
+### Baseline
+
+Not marked: real-API evidence is pending. Mark manually with `pnpm sync:mark` once accepted.
+
+### Voice-note duration fix (owner-approved 2026-12-08: "Yes, add a safety margin")
+
+The contract allows a playable duration of at most 60 seconds "without rounding". The server stays authoritative, and the contract and backend limit are unchanged.
+
+- `attachment-limits.ts`: adds `audio.maxDurationMs = 60_000` and `VOICE_NOTE_AUTO_STOP_MS = 59_000`. `checkAttachment` now rejects `durationMs > 60_000` with no rounding: 59,999 and 60,000 ms pass, while 60,000.4, 60,001 and 60,400 ms are refused.
+- `VoiceRecorderSheet.tsx` / `NewReportScreen.tsx`: the recorder now uses `maxMs = 59_000`, so native `forDuration: 59` and the JS timer both stop at 59 s. The recorder hint, timer and "Recording stopped at" notice show 59, because that is when it actually stops. The refusal message still says 60.
+- `services/audio.ts`:
+  - New `readAudioFileDurationMs(uri)` loads the finalized file with `createAudioPlayer` after `recorder.stop()`, without playing it. It returns the file's own duration as `seconds * 1000`, unrounded, and always releases the player.
+  - `finish` uses the file's duration and falls back to the recorder measurement only if the file never loads within 3 s or reports no duration.
+  - Unmount or cancel during the read deletes the file and attaches nothing. Over-limit files are refused and deleted by the existing `addRecording` path (H2).
+- Tests (`test/setup.ts` mock gains `createAudioPlayer`):
+  - `attachment-limits.test.ts`: strict boundary cases and the 59 s constant.
+  - `voice-recorder.test.tsx`: 59 s auto-stop (nothing at 58,999 ms, stop at 59,000 ms), duration read after the native stop (60.4 s file → 60,400 ms), the loaded event, fallbacks for unreadable and timed-out files, and unmount during the read.
+  - `voice-note.test.tsx`: a 60.001 s finalized file is refused and deleted, an exactly 60 s file is attached, and the 59 s hint, timer and notice.
+- Gates: `mobile-citizen` typecheck green. ESLint and Prettier green. Full suite: 362 passed, 16 skipped. Voice/report suites: 63/63.
+- Not verified on a device: this was mocked in Jest only. `expo-audio`'s player-reported duration for a just-finalized m4a still needs a device check on Android and iOS.
+
+### Device verification request and display fix (2026-12-08)
+
+- **Real-device verification: not performed.** No physical device was reachable from this machine.
+  - `adb devices -l` listed none, and no Apple or Android USB device appeared in Windows PnP.
+  - iOS cannot be built or driven locally on Windows (CLAUDE.md, mobile-citizen); it needs an EAS development build and an iPhone tester.
+  - No device results, measured durations or on-device cleanup evidence exist. The voice-note duration issue therefore stays **implemented and Jest-verified, not device-verified**.
+- Display-only fix: `src/lib/format.ts` `formatDuration` now drops partial seconds instead of rounding (`Math.floor`), and shows `0:00` for negative or non-finite input. A 59.6 s note reads `0:59`. It is never used for validation; `checkAttachment` compares exact milliseconds.
+- Tests:
+  - New `test/duration-format.test.ts` covers 0.999 → 0:00, 59.6 → 0:59, 59.999 → 0:59, 60.0 → 1:00, 60.4 → 1:00, 61.0 → 1:01, and negative/NaN → 0:00.
+  - `voice-note.test.tsx` adds "a 59.6 s voice note is shown as 0:59, not rounded up to 1:00".
+  - Every delete path in `voice-note.test.tsx` and `voice-recorder.test.tsx` now also asserts the file no longer exists (refused, cancelled, removed, unmounted, unmounted during the duration read, recorder error, empty file, failed start). These use the mocked file system only.
+- Gates: voice/report suites 66/66, including the 413 form-level test. Full `mobile-citizen` suite: 365 passed, 16 skipped. Typecheck, ESLint and Prettier green.
+- Device checklist still open, Android and iPhone each:
+  - auto-stop at 59 s;
+  - `readAudioFileDurationMs` value right after stop vs the file's real length;
+  - ≤ 60,000 ms accepted, > 60,000 ms refused and deleted;
+  - cancel deletes the file;
+  - closing the screen during the read attaches nothing;
+  - the 3 s fallback.
+
+  Over-limit files cannot come from the 59 s recorder on a device. That branch needs a picked or injected file, or a temporary debug cap, and is otherwise covered only by Jest.
+
+### Android emulator verification of the voice-note fix (2026-12-08, owner request: "do it on the emulator")
+
+Status: **Android-emulator verified. Not verified on a physical phone or on iOS.** The voice-note duration issue is therefore not marked fully verified.
+
+#### Setup
+
+- Device: `Pixel_8` AVD, Android 17 (API 37), `sdk_gphone16k_x86_64` emulator image. The microphone is the emulator's virtual one.
+- App: a local Citizen dev build (`npx expo run:android --no-bundler --device Pixel_8`). It generates the git-ignored `apps/mobile-citizen/android/`, and `package.json` did not change.
+- The same two environment fixes as the Field build were needed:
+  - `JAVA_HOME` set to the Temurin 17 already in `~/.gradle/jdks` (no download);
+  - `cmake.dir=…/cmake/4.1.2` in the git-ignored `android/local.properties`.
+- Result: `BUILD SUCCESSFUL in 18m 57s`. The first install failed with "Broken pipe" because `system_server` crashed (SIGSEGV) under build load; a cold emulator restart fixed it.
+- Metro: `EXPO_PUBLIC_API_TARGET=mock`, with `adb reverse` for 8081 and 4010 to Prism. Sign-in used test values only against Prism on localhost.
+- Temporary instrumentation: a dev-only `[VOICE-DEBUG]` console log in `finish`, plus debug knobs (a read delay, a missing file to read, and a 61 s cap in the sheet). It was used for the measurements and the forced cases below, then removed.
+  - `audio.ts` and `VoiceRecorderSheet.tsx` were restored from backups, with matching SHA-256.
+  - `grep` finds no debug markers in `src`.
+- Files were checked with `run-as example.istigaba.citizen ls -l cache/Audio`. Durations were also read from the m4a header (mvhd/mdhd) with a scratch parser.
+
+#### Results
+
+| Scenario | Evidence | Result |
+| --- | --- | --- |
+| Auto-stop at 59 s | Hint shows "Up to 59 seconds"; reason `limit`; recorder measured 59,102 ms; file read 59,257 ms (read took 989 ms); header mvhd 59,257.3 / mdhd 59,257.32 ms; notice "Recording stopped at 59 seconds."; tile `0:59` | Pass |
+| Finalized file duration correct | Hand-stopped note: file read 9,845 ms vs header 9,845.26 ms (recorder timer 9,876 ms). Auto-stopped note: 59,257 vs 59,257.3 ms | Pass. The player's value matches the header to within 0.33 ms, read right after stop |
+| At or below 60,000 ms accepted | 59,257 ms and 9,845 ms notes attached ("1 of 5", "2 of 5") | Pass |
+| Over 60,000 ms rejected and deleted (temporary 61 s cap) | reason `limit`; measured 61,087 ms; file read 60,975 ms; "Voice notes must be 60 seconds or less."; "0 of 5"; `cache/Audio` empty | Pass |
+| Cancel deletes the temp file | 106,217-byte temp file present while recording ("Recording 0:06 / 0:59"); after Cancel only the earlier attached note remained; no attach | Pass |
+| Closing the sheet during the read (temporary 8 s delay, then Back) | `mounted:false`, "discarded during read", "0 of 5", `cache/Audio` empty | Pass |
+| 3 s timeout fallback (read pointed at a missing file) | `fileMs:null`, `readMs` 3,075; recorder measurement 5,886 ms used; attached as `0:05`; Stop showed "busy" during the wait | Pass |
+| Display without rounding up | 9,845 ms → `0:09`, 59,257 ms → `0:59` | Pass |
+| No leaked files | Remove ×2 → empty; reject → empty; cancel → only the attached note; close during read → empty; leaving the form with an attached note (clean code, final pass) → empty | Pass |
+
+#### Observations
+
+- The recorder timer and the finalized file differ in both directions by about 150 ms (+155 ms and −112 ms). This confirms the file has to be read rather than trusting the timer.
+- In the first auto-stop run, one UI sample about 30 s in showed the timer at `0:00`. Later runs showed it advancing normally ("Recording 0:06 / 0:59", "0:20 / 1:01"). This was not reproduced and is noted only.
+- The microphone explanation (existing key, mobile permissions body) still says "up to 60 seconds". That is accurate for the limit, and Track B cannot edit existing keys, so it is left as is.
+
+#### Gates after restoring the code
+
+Voice/report suites 66/66, including "FR-007 413 payload_too_large shows the localized form-level message and is not replayed (S3 A02)". `mobile-citizen` typecheck, ESLint and Prettier green.
+
+#### Still open
+
+- **iPhone:** not tested. It cannot be built or driven on this Windows machine and needs an EAS iOS dev build and a tester.
+- **Physical Android phone:** not tested. Native finalization on real hardware may differ from the emulator.
