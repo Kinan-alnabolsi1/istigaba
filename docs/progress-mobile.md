@@ -2286,3 +2286,100 @@ Voice/report suites 66/66, including "FR-007 413 payload_too_large shows the loc
 - P2–P5 not started. S8-G1..G9 still open (no Track A answer). Real API and NFR-003 deferred.
 - `deleteRecordingChecked` has no AI consumer yet (P3 owns deletion points D2, D3, D5, D6).
 - S6 (suspended at P3) and S7 (P8a partial) unchanged; their open gaps stay open.
+
+## 2026-12-08 — S8 mobile P2 + P3: assistant text input, extracted-data card, voice message and deletion points D1–D6 (FR-013, FR-014, FR-015, FR-017, FR-018, NFR-011, NFR-014, NFR-015, NFR-019, NFR-020, NFR-022) — Done on Jest + Prism (uncommitted)
+
+### Before the change
+
+- `git fetch`: nothing new. `main` = `origin/main` = `53fa17c`, 0 ahead / 0 behind, clean tree.
+- The SessionStart notice listed `8a07ea7` (this track's own i18n commit) and the same 4 Track A commits (`4f9c096`, `06a7b04`, `235ec08`, `14bb589`) already analysed by `/sync-track-a` in the S3 A02 session. No new Track A commit, so no rerun. Baseline stays `6993f90`.
+- P0/P1 checked in the code, not only in this file: `aiDrafts.api.ts` (six wrappers, timeouts 65 s / 150 s), `isAiUnavailable`, `deleteRecordingChecked`, the home card, the assistant shell and their tests were present and green before any change.
+- Scope: `docs/plans/S8-mobile.md` §10 (P2) and §11 (P3) with the owner decisions in §19.3. P4 not started.
+
+### P2 — Text input and extracted-data card (design 09)
+
+- `AssistantScreen`: the composer (`Composer`) is enabled. Send needs a trimmed, non-empty text (`schemas/assistant.schema.ts`: `input_text` minLength 1, no maximum invented). The text is sent once with `createFromText` (`useCreateTextDraft`, abort on unmount); a ref blocks a second send while pending.
+- At send time the user bubble shows the trimmed text and the device time (`UserBubble`, time written LTR); a "working" bubble follows. On 201 the draft is cached under `['ai-draft', id]` (`useAiDraft`, `staleTime: Infinity`, no second request) and the result bubble shows the design text and the `ExtractedDraftCard`: type name, `SeverityBadge` (my-reports, icon + "Severity: …" label), pin + location text, and "Review the report before sending".
+- Missing values are never guessed: a null type/severity/location reads "Type not determined" / "Severity: not determined" (neutral pill, no alarm colour) / "Location not determined". A blank location string is treated like null (an empty row would hide that nothing was extracted). The description is not on the card (it is shown on review, P4).
+- One draft per visit (Q11): after a draft exists the field, send and voice buttons are disabled.
+- Review button: `router.push('/ai-draft/<id>')` only. No update, confirm or report call (FR-017, H5). The route file of the review screen is P4, so the href is cast past the generated typed-routes table; until P4 lands, pressing it opens Expo Router's unmatched-route screen.
+- Errors (`describeAiDraftError`, shared `toFormErrors` mapping): the text goes back into the composer, the user bubble is removed and an error bubble shows the message. 422 shows the server's `input_text` field text; 429 the `Retry-After` wait (`mobile:errors.rateLimitedRetry`); status 0 `errors:network_error` (also client timeouts: the client cannot tell them apart); 500 `errors:internal_error`; 503 `ai_component_unavailable` → `errors:ai_component_unavailable` ("…You can submit a manual report."), no draft, not a success. A 503 with another code is a generic error.
+- **Fallback scope:** the hand-off to the manual form with the text as a route param and the 429 "Write a manual report" link are P5 in the approved plan (§13.2, Q12–Q14) and are not built. P2/P3 keep the text and show the localized notice only.
+
+### P3 — Voice message (design 10)
+
+- Route `app/ai-draft/voice.tsx` + `Stack.Screen name="ai-draft/voice"` in `AuthGate`. The mic button pushes it.
+- `useVoiceDraft` + `VoiceMessageScreen`: permission through the reports feature's `useMicrophoneAccess` (new additive `request()` returning `granted | dismissed | blocked`; `ensure()` unchanged for S3). Granted → recording starts at once (Q3); "Not now" → back; blocked → message + "Open settings", no recorder, no file.
+- Recording UI: "● Recording" (dot + word), `RecordingTimer` `mm:ss` (`formatTimer`, floored, LTR, tabular), hint, `Waveform` (elapsed time against 59 s, Q6; `direction: 'ltr'`, never mirrored), `RecordControls` (96 px record button with halo and white icon, trash at the start side, caption), `PrivacyNote` card.
+- Stop sends; the 59 s cap also sends, with the notice "The recording stopped at 59 seconds". A recording ended by leaving the app (`interrupted`) stays on screen for Send or Delete (Q5). Trash deletes and returns to the assistant (Q4).
+- Sending state: upload percent while < 100 %, then "Turning your message into a report…"; no trash. Back (header or Android button) during the upload asks first (Q15); confirming aborts the request.
+- 201 → draft cached, `router.dismissTo({ pathname: '/ai-draft', params: { draftId } })`; the assistant shows the transcript (`input_text`) as the user bubble, the voice result text and the card (Q2). No transcript → no user bubble is invented.
+- Errors: 503 `ai_component_unavailable` notice (hand-off P5), 422 audio field text, 429 wait, network/500 messages; each offers "Record again" (a new recording; the sent file is already deleted and is never resent).
+
+### Limits (enforced in code, not by the UI timer)
+
+| Rule | Where | Value |
+|---|---|---|
+| Auto-stop | `useVoiceRecorder({ maxMs: VOICE_NOTE_AUTO_STOP_MS })`: native `forDuration: 59` + JS timer | 59,000 ms |
+| Max duration | `checkVoiceDraftFile`: duration of the finalized file (recorder measurement only as fallback), strict `>` | 60,000 ms (60,001 and 60,000.4 refused) |
+| Max size | `checkVoiceDraftFile`: `File.size` read again right before the request | 5 MB = 5 × 1024 × 1024 = 5,242,880 bytes (same unit as `ATTACHMENT_LIMITS`) |
+| Unverifiable | missing file, size unreadable, empty file, unknown/zero duration | refused, never sent |
+
+Limits come from `reports` through its `index.ts` (`ATTACHMENT_LIMITS`, `VOICE_NOTE_AUTO_STOP_MS`), not repeated. The contract still documents no audio limit for this operation (S8-G2 open).
+
+### Deletion points (all through `deleteRecordingChecked`)
+
+| Point | Trigger | Path | Result used | Test |
+|---|---|---|---|---|
+| D1 | Trash while recording | `useVoiceDraft.discard` → `recorder.cancel()` (now resolves with the checked result) → navigation after it | file gone before `router.back` | `ai-voice-deletion` D1; `voice-recorder` "D1 cancel resolves …" (true / false + listed) |
+| D2 | Trash on a finished, unsent recording | `useVoiceDraft.discard` | file gone before `router.back` | `ai-voice-deletion` D2 |
+| D3 | Screen left | recording: `services/audio` unmount (checked); finished: `useVoiceDraft` unmount; uploading: abort, then D6 | deleted after the native stop / at unmount / after the call settled | `ai-voice-deletion` D3 ×3 + Q15; `voice-recorder` "D3 … listed" |
+| D4 | Start failure, recorder error, empty file | `services/audio` `fail`/`finish` → `onFailed(deleted)` | `onFailed(true|false)` | `ai-voice-deletion` D4 ×2; `voice-recorder` "D4 …" ×2 |
+| D5 | Refused by the limits | `submitVoiceDraft` before any request | `{ kind: 'refused', deleted }` | `ai-voice-draft` D5 ×3; `ai-voice-deletion` D5 |
+| D6 | Upload settled: 201, 422, 429, 500, 503, network, timeout, abort | `submitVoiceDraft` after the promise settles (file present during the call, incl. a second read for the 401 replay) | `{ kind, deleted }` | `ai-voice-draft` D6 ×7; `ai-voice-deletion` D6 ×5 |
+
+- The file is handed to `submitVoiceDraft` once (ownership moves with it), so no two paths delete or send the same file. A repeated delete of a gone file returns true without a second delete.
+- Delete failure: `deleteRecordingChecked` now keeps an in-memory list of recordings whose deletion was not confirmed (`getUndeletedRecordings`, never persisted or sent); `retryUndeletedRecordings` tries again when the voice screen closes. Nothing shows "deleted"; a failed file is never offered for resending. Tested in `ai-voice-draft`, `ai-voice-deletion`, `voice-recorder`.
+- Local file deletion and server drafts are separate: deleting the recording never cancels a draft, and nothing here cancels drafts (P4).
+- D7 (app killed during upload) stays the known limitation R4 (Q16: no startup sweep).
+- `services/audio` changes are additive: `deleteRecording` (S3) still returns nothing; S3 callers of `onFailed`/`cancel` ignore the new values. All S3 voice suites stay green.
+
+### Tests (TDD: `ai-assistant` 19 red / 5 green before P2; the P3 suites failed on missing modules before the code)
+
+- `test/ai-assistant.test.tsx` (24): P1 shell (4) + P2 send/bubble/card/null fields/blank location/blank text/pending double tap/Q11/FR-017 review navigation/English/LTR time + errors (503 ai, other 503, 422, 429, network, 500 retry, abort on unmount) + P3 assistant side (voice transcript, no transcript, mic → `/ai-draft/voice`).
+- `test/ai-voice-draft.test.ts` (19): limits table, 60,000/60,001/60,000.4 ms, 5 MiB / +1 byte, size read now, missing/empty/unreadable, D5, D6 order and every failure, abort, delete failure + listing, repeated delete.
+- `test/ai-voice.test.tsx` (19): design copy ar/en, timer `00:14`/`00:59`, waveform/timer LTR, send once + dismissTo, double tap, progress/processing, auto-stop 58,999 vs 59,000 ms with notice, native cap with a late JS timer, 60,000 sent, 60,001 refused, file duration wins, 5 MB vs 5 MB + 1, unreadable size, permission blocked / Not now, recorder failure + retry, 503, 422 + retry, 429.
+- `test/ai-voice-deletion.test.tsx` (17): D1–D6 above, Q5 send after interruption, Q15, delete failure, retry on leaving; `afterEach` asserts no recording left in the mocked cache.
+- `test/voice-recorder.test.tsx` (+5) and `test/duration-format.test.ts` (+2 `formatTimer`).
+- `test/ai-drafts.prism.test.ts` (+5): text 503/429 mapping, voice 201 + delete, voice 503 + delete, > 5 MB never reaches Prism.
+
+### Gates
+
+| Gate | Command | Result |
+|---|---|---|
+| Typecheck | `pnpm --filter mobile-citizen typecheck` | exit 0 (14 routes, incl. `/ai-draft/voice`) |
+| Typecheck (shares i18n) | `pnpm --filter mobile-field typecheck` | exit 0 |
+| Jest | `pnpm --filter mobile-citizen test` | 40 suites passed, 4 skipped; 479 passed, 36 skipped (opt-in Prism/live) |
+| Jest + Prism | `PRISM_URL=http://127.0.0.1:4010 pnpm --filter mobile-citizen exec jest prism` | 3 suites, 28 passed (ai-drafts 20, reports 4, notifications 4) |
+| ESLint | `pnpm exec eslint apps/mobile-citizen packages/ui packages/i18n` | exit 0 |
+| Prettier | `pnpm exec prettier --check apps/mobile-citizen packages/i18n/src` | clean (9 new/changed files formatted first) |
+| i18n | `pnpm --filter @istigaba/i18n test` / `typecheck` | 8 passed / exit 0 |
+| Traceability | `pnpm traceability` | exit 0 |
+
+- Prism: a Prism instance was already listening on 127.0.0.1:4010 (`pnpm mock:api` reported EADDRINUSE; a probe `POST /me/ai-drafts/text` returned 201), so that instance was used and left running. Prism proves request shapes and documented codes only: nothing about Laravel, the AI service, transcription, extraction, server-side deletion or timings. Real API and NFR-003 stay **deferred** (plan §16).
+- The `act(...)` console warnings in the full run come from existing suites (`sos-report-display`, `home`), not from the new code.
+
+### i18n
+
+- New keys only, appended: `mobile.aiDraft.assistant.{result,resultVoice,working,sentAt}`, `mobile.aiDraft.card.*`, `mobile.aiDraft.voice.*` (ar + en). Copy from pages 09/10; states without a design page are marked in the locale comments ("needs review"). No existing key changed.
+
+### No design, needs review
+
+- Pending, error and 503 bubbles; voice starting, interrupted, sending/processing, refused, failed and blocked states; the "Send" variant of the record button; the neutral "not determined" severity pill. The design's severity pill is solid red without an icon; the app reuses the my-reports `SeverityBadge` (sev tokens + icon), so severity is never colour-only.
+
+### Not done / still open
+
+- Android emulator pass and screenshots ar/en light/dark against pages 09/10 (plan "done when" for P2/P3): **not done in this session**. iOS and physical phones not verified.
+- P4 (review screen and its route), P5 (manual hand-off with the text, 429 manual link, full flows) not started.
+- S8-G1..G9 still open; client timeout vs network error not distinguishable in `ApiError` (plan §17 wanted a "took too long" message: needs an api-client change, Track A).
+- S6 (suspended at P3) and S7 (P8a partial) unchanged; their open gaps stay open. No commit, push or merge.
