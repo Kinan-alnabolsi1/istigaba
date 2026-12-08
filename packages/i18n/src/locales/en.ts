@@ -609,6 +609,49 @@ export const en = {
         placeholder: 'Describe the incident',
         voice: 'Voice message',
         send: 'Send',
+        // S8 P2/P3. Page 09 shows `result`; the other bubbles have no design (needs review).
+        result:
+          'I extracted the report details from your description. Nothing is sent until you confirm.',
+        resultVoice:
+          'I extracted the report details from your voice message. Nothing is sent until you confirm.',
+        working: 'Reading your description…',
+        sentAt: 'Sent at {{time}}',
+      },
+      // Extracted-data card (page 09). A null field reads "not determined": no value is guessed.
+      card: {
+        label: 'Extracted report details',
+        typeUnknown: 'Type not determined',
+        severityUnknown: 'Severity: not determined',
+        locationUnknown: 'Location not determined',
+        review: 'Review the report before sending',
+      },
+      // Voice message (page 10). Starting, sending, refused, failed and interrupted states have no
+      // design (needs review).
+      voice: {
+        title: 'Voice message',
+        recording: 'Recording',
+        hint: 'Say what kind of incident it is, where it is and what you can see now.',
+        stopCaption: 'Tap to stop and turn the message into a report',
+        stop: 'Stop and send',
+        sendCaption: 'Tap to turn the message into a report',
+        send: 'Send the recording',
+        delete: 'Delete the recording',
+        privacy:
+          'The recording is deleted as soon as it is transcribed and is never stored. Your identity is not sent to the AI assistant.',
+        starting: 'Preparing the microphone…',
+        limitReached: 'The recording stopped at {{max}} seconds.',
+        interrupted: 'The recording stopped when you left the app. Send it or delete it.',
+        uploading: 'Sending the recording… {{percent}}%',
+        processing: 'Turning your message into a report…',
+        tooLong: 'The recording is longer than {{max}} seconds and was not sent. Record again.',
+        tooLarge: 'The recording is larger than {{max}} MB and was not sent. Record again.',
+        unreadable: 'The recording could not be checked and was not sent. Record again.',
+        failed: 'The voice message could not be recorded. Try again.',
+        retry: 'Record again',
+        leaveTitle: 'Stop sending?',
+        leaveBody: 'The recording will be deleted and no draft will be shown.',
+        leaveConfirm: 'Stop sending',
+        leaveCancel: 'Keep waiting',
       },
     },
   },
