@@ -89,9 +89,24 @@ jest.mock('expo-audio', () => {
   };
   // The status listener the app passed to useAudioRecorder, so a test can emit native events.
   const statusListener: { current: ((status: unknown) => void) | null } = { current: null };
+  // The player used to read a finished file's duration. Defaults to "loaded, duration unknown"
+  // (0 s), so the recorder falls back to its own measurement; a test sets `duration` in seconds.
+  const playbackListener: { current: ((status: unknown) => void) | null } = { current: null };
+  const player = {
+    isLoaded: true,
+    duration: 0,
+    addListener: jest.fn((_event: string, listener: (status: unknown) => void) => {
+      playbackListener.current = listener;
+      return { remove: () => (playbackListener.current = null) };
+    }),
+    remove: jest.fn(),
+  };
   return {
     __recorder: recorder,
     __statusListener: statusListener,
+    __player: player,
+    __playbackListener: playbackListener,
+    createAudioPlayer: jest.fn(() => player),
     RecordingPresets: { HIGH_QUALITY: { extension: '.m4a' }, LOW_QUALITY: { extension: '.m4a' } },
     requestRecordingPermissionsAsync: jest.fn(async () => ({
       status: 'granted',

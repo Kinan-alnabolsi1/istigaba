@@ -26,11 +26,21 @@ interface MockFile {
   deleted: string[];
 }
 
+interface MockPlayer {
+  isLoaded: boolean;
+  duration: number;
+  addListener: jest.Mock;
+  remove: jest.Mock;
+}
+
 const audioMock = jest.requireMock('expo-audio') as {
   __recorder: MockRecorder;
   __statusListener: { current: ((status: unknown) => void) | null };
+  __player: MockPlayer;
+  __playbackListener: { current: ((status: unknown) => void) | null };
 };
 const recorder = audioMock.__recorder;
+const player = audioMock.__player;
 const files = File as unknown as MockFile;
 
 const URI = 'file:///cache/recording-1.m4a';
@@ -54,6 +64,10 @@ function resetRecorder({ durationMs = 18_000, size = 300_000 } = {}) {
     url: URI,
   });
   jest.mocked(Audio.setAudioModeAsync).mockClear();
+  player.isLoaded = true;
+  player.duration = 0;
+  player.remove.mockClear();
+  jest.mocked(Audio.createAudioPlayer).mockClear();
 }
 
 beforeEach(() => {
@@ -114,21 +128,122 @@ describe('FR-007 voice note recorder (services/audio)', () => {
     expect(files.deleted).toEqual([]);
   });
 
-  it('FR-007 the recorder stops itself at 60 seconds and keeps the note', async () => {
+  it('FR-007 the recorder stops itself at the cap it is given (59 s) and keeps the note', async () => {
     jest.useFakeTimers();
-    resetRecorder({ durationMs: 60_000 });
-    const { result, onRecorded } = await setup();
+    resetRecorder({ durationMs: 59_000 });
+    const { result, onRecorded } = await setup(59_000);
     await act(() => result.current.start());
 
-    await act(() => jest.advanceTimersByTimeAsync(59_999));
+    expect(recorder.record).toHaveBeenCalledWith({ forDuration: 59 });
+    await act(() => jest.advanceTimersByTimeAsync(58_999));
     expect(onRecorded).not.toHaveBeenCalled();
+    expect(recorder.stop).not.toHaveBeenCalled();
     await act(() => jest.advanceTimersByTimeAsync(1));
 
     expect(recorder.stop).toHaveBeenCalledTimes(1);
     expect(onRecorded).toHaveBeenCalledWith(
-      expect.objectContaining({ durationMs: 60_000 }),
+      expect.objectContaining({ durationMs: 59_000 }),
       'limit',
     );
+  });
+
+  it('FR-007 the duration comes from the finalized file, read after the native stop', async () => {
+    // The recorder's timer says 59 s; the written file is 60.4 s. The file wins, unrounded.
+    resetRecorder({ durationMs: 59_000 });
+    player.duration = 60.4;
+    const order: string[] = [];
+    recorder.stop.mockImplementation(async () => void order.push('stop'));
+    jest.mocked(Audio.createAudioPlayer).mockImplementationOnce((source) => {
+      order.push(`read ${String(source)}`);
+      return player as never;
+    });
+    const { result, onRecorded } = await setup(59_000);
+    await act(() => result.current.start());
+
+    await act(() => result.current.stop());
+
+    expect(order).toEqual(['stop', `read ${URI}`]);
+    expect(onRecorded).toHaveBeenCalledWith(
+      { uri: URI, size: 300_000, durationMs: 60_400 },
+      'user',
+    );
+    expect(player.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-007 the file duration is taken once the player reports it loaded', async () => {
+    player.isLoaded = false;
+    const { result, onRecorded } = await setup(59_000);
+    await act(() => result.current.start());
+
+    let stopping: Promise<void> = Promise.resolve();
+    await act(async () => {
+      stopping = result.current.stop();
+    });
+    expect(onRecorded).not.toHaveBeenCalled();
+    await act(async () => {
+      audioMock.__playbackListener.current?.({ isLoaded: true, duration: 59.999 });
+      await stopping;
+    });
+
+    expect(onRecorded).toHaveBeenCalledWith(
+      expect.objectContaining({ durationMs: 59.999 * 1000 }),
+      'user',
+    );
+    expect(player.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-007 an unreadable file duration falls back to the recorder measurement', async () => {
+    jest.mocked(Audio.createAudioPlayer).mockImplementationOnce(() => {
+      throw new Error('no player');
+    });
+    const { result, onRecorded } = await setup(59_000);
+    await act(() => result.current.start());
+
+    await act(() => result.current.stop());
+
+    expect(onRecorded).toHaveBeenCalledWith(
+      expect.objectContaining({ durationMs: 18_000 }),
+      'user',
+    );
+  });
+
+  it('FR-007 a file that never loads falls back to the recorder measurement after a timeout', async () => {
+    jest.useFakeTimers();
+    player.isLoaded = false;
+    const { result, onRecorded } = await setup(59_000);
+    await act(() => result.current.start());
+
+    await act(async () => {
+      void result.current.stop();
+    });
+    expect(onRecorded).not.toHaveBeenCalled();
+    await act(() => jest.advanceTimersByTimeAsync(3_000));
+
+    expect(onRecorded).toHaveBeenCalledWith(
+      expect.objectContaining({ durationMs: 18_000 }),
+      'user',
+    );
+    expect(player.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-007 unmounting while the file duration is read deletes the file and attaches nothing', async () => {
+    player.isLoaded = false;
+    const { result, unmount, onRecorded } = await setup(59_000);
+    await act(() => result.current.start());
+    let stopping: Promise<void> = Promise.resolve();
+    await act(async () => {
+      stopping = result.current.stop();
+    });
+
+    await act(async () => unmount());
+    await act(async () => {
+      audioMock.__playbackListener.current?.({ isLoaded: true, duration: 20 });
+      await stopping;
+    });
+
+    expect(onRecorded).not.toHaveBeenCalled();
+    expect(files.deleted).toEqual([URI]);
+    expect(files.existing.has(URI)).toBe(false);
   });
 
   it('FR-007 cancel stops the recording and deletes its file', async () => {
@@ -139,6 +254,7 @@ describe('FR-007 voice note recorder (services/audio)', () => {
 
     expect(recorder.stop).toHaveBeenCalledTimes(1);
     expect(files.deleted).toEqual([URI]);
+    expect(files.existing.has(URI)).toBe(false);
     expect(onRecorded).not.toHaveBeenCalled();
     expect(result.current.phase).toBe('idle');
   });
@@ -168,6 +284,7 @@ describe('FR-007 voice note recorder (services/audio)', () => {
 
     expect(recorder.record).not.toHaveBeenCalled();
     expect(files.deleted).toContain(URI);
+    expect(files.existing.has(URI)).toBe(false);
     expect(onRecorded).not.toHaveBeenCalled();
     expect(result.current.phase).toBe('idle');
   });
@@ -185,6 +302,7 @@ describe('FR-007 voice note recorder (services/audio)', () => {
     expect(onFailed).toHaveBeenCalledTimes(1);
     expect(onRecorded).not.toHaveBeenCalled();
     expect(files.deleted).toEqual([URI]);
+    expect(files.existing.has(URI)).toBe(false);
     expect(result.current.phase).toBe('idle');
   });
 
@@ -205,6 +323,7 @@ describe('FR-007 voice note recorder (services/audio)', () => {
     expect(onFailed).toHaveBeenCalledTimes(1);
     expect(onRecorded).not.toHaveBeenCalled();
     expect(files.deleted).toEqual([URI]);
+    expect(files.existing.has(URI)).toBe(false);
   });
 
   it('FR-007 a recording the system stops (call, interruption) is kept', async () => {
@@ -244,6 +363,7 @@ describe('FR-007 voice note recorder (services/audio)', () => {
     expect(onRecorded).not.toHaveBeenCalled();
     expect(onFailed).toHaveBeenCalledTimes(1);
     expect(files.deleted).toEqual([URI]);
+    expect(files.existing.has(URI)).toBe(false);
   });
 
   it('FR-007 unmounting while recording stops the recorder and deletes the file', async () => {
@@ -254,6 +374,7 @@ describe('FR-007 voice note recorder (services/audio)', () => {
 
     expect(recorder.stop).toHaveBeenCalledTimes(1);
     expect(files.deleted).toEqual([URI]);
+    expect(files.existing.has(URI)).toBe(false);
     expect(onRecorded).not.toHaveBeenCalled();
   });
 

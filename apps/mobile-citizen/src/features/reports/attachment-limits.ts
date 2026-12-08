@@ -10,8 +10,20 @@ export const ATTACHMENT_LIMITS = {
   maxCount: 5,
   image: { mimeTypes: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 10 * MB },
   video: { mimeTypes: ['video/mp4'], maxBytes: 50 * MB },
-  audio: { mimeTypes: ['audio/mp4', 'audio/mpeg', 'audio/wav'], maxBytes: 5 * MB, maxSeconds: 60 },
+  // The contract caps playable duration at 60 s "without rounding": exactly 60,000 ms is allowed.
+  audio: {
+    mimeTypes: ['audio/mp4', 'audio/mpeg', 'audio/wav'],
+    maxBytes: 5 * MB,
+    maxSeconds: 60,
+    maxDurationMs: 60_000,
+  },
 } as const;
+
+/**
+ * The recorder stops itself 1 s before the cap, so native finalization overshoot never pushes a
+ * recording past it. The finalized file is still checked against `maxDurationMs`.
+ */
+export const VOICE_NOTE_AUTO_STOP_MS = ATTACHMENT_LIMITS.audio.maxDurationMs - 1_000;
 
 /** A file picked or recorded on the device, waiting to be sent with the report. */
 export interface LocalAttachment {
@@ -44,11 +56,11 @@ export function checkAttachment(file: LocalAttachment): Message | null {
   if (file.size > limit.maxBytes) {
     return { key: SIZE_KEY[file.kind], params: { max: limit.maxBytes / MB } };
   }
-  // Whole seconds: the recorder stops itself at the cap and may overshoot it by a few milliseconds.
+  // Strict milliseconds, never rounded: 60,000 ms passes, 60,000.4 ms does not.
   if (
     file.kind === 'audio' &&
     file.durationMs !== undefined &&
-    Math.round(file.durationMs / 1000) > ATTACHMENT_LIMITS.audio.maxSeconds
+    file.durationMs > ATTACHMENT_LIMITS.audio.maxDurationMs
   ) {
     return {
       key: 'mobile:reports.limits.audioDuration',

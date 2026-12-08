@@ -2,6 +2,7 @@
 import {
   ATTACHMENT_LIMITS,
   checkAttachment,
+  VOICE_NOTE_AUTO_STOP_MS,
   type LocalAttachment,
 } from '../src/features/reports/attachment-limits';
 
@@ -26,6 +27,7 @@ describe('FR-007 attachment limits (D-24)', () => {
         mimeTypes: ['audio/mp4', 'audio/mpeg', 'audio/wav'],
         maxBytes: 5 * MB,
         maxSeconds: 60,
+        maxDurationMs: 60_000,
       },
     });
   });
@@ -73,15 +75,19 @@ describe('FR-007 attachment limits (D-24)', () => {
     });
   });
 
-  it('FR-007 voice note length is checked in whole seconds (the recorder stops at 60 s)', () => {
+  it('FR-007 voice note length is checked strictly in milliseconds, without rounding (S3 A02)', () => {
     const audio = (durationMs: number) =>
       file({ kind: 'audio', mimeType: 'audio/mp4', name: 'n.m4a', durationMs });
-    // Stopping exactly at the cap can overshoot by a few milliseconds.
+    const refused = { key: 'mobile:reports.limits.audioDuration', params: { max: 60 } };
+    expect(checkAttachment(audio(59_999))).toBeNull();
     expect(checkAttachment(audio(60_000))).toBeNull();
-    expect(checkAttachment(audio(60_400))).toBeNull();
-    expect(checkAttachment(audio(60_600))).toEqual({
-      key: 'mobile:reports.limits.audioDuration',
-      params: { max: 60 },
-    });
+    expect(checkAttachment(audio(60_000.4))).toEqual(refused);
+    expect(checkAttachment(audio(60_001))).toEqual(refused);
+    expect(checkAttachment(audio(60_400))).toEqual(refused);
+  });
+
+  it('FR-007 the recorder stops itself 1 s before the 60 s cap', () => {
+    expect(VOICE_NOTE_AUTO_STOP_MS).toBe(59_000);
+    expect(VOICE_NOTE_AUTO_STOP_MS).toBeLessThan(ATTACHMENT_LIMITS.audio.maxDurationMs);
   });
 });

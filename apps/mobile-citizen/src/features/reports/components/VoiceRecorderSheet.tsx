@@ -1,5 +1,6 @@
-// Voice note recorder (FR-007, D-24: ≤ 60 s). No design page: built from the card and button styles
-// with the recording tokens (DESIGN_TOKENS.md §5.11, `display-timer`); needs review.
+// Voice note recorder (FR-007, D-24: ≤ 60 s; it stops itself at 59 s, VOICE_NOTE_AUTO_STOP_MS).
+// No design page: built from the card and button styles with the recording tokens
+// (DESIGN_TOKENS.md §5.11, `display-timer`); needs review.
 // The recorder exists only while the sheet is open; closing it in any way discards an unfinished
 // recording (services/audio).
 import { Button, Check, FormMessage, Mic, Text, useTokens } from '@istigaba/ui';
@@ -13,9 +14,9 @@ import {
   type VoiceRecording,
   type VoiceStopReason,
 } from '../../../services/audio';
-import { ATTACHMENT_LIMITS } from '../attachment-limits';
+import { VOICE_NOTE_AUTO_STOP_MS } from '../attachment-limits';
 
-const MAX_MS = ATTACHMENT_LIMITS.audio.maxSeconds * 1000;
+const MAX_MS = VOICE_NOTE_AUTO_STOP_MS;
 
 interface SheetProps {
   visible: boolean;
@@ -61,7 +62,7 @@ function RecorderPanel({ onClose, onRecorded }: Omit<SheetProps, 'visible'>) {
           </Text>
         </View>
         <Text variant="caption" className="text-start" style={{ color: tokens['text-secondary'] }}>
-          {t('mobile:reports.voice.hint', { max: ATTACHMENT_LIMITS.audio.maxSeconds })}
+          {t('mobile:reports.voice.hint', { max: MAX_MS / 1000 })}
         </Text>
 
         <View className="items-center gap-2 py-2">

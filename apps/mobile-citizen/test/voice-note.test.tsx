@@ -32,6 +32,7 @@ interface MockFile {
 const audioMock = jest.requireMock('expo-audio') as {
   __recorder: MockRecorder;
   __statusListener: { current: ((status: unknown) => void) | null };
+  __player: { isLoaded: boolean; duration: number };
 };
 const recorder = audioMock.__recorder;
 const files = File as unknown as MockFile;
@@ -51,7 +52,14 @@ let recordings = 0;
 let lastUri = '';
 
 /** Each prepare creates a new local file, as the native recorder does. */
-function resetRecorder({ durationMs = 18_000, size = 300_000 } = {}) {
+function resetRecorder({
+  durationMs = 18_000,
+  size = 300_000,
+  fileSeconds = 0,
+}: { durationMs?: number; size?: number; fileSeconds?: number } = {}) {
+  // fileSeconds: the finalized file's duration; 0 = unknown, so the recorder's measurement is used.
+  audioMock.__player.isLoaded = true;
+  audioMock.__player.duration = fileSeconds;
   recorder.uri = null;
   recorder.prepareToRecordAsync.mockReset().mockImplementation(async () => {
     recordings += 1;
@@ -130,12 +138,13 @@ describe('FR-007 voice note attachment', () => {
 
     await addVoice();
     // The sheet title is the same Arabic text as the add tile, so the hint identifies the sheet.
-    expect(await screen.findByText(fill(ar.voice.hint, { max: 60 }))).toBeTruthy();
+    expect(await screen.findByText(fill(ar.voice.hint, { max: 59 }))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: ar.voice.start }));
 
-    expect(recorder.record).toHaveBeenCalledWith({ forDuration: 60 });
+    // S3 A02: the recorder stops itself 1 s before the 60 s cap.
+    expect(recorder.record).toHaveBeenCalledWith({ forDuration: 59 });
     expect(
-      await screen.findByText(fill(ar.voice.recording, { elapsed: '0:00', max: '1:00' })),
+      await screen.findByText(fill(ar.voice.recording, { elapsed: '0:00', max: '0:59' })),
     ).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: ar.voice.stop }));
 
@@ -209,6 +218,7 @@ describe('FR-007 voice note attachment', () => {
     await fireEvent.press(await screen.findByRole('button', { name: ar.voice.cancel }));
 
     await waitFor(() => expect(files.deleted).toEqual([lastUri]));
+    expect(files.existing.has(lastUri)).toBe(false);
     expect(screen.getByText(count(0))).toBeTruthy();
     expect(screen.queryByRole('button', { name: ar.voice.stop })).toBeNull();
   });
@@ -222,6 +232,7 @@ describe('FR-007 voice note attachment', () => {
 
     expect(screen.getByText(count(0))).toBeTruthy();
     expect(files.deleted).toEqual([lastUri]);
+    expect(files.existing.has(lastUri)).toBe(false);
   });
 
   it('FR-007 a 61 s voice note is refused with a localized message and deleted', async () => {
@@ -233,6 +244,7 @@ describe('FR-007 voice note attachment', () => {
     expect(await screen.findByText(fill(ar.limits.audioDuration, { max: 60 }))).toBeTruthy();
     expect(screen.getByText(count(0))).toBeTruthy();
     expect(files.deleted).toEqual([lastUri]);
+    expect(files.existing.has(lastUri)).toBe(false);
   });
 
   it('FR-007 an oversize voice note (over 5 MB) is refused and deleted', async () => {
@@ -244,15 +256,51 @@ describe('FR-007 voice note attachment', () => {
     expect(await screen.findByText(fill(ar.limits.audioSize, { max: 5 }))).toBeTruthy();
     expect(screen.getByText(count(0))).toBeTruthy();
     expect(files.deleted).toEqual([lastUri]);
+    expect(files.existing.has(lastUri)).toBe(false);
   });
 
-  it('FR-007 when the recorder stops itself at 60 s the note is attached with a notice', async () => {
-    resetRecorder({ durationMs: 60_000 });
+  it('FR-007 a voice note whose finalized file is 60.001 s is refused and deleted (S3 A02)', async () => {
+    // The recorder timer says 59 s; the written file is 1 ms over the cap.
+    resetRecorder({ durationMs: 59_000, fileSeconds: 60.001 });
+    await openStepTwo();
+
+    await recordNote();
+
+    expect(await screen.findByText(fill(ar.limits.audioDuration, { max: 60 }))).toBeTruthy();
+    expect(screen.getByText(count(0))).toBeTruthy();
+    expect(files.deleted).toEqual([lastUri]);
+    expect(files.existing.has(lastUri)).toBe(false);
+  });
+
+  it('FR-007 a voice note whose finalized file is exactly 60 s is attached (S3 A02)', async () => {
+    resetRecorder({ durationMs: 59_000, fileSeconds: 60 });
+    await openStepTwo();
+
+    await recordNote();
+
+    expect(await screen.findByText(count(1))).toBeTruthy();
+    expect(screen.queryByText(fill(ar.limits.audioDuration, { max: 60 }))).toBeNull();
+    expect(files.deleted).toEqual([]);
+  });
+
+  it('FR-007 a 59.6 s voice note is shown as 0:59, not rounded up to 1:00', async () => {
+    resetRecorder({ durationMs: 59_000, fileSeconds: 59.6 });
+    await openStepTwo();
+
+    await recordNote();
+
+    expect(await screen.findByText(count(1))).toBeTruthy();
+    expect(screen.getByText('0:59')).toBeTruthy();
+    expect(screen.queryByText('1:00')).toBeNull();
+  });
+
+  it('FR-007 when the recorder stops itself at 59 s the note is attached with a notice', async () => {
+    resetRecorder({ durationMs: 59_000 });
     await openStepTwo();
     await addVoice();
     await fireEvent.press(await screen.findByRole('button', { name: ar.voice.start }));
 
-    // The native recorder was started with forDuration: 60 and reports that it finished.
+    // The native recorder was started with forDuration: 59 and reports that it finished.
     await act(async () =>
       audioMock.__statusListener.current?.({
         id: 'recorder-1',
@@ -263,9 +311,9 @@ describe('FR-007 voice note attachment', () => {
       }),
     );
 
-    expect(await screen.findByText(fill(ar.voice.maxReached, { max: 60 }))).toBeTruthy();
+    expect(await screen.findByText(fill(ar.voice.maxReached, { max: 59 }))).toBeTruthy();
     expect(screen.getByText(count(1))).toBeTruthy();
-    expect(screen.getByText('1:00')).toBeTruthy();
+    expect(screen.getByText('0:59')).toBeTruthy();
   });
 
   it('FR-007 a recording that fails shows a localized message and can be retried', async () => {
@@ -298,6 +346,7 @@ describe('FR-007 voice note attachment', () => {
     ]);
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(files.deleted).toEqual([uri]);
+    expect(files.existing.has(uri)).toBe(false);
   });
 
   it('FR-007 the voice note is kept after a failed send, then deleted when the form is left', async () => {
@@ -316,6 +365,7 @@ describe('FR-007 voice note attachment', () => {
 
     await act(async () => view.unmount());
     expect(files.deleted).toEqual([uri]);
+    expect(files.existing.has(uri)).toBe(false);
   });
 
   it('FR-007 the voice tile is disabled when 5 files are attached', async () => {

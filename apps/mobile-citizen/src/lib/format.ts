@@ -15,9 +15,13 @@ export function useFileSize(): (bytes: number) => string {
   );
 }
 
-/** Recording length as "m:ss" with Latin digits in both languages (voice note tiles and timer). */
+/**
+ * Recording length as "m:ss" with Latin digits in both languages (voice note tiles and timer).
+ * Display only: partial seconds are dropped, never rounded up, so 59.6 s reads 0:59. Never use it
+ * for validation; limits compare exact milliseconds (reports/attachment-limits).
+ */
 export function formatDuration(ms: number): string {
-  const total = Math.max(0, Math.round(ms / 1000));
+  const total = Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 1000)) : 0;
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;

@@ -21,7 +21,7 @@ import { ReportFlowHeader } from '../components/ReportFlowHeader';
 import { TypeStep } from '../components/TypeStep';
 import { TypeSummary } from '../components/TypeSummary';
 import { VoiceRecorderSheet } from '../components/VoiceRecorderSheet';
-import { ATTACHMENT_LIMITS } from '../attachment-limits';
+import { VOICE_NOTE_AUTO_STOP_MS } from '../attachment-limits';
 import { useAttachments } from '../hooks/useAttachments';
 import { useCreateReport } from '../hooks/useCreateReport';
 import { useMicrophoneAccess } from '../hooks/useMicrophoneAccess';
@@ -258,7 +258,7 @@ export function NewReportScreen() {
             if (added && reason === 'limit') {
               setAttachmentsNotice({
                 key: 'mobile:reports.voice.maxReached',
-                params: { max: ATTACHMENT_LIMITS.audio.maxSeconds },
+                params: { max: VOICE_NOTE_AUTO_STOP_MS / 1000 },
               });
             }
           }}

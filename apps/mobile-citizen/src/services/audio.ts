@@ -4,12 +4,14 @@
 // failure, unmount) deletes it; once handed over, the caller deletes it with `deleteRecording`.
 import { AppState, type AppStateStatus } from 'react-native';
 import {
+  createAudioPlayer,
   getRecordingPermissionsAsync,
   RecordingPresets,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioRecorder,
   useAudioRecorderState,
+  type AudioPlayer,
   type PermissionResponse,
   type RecordingStatus,
 } from 'expo-audio';
@@ -61,7 +63,54 @@ function sizeOf(uri: string): number {
 export interface VoiceRecording {
   uri: string;
   size: number;
+  /** Read from the finalized file when the platform reports it; else the recorder's measurement. */
   durationMs: number;
+}
+
+/** How long to wait for a finished file to load before falling back to the recorder's measurement. */
+const FILE_DURATION_TIMEOUT_MS = 3_000;
+
+/**
+ * Duration of a finalized local audio file in milliseconds, read from the file itself (not the
+ * recorder's timer), unrounded; null when the platform cannot tell. The player only loads the file:
+ * it never plays it, and it is released either way.
+ */
+export function readAudioFileDurationMs(
+  uri: string,
+  timeoutMs = FILE_DURATION_TIMEOUT_MS,
+): Promise<number | null> {
+  return new Promise((resolve) => {
+    let player: AudioPlayer | null = null;
+    let subscription: { remove: () => void } | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let settled = false;
+    const settle = (value: number | null) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      try {
+        subscription?.remove();
+        player?.remove();
+      } catch {
+        // Already released.
+      }
+      resolve(value);
+    };
+    const check = (isLoaded: boolean, seconds: number) => {
+      if (!isLoaded) return;
+      settle(Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null);
+    };
+    try {
+      player = createAudioPlayer(uri);
+      subscription = player.addListener('playbackStatusUpdate', (status) =>
+        check(status.isLoaded, status.duration),
+      );
+      timer = setTimeout(() => settle(null), timeoutMs);
+      check(player.isLoaded, player.duration);
+    } catch {
+      settle(null);
+    }
+  });
 }
 
 /** `limit` = the cap was reached; `interrupted` = the system or leaving the app stopped it. */
@@ -161,7 +210,7 @@ export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderO
       if (phaseRef.current !== 'recording') return;
       clearTimer();
       setPhase('stopping');
-      const durationMs = measure();
+      const measuredMs = measure();
       await stopNative();
       const uri = recorder.uri ?? uriRef.current;
       if (uri) uriRef.current = uri;
@@ -173,9 +222,19 @@ export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderO
         if (mounted.current) callbacks.current.onFailed();
         return;
       }
+      // The finalized file is what gets uploaded and what the server measures (D-24, 60,000 ms
+      // without rounding), so its own duration wins over the recorder's timer.
+      // Read through a function: cancel and unmount change the phase while this awaits.
+      const stillStopping = () => phaseRef.current === 'stopping';
+      const fileMs = await readAudioFileDurationMs(uri);
+      if (!mounted.current || !stillStopping()) {
+        // Unmounted or cancelled while reading: whoever ended it has deleted the file, or we do.
+        discard();
+        return;
+      }
       uriRef.current = null;
       setPhase('idle');
-      callbacks.current.onRecorded({ uri, size, durationMs }, reason);
+      callbacks.current.onRecorded({ uri, size, durationMs: fileMs ?? measuredMs }, reason);
     },
     [discard, measure, recorder, setPhase, stopNative],
   );
