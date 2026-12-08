@@ -38,3 +38,14 @@ export function formatTimer(ms: number): string {
   const seconds = total % 60;
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
+
+const LRI = '⁦';
+const PDI = '⁩';
+
+/**
+ * Wraps a Latin run (coordinates, numbers) in one LRI … PDI pair so it keeps its left-to-right order
+ * inside Arabic text (same rule as the field app, S7 P8a). Display only.
+ */
+export function isolateLtr(text: string): string {
+  return text.startsWith(LRI) && text.endsWith(PDI) ? text : `${LRI}${text}${PDI}`;
+}

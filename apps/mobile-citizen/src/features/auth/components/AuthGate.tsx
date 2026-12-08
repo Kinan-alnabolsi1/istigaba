@@ -63,6 +63,8 @@ export function AuthGate({ onReady }: { onReady: () => void }) {
         <Stack.Screen name="ai-draft/index" />
         {/* S8 P3: voice message (FR-014); opened from the assistant mic button. */}
         <Stack.Screen name="ai-draft/voice" />
+        {/* S8 P4: draft review (FR-016, FR-017). No iOS swipe: leaving asks "Discard draft?" first. */}
+        <Stack.Screen name="ai-draft/[draftId]" options={{ gestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

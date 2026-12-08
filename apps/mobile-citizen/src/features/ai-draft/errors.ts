@@ -15,8 +15,10 @@ export function isAiUnavailable(error: unknown): boolean {
 }
 
 export interface AiDraftFailure {
-  /** 503 `ai_component_unavailable`: the manual fallback applies (the hand-off itself is P5). */
+  /** 503 `ai_component_unavailable`: the manual fallback applies (hand-off to the form, P5). */
   unavailable: boolean;
+  /** 429: the wait is shown with a "Write a manual report" link the citizen may press (Q14). */
+  rateLimited: boolean;
   /** The localized message to show. Never the request body or a guessed value. */
   message: Message;
 }
@@ -34,6 +36,28 @@ export function describeAiDraftError(
   const { fields, form } = toFormErrors(error, 'other');
   return {
     unavailable: isAiUnavailable(error),
+    rateLimited: error !== null && error !== undefined && toApiError(error).status === 429,
     message: fields[field] ?? form ?? { key: 'errors:unknown_error' },
   };
+}
+
+/**
+ * The manual report form after the assistant failed (S8 plan §13.2, Q12, Q13). `fallback: 'ai'`
+ * shows the "assistant unavailable" banner; `description` carries the citizen's text (never a draft
+ * value, never a recording). Only plain text crosses: no draft id, no identity.
+ */
+export function manualFallbackHref(description: string | null) {
+  const text = description?.trim();
+  return {
+    pathname: '/reports/new' as const,
+    params: text ? { fallback: 'ai', description: text } : { fallback: 'ai' },
+  };
+}
+
+/** Q14: the manual form opened by the citizen from the 429 message (no banner: the assistant works). */
+export function manualLinkHref(description: string | null) {
+  const text = description?.trim();
+  return text
+    ? { pathname: '/reports/new' as const, params: { description: text } }
+    : '/reports/new';
 }

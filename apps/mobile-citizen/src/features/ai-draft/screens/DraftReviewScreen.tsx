@@ -1,0 +1,407 @@
+// Draft review, `/ai-draft/[draftId]` (FR-015, FR-016, FR-017, FR-009; design 11-ai-review; S8 plan
+// §12, owner decisions Q8, Q9, Q10). Opened from the assistant's extracted-data card.
+// - The draft comes from the TanStack cache (put there by the create call) or `getAiDraft`. Nothing
+//   confirmable is shown before a valid, editable draft is loaded.
+// - Null extracted fields read "Not determined"; nothing is guessed (S8-G4).
+// - "Confirm and send report": local validation → one PATCH of the changed fields (only when there
+//   are any) → `confirmAiDraft` only after the PATCH succeeded → the report opens. A failed PATCH
+//   keeps the edits and never confirms; a failed confirm never claims success. A double tap runs the
+//   sequence once (a ref guard, the busy button).
+// - "Discard draft", the header arrow and Android Back ask first; only "Discard draft" in the dialog
+//   calls `cancelAiDraft`, once; the screen is left only after the cancel succeeded. The iOS swipe is
+//   off for this route (AuthGate), so no back path skips the dialog.
+// - A confirmed or cancelled draft is read-only (409 on PATCH/confirm/cancel reloads it).
+// Loading, error, saving, read-only states, the type sheet and the dialog have no design (needs review).
+import { zodResolver } from '@hookform/resolvers/zod';
+import { toApiError } from '@istigaba/api-client';
+import { toFormErrors, type Message } from '@istigaba/mobile-auth';
+import { Button, Check, FormMessage, Text, TextField, useTokens } from '@istigaba/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, Alert, BackHandler, View } from 'react-native';
+import { BackHeader } from '../../../components/BackHeader';
+import { Screen } from '../../../components/Screen';
+import { useMessageText, useTranslate } from '../../../lib/messages';
+import { myReportsKeys } from '../../my-reports';
+import { aiDraftsApi, type AiDraft } from '../api/aiDrafts.api';
+import {
+  DeviceLocationLine,
+  DiscardButton,
+  DraftInfoBanner,
+  HideIdentityField,
+  SeverityChips,
+  TypeSelect,
+} from '../components/ReviewFields';
+import { aiDraftKeys, useAiDraft } from '../hooks/useAiDraft';
+import { useDeviceLocation } from '../hooks/useDeviceLocation';
+import {
+  changedFields,
+  createReviewSchema,
+  DRAFT_LOCATION_TEXT_MAX_LENGTH,
+  draftToForm,
+  isDraftId,
+  isEditable,
+  SERVER_FIELD,
+  type ReviewFormInput,
+  type ReviewFormValues,
+} from '../schemas/review.schema';
+
+/** Server codes that belong under the type field (confirm 422, update 422 for the SOS type). */
+const TYPE_CODES = new Set(['report_type_required', 'sos_type_not_allowed']);
+
+type Phase = 'idle' | 'confirming' | 'cancelling';
+
+function useLeave() {
+  const router = useRouter();
+  return {
+    back: () => (router.canGoBack() ? router.back() : router.dismissTo('/')),
+    home: () => router.dismissTo('/'),
+    report: (id: string) => router.replace({ pathname: '/reports/[id]', params: { id } }),
+  };
+}
+
+/** Loading, unavailable, load error and read-only drafts: a message and one way out. */
+function StateView({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
+  const leave = useLeave();
+  return (
+    <View className="flex-1 bg-background">
+      <BackHeader title={t('mobile:aiDraft.review.title')} onBack={leave.back} />
+      <Screen header>
+        <View className="gap-4">{children}</View>
+      </Screen>
+    </View>
+  );
+}
+
+function ReviewForm({ draft }: { draft: AiDraft }) {
+  const { t, i18n } = useTranslation();
+  const translate = useTranslate();
+  const text = useMessageText();
+  const router = useRouter();
+  const leave = useLeave();
+  const queryClient = useQueryClient();
+  const location = useDeviceLocation();
+  const key = aiDraftKeys.detail(draft.id);
+
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [formError, setFormError] = useState<Message | null>(null);
+  const busy = useRef(false);
+  const dialogOpen = useRef(false);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  // The latest server state of the draft: the PATCH baseline. Updated by a successful PATCH, so a
+  // retried confirm never sends the same edits twice.
+  const latest = useRef(draft);
+  useEffect(() => {
+    latest.current = draft;
+  }, [draft]);
+
+  const schema = useMemo(() => createReviewSchema(translate), [translate, i18n.language]);
+  const { control, handleSubmit, setError, clearErrors } = useForm<
+    ReviewFormInput,
+    unknown,
+    ReviewFormValues
+  >({ resolver: zodResolver(schema), defaultValues: draftToForm(draft) });
+
+  /** Field messages where the server names a field; 409/404 reload the draft (it changed or is gone). */
+  const showError = useCallback(
+    (error: unknown) => {
+      const { status, code } = toApiError(error);
+      const result = toFormErrors(error, 'other');
+      for (const [serverKey, message] of Object.entries(result.fields)) {
+        const field = SERVER_FIELD[serverKey];
+        if (field) setError(field, { message: text(message) });
+      }
+      if (TYPE_CODES.has(code)) {
+        setError('type', { message: text(result.form ?? { key: 'errors:report_type_required' }) });
+        setFormError(null);
+        return;
+      }
+      setFormError(result.form);
+      if (status === 409 || status === 404) void queryClient.invalidateQueries({ queryKey: key });
+    },
+    [key, queryClient, setError, text],
+  );
+
+  const finish = () => {
+    busy.current = false;
+    if (mounted.current) setPhase('idle');
+  };
+
+  const onConfirm = handleSubmit(async (values) => {
+    if (busy.current) return;
+    busy.current = true;
+    setPhase('confirming');
+    setFormError(null);
+    clearErrors();
+    try {
+      // 1. Save the edits (Q9). Confirm is never called when this fails.
+      const changes = changedFields(latest.current, values);
+      if (Object.keys(changes).length > 0) {
+        try {
+          const saved = await aiDraftsApi.update(draft.id, changes);
+          latest.current = saved;
+          queryClient.setQueryData(key, saved);
+        } catch (error) {
+          if (mounted.current) showError(error);
+          return;
+        }
+      }
+      // 2. Confirm (FR-017): `{}` or `{ location }` from the device (S8-G9).
+      try {
+        const result = await aiDraftsApi.confirm(
+          draft.id,
+          location.point ? { location: location.point } : {},
+        );
+        queryClient.setQueryData(myReportsKeys.detail(result.report.id), result.report);
+        void queryClient.invalidateQueries({ queryKey: ['my-reports', 'list'] });
+        void queryClient.invalidateQueries({ queryKey: myReportsKeys.active });
+        queryClient.setQueryData(key, result.draft);
+        leave.report(result.report.id);
+        Alert.alert(t('mobile:aiDraft.review.sent'));
+      } catch (error) {
+        if (mounted.current) showError(error);
+      }
+    } finally {
+      finish();
+    }
+  });
+
+  const discard = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setPhase('cancelling');
+    setFormError(null);
+    try {
+      const cancelled = await aiDraftsApi.cancel(draft.id);
+      router.dismissTo('/');
+      queryClient.setQueryData(key, cancelled);
+    } catch (error) {
+      if (mounted.current) showError(error);
+    } finally {
+      finish();
+    }
+  }, [draft.id, key, queryClient, router, showError]);
+
+  /** Q10: asks before discarding. One dialog at a time; nothing is cancelled before "Discard". */
+  const requestDiscard = useCallback(() => {
+    if (busy.current || dialogOpen.current) return;
+    dialogOpen.current = true;
+    const close = () => {
+      dialogOpen.current = false;
+    };
+    Alert.alert(
+      t('mobile:aiDraft.review.discardTitle'),
+      t('mobile:aiDraft.review.discardBody'),
+      [
+        { text: t('mobile:aiDraft.review.discardKeep'), style: 'cancel', onPress: close },
+        {
+          text: t('mobile:aiDraft.review.discardConfirm'),
+          style: 'destructive',
+          onPress: () => {
+            close();
+            void discard();
+          },
+        },
+      ],
+      { cancelable: true, onDismiss: close },
+    );
+  }, [discard, t]);
+
+  // Android Back (button and gesture): never leaves this screen directly. While a save, confirm or
+  // cancel is running it is swallowed.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!busy.current) requestDiscard();
+      return true;
+    });
+    return () => sub.remove();
+  }, [requestDiscard]);
+
+  const working = phase !== 'idle';
+  return (
+    <View className="flex-1 bg-background">
+      <BackHeader
+        title={t('mobile:aiDraft.review.title')}
+        onBack={() => {
+          if (!busy.current) requestDiscard();
+        }}
+      />
+      <Screen header>
+        <DraftInfoBanner mode={draft.input_mode} />
+        <View className="gap-4">
+          <Controller
+            control={control}
+            name="type"
+            render={({ field, fieldState }) => (
+              <TypeSelect
+                value={field.value}
+                onChange={field.onChange}
+                error={fieldState.error?.message}
+                disabled={working}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="severity"
+            render={({ field, fieldState }) => (
+              <SeverityChips
+                value={field.value}
+                onChange={field.onChange}
+                error={fieldState.error?.message}
+                disabled={working}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="location_text"
+            render={({ field, fieldState }) => (
+              <TextField
+                label={t('mobile:aiDraft.review.locationText')}
+                placeholder={t('mobile:aiDraft.review.notDetermined')}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+                maxLength={DRAFT_LOCATION_TEXT_MAX_LENGTH}
+                editable={!working}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="description"
+            render={({ field, fieldState }) => (
+              <TextField
+                label={t('mobile:aiDraft.review.description')}
+                placeholder={t('mobile:aiDraft.review.notDetermined')}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+                multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+                editable={!working}
+              />
+            )}
+          />
+          <DeviceLocationLine
+            location={location.state}
+            onAttach={() => void location.attach()}
+            disabled={working}
+          />
+          <Controller
+            control={control}
+            name="is_anonymous"
+            render={({ field }) => (
+              <HideIdentityField value={field.value} onChange={field.onChange} />
+            )}
+          />
+        </View>
+        <View className="flex-1" />
+        {formError ? <FormMessage tone="danger" message={text(formError)} /> : null}
+        <View className="gap-2">
+          <Button
+            icon={Check}
+            label={t('mobile:aiDraft.review.confirm')}
+            onPress={() => void onConfirm()}
+            loading={phase === 'confirming'}
+            disabled={phase === 'cancelling'}
+          />
+          <DiscardButton
+            label={t('mobile:aiDraft.review.discard')}
+            onPress={requestDiscard}
+            busy={phase === 'cancelling'}
+            disabled={phase === 'confirming'}
+          />
+        </View>
+      </Screen>
+    </View>
+  );
+}
+
+export function DraftReviewScreen() {
+  const { t } = useTranslation();
+  const tokens = useTokens();
+  const text = useMessageText();
+  const leave = useLeave();
+  const params = useLocalSearchParams<{ draftId?: string }>();
+  const draftId = isDraftId(params.draftId) ? params.draftId : null;
+  const query = useAiDraft(draftId);
+
+  const notFound = query.isError && toApiError(query.error).status === 404;
+  if (draftId === null || notFound) {
+    return (
+      <StateView>
+        <FormMessage tone="info" message={t('mobile:aiDraft.review.unavailable')} />
+        <Button label={t('mobile:aiDraft.review.home')} onPress={leave.home} />
+      </StateView>
+    );
+  }
+
+  const draft = query.data;
+  if (draft) {
+    if (isEditable(draft)) return <ReviewForm key={draft.id} draft={draft} />;
+    if (draft.status === 'confirmed') {
+      const reportId = draft.report_id;
+      return (
+        <StateView>
+          <FormMessage tone="success" message={t('mobile:aiDraft.review.alreadyConfirmed')} />
+          {reportId ? (
+            <Button
+              label={t('mobile:aiDraft.review.openReport')}
+              onPress={() => leave.report(reportId)}
+            />
+          ) : null}
+        </StateView>
+      );
+    }
+    return (
+      <StateView>
+        <FormMessage tone="info" message={t('mobile:aiDraft.review.alreadyCancelled')} />
+        <Button label={t('mobile:aiDraft.review.home')} onPress={leave.home} />
+      </StateView>
+    );
+  }
+
+  if (query.isError) {
+    const error = toFormErrors(query.error, 'other').form ?? { key: 'errors:unknown_error' };
+    return (
+      <StateView>
+        <FormMessage
+          tone="danger"
+          title={t('mobile:aiDraft.review.loadError')}
+          message={text(error)}
+        />
+        <Button
+          variant="outline"
+          label={t('mobile:aiDraft.review.retry')}
+          onPress={() => void query.refetch()}
+        />
+      </StateView>
+    );
+  }
+
+  return (
+    <StateView>
+      <View accessibilityLiveRegion="polite" className="items-center gap-3 py-8">
+        <ActivityIndicator size="large" color={tokens['callout-info-fg']} />
+        <Text variant="body" style={{ color: tokens['text-secondary'] }}>
+          {t('mobile:aiDraft.review.loading')}
+        </Text>
+      </View>
+    </StateView>
+  );
+}

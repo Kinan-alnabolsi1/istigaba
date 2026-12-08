@@ -240,6 +240,7 @@ describeIfPrism('Prism: assistant text and voice flows (S8 P2/P3)', () => {
     );
     expect(failure).toEqual({
       unavailable: true,
+      rateLimited: false,
       message: { key: 'errors:ai_component_unavailable' },
     });
   });
@@ -251,6 +252,8 @@ describeIfPrism('Prism: assistant text and voice flows (S8 P2/P3)', () => {
       'input_text',
     );
     expect(failure.unavailable).toBe(false);
+    // P5 Q14: a 429 offers the manual link; it is never the automatic fallback.
+    expect(failure.rateLimited).toBe(true);
     expect(failure.message).toEqual(
       expect.objectContaining({ key: expect.stringMatching(/rate_?[lL]imited/) }),
     );

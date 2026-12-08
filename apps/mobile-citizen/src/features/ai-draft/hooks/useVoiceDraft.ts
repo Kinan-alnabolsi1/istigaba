@@ -49,11 +49,17 @@ export type VoiceNotice = 'limit' | 'interrupted' | null;
 export function useVoiceDraft({
   onCreated,
   onLeave,
+  onUnavailable,
 }: {
   /** The draft is in the TanStack cache; the file is already deleted (D6). */
   onCreated: (draft: AiDraft) => void;
   /** Back to the assistant (permission dismissed, or the recording was deleted). */
   onLeave: () => void;
+  /**
+   * 503 `ai_component_unavailable` (P5): the file is already deleted (D6) and no transcript exists,
+   * so the screen opens the manual form empty (S8 plan §13.2 point 4).
+   */
+  onUnavailable?: () => void;
 }) {
   const queryClient = useQueryClient();
   const microphone = useMicrophoneAccess();
@@ -65,9 +71,9 @@ export function useVoiceDraft({
   const sending = useRef(false);
   const controller = useRef<AbortController | null>(null);
   const mounted = useRef(true);
-  const callbacks = useRef({ onCreated, onLeave });
+  const callbacks = useRef({ onCreated, onLeave, onUnavailable });
   useEffect(() => {
-    callbacks.current = { onCreated, onLeave };
+    callbacks.current = { onCreated, onLeave, onUnavailable };
   });
 
   const update = useCallback((next: VoiceDraftStep) => {
@@ -97,7 +103,9 @@ export function useVoiceDraft({
     } else if (result.kind === 'refused') {
       update({ name: 'refused', reason: result.reason });
     } else {
-      update({ name: 'failed', failure: describeAiDraftError(result.error, 'audio') });
+      const failure = describeAiDraftError(result.error, 'audio');
+      update({ name: 'failed', failure });
+      if (failure.unavailable) callbacks.current.onUnavailable?.();
     }
   }, [queryClient, update]);
 

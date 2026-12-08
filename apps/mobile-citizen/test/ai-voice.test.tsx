@@ -311,8 +311,8 @@ describe('FR-014 permissions and errors', () => {
 
     expect(await screen.findByText(errorsAr.ai_component_unavailable)).toBeTruthy();
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
-    // The manual-form hand-off is P5 (S8 plan §13.2).
-    expect(mockRouter.replace).not.toHaveBeenCalled();
+    // P5: the hand-off to the (empty) manual form is covered in ai-fallback.
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
     expect(files.existing.size).toBe(0);
   });
 

@@ -4,13 +4,15 @@
 // - P2: the trimmed description is sent once with `createFromText`; the user bubble appears at send
 //   time with a "working" bubble; on 201 the draft is cached and the result bubble shows the
 //   extracted-data card. Any error puts the text back in the composer (nothing is lost) and shows a
-//   localized message. 503 `ai_component_unavailable` shows the manual-report notice; the hand-off to
-//   the manual form is P5 (S8 plan §13.2).
+//   localized message.
+// - P5 (S8 plan §13.2, Q12, Q14): 503 `ai_component_unavailable` (only that code) replaces this screen
+//   with the manual form, the text in the `description` route param, once per visit; nothing is sent
+//   there by itself. 429 shows the wait and a "Write a manual report" link the citizen may press.
 // - P3 (Q2): the voice screen returns here with `draftId`; the transcript becomes the user bubble.
 // One draft per visit (Q11): after a draft exists the composer is disabled. Nothing here confirms a
 // draft or creates a report: the card only opens the review (FR-017, H5).
 import { Text } from '@istigaba/ui';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
@@ -23,7 +25,12 @@ import { ChatBubble, ErrorBubble, PendingBubble, UserBubble } from '../component
 import { Composer } from '../components/Composer';
 import { ExtractedDraftCard } from '../components/ExtractedDraftCard';
 import { PrivacyNote } from '../components/PrivacyNote';
-import { describeAiDraftError, type AiDraftFailure } from '../errors';
+import {
+  describeAiDraftError,
+  manualFallbackHref,
+  manualLinkHref,
+  type AiDraftFailure,
+} from '../errors';
 import { useAiDraft } from '../hooks/useAiDraft';
 import { useCreateTextDraft } from '../hooks/useCreateTextDraft';
 import { sendableDescription } from '../schemas/assistant.schema';
@@ -34,11 +41,11 @@ interface SentMessage {
   at: string;
 }
 
-/**
- * The review screen of a draft, `/ai-draft/[id]` (S8 plan §10, P4). Its route file arrives with P4,
- * so the generated typed-routes table does not list it yet.
- */
-const reviewHref = (id: string) => `/ai-draft/${encodeURIComponent(id)}` as Href;
+/** The review screen of a draft, `/ai-draft/[draftId]` (S8 P4). */
+const reviewHref = (draftId: string) => ({
+  pathname: '/ai-draft/[draftId]' as const,
+  params: { draftId },
+});
 
 function ResultBubble({ draft, onReview }: { draft: AiDraft; onReview: () => void }) {
   const { t } = useTranslation();
@@ -70,6 +77,8 @@ export function AssistantScreen() {
   const [createdId, setCreatedId] = useState<string | null>(null);
   const create = useCreateTextDraft();
   const inFlight = useRef(false);
+  /** The hand-off to the manual form happens once per visit (P5). */
+  const handedOff = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -100,7 +109,12 @@ export function AssistantScreen() {
       // The text goes back into the composer: an error never loses what the citizen wrote.
       setValue(description);
       setSent(null);
-      setFailure(describeAiDraftError(error, 'input_text'));
+      const described = describeAiDraftError(error, 'input_text');
+      setFailure(described);
+      if (described.unavailable && !handedOff.current) {
+        handedOff.current = true;
+        router.replace(manualFallbackHref(description));
+      }
     } finally {
       inFlight.current = false;
     }
@@ -141,7 +155,19 @@ export function AssistantScreen() {
           {draft && !pending ? (
             <ResultBubble draft={draft} onReview={() => router.push(reviewHref(draft.id))} />
           ) : null}
-          {shownFailure && !pending ? <ErrorBubble message={text(shownFailure.message)} /> : null}
+          {shownFailure && !pending ? (
+            <ErrorBubble
+              message={text(shownFailure.message)}
+              action={
+                shownFailure.rateLimited
+                  ? {
+                      label: t('mobile:aiDraft.fallback.manualLink'),
+                      onPress: () => router.push(manualLinkHref(value)),
+                    }
+                  : undefined
+              }
+            />
+          ) : null}
         </ScrollView>
         <SafeAreaView edges={['bottom']} className="border-t border-border bg-card">
           <PrivacyNote text={t('mobile:aiDraft.assistant.privacy')} />

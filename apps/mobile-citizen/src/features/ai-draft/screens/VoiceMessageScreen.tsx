@@ -3,9 +3,10 @@
 // the finalized file, which is checked against the limits first (60,000 ms, 5 MB). A 201 returns to
 // the assistant with the draft id (Q2), where the transcript and the extracted card are shown. The
 // trash deletes the recording and returns (Q4); leaving the screen deletes it too (useVoiceDraft).
-// Back during the upload asks first (Q15). 503 `ai_component_unavailable` shows the manual-report
-// notice; the hand-off to the manual form is P5. States other than recording have no design page
-// (built from the same styles; needs review).
+// Back during the upload asks first (Q15). 503 `ai_component_unavailable` (only that code) replaces
+// this screen with the manual form, empty (no transcript exists; the recording is already deleted and
+// is never attached), once (P5, S8 plan §13.2). 429 adds a "Write a manual report" link (Q14). States
+// other than recording have no design page (built from the same styles; needs review).
 import { Button, FormMessage, Text, useTokens } from '@istigaba/ui';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
@@ -18,6 +19,7 @@ import { PrivacyNote } from '../components/PrivacyNote';
 import { RecordControls } from '../components/RecordControls';
 import { RecordingTimer } from '../components/RecordingTimer';
 import { Waveform } from '../components/Waveform';
+import { manualFallbackHref, manualLinkHref } from '../errors';
 import { useVoiceDraft, type VoiceDraftStep } from '../hooks/useVoiceDraft';
 import { VOICE_DRAFT_LIMITS, type VoiceRefusal } from '../voice-draft';
 
@@ -80,10 +82,16 @@ export function VoiceMessageScreen() {
   const tokens = useTokens();
   const router = useRouter();
   const text = useMessageText();
+  const handedOff = useRef(false);
   const flow = useVoiceDraft({
     onCreated: (draft) =>
       router.dismissTo({ pathname: '/ai-draft', params: { draftId: draft.id } }),
     onLeave: () => router.back(),
+    onUnavailable: () => {
+      if (handedOff.current) return;
+      handedOff.current = true;
+      router.replace(manualFallbackHref(null));
+    },
   });
   const { step } = flow;
   const sendingRef = useRef(false);
@@ -186,6 +194,13 @@ export function VoiceMessageScreen() {
             <View className="w-full gap-3">
               <FormMessage tone="danger" message={errorMessage} />
               <Button label={t('mobile:aiDraft.voice.retry')} onPress={() => void flow.record()} />
+              {step.name === 'failed' && step.failure.rateLimited ? (
+                <Button
+                  variant="outline"
+                  label={t('mobile:aiDraft.fallback.manualLink')}
+                  onPress={() => router.push(manualLinkHref(null))}
+                />
+              ) : null}
             </View>
           ) : null}
           {step.name === 'blocked' ? (

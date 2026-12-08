@@ -233,7 +233,10 @@ describe('FR-013 FR-015 text description → extracted draft (S8 P2)', () => {
     await typeAndSend();
     await fireEvent.press(await screen.findByRole('button', { name: ar.card.review }));
 
-    expect(mockRouter.push).toHaveBeenCalledWith(`/ai-draft/${DRAFT_ID}`);
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/ai-draft/[draftId]',
+      params: { draftId: DRAFT_ID },
+    });
     expect(update).not.toHaveBeenCalled();
     expect(confirm).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
@@ -293,9 +296,9 @@ describe('FR-013 text draft errors keep the text (S8 P2)', () => {
 
     expect(screen.getByText(errorsAr.ai_component_unavailable)).toBeTruthy();
     expectTextKept();
-    // The manual-form hand-off (route param) is P5 (S8 plan §13.2); nothing navigates here.
+    // P5: the hand-off to the manual form (text in the route param) is covered in ai-fallback.
     expect(mockRouter.push).not.toHaveBeenCalled();
-    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
   });
 
   it('FR-013 a 503 with another code is a generic failure, not the manual fallback notice', async () => {

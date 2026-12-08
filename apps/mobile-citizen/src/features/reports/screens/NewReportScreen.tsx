@@ -2,6 +2,9 @@
 // JSON without attachments, multipart with photos, videos or a voice note (D-24 limits checked
 // first). A manual report is never queued offline: the user retries. Recorded voice notes are
 // deleted after a successful send or when the form is left (useAttachments, plan §E).
+// S8 P5 (NFR-020, Q12, Q13): opened by the AI assistant's fallback with `fallback=ai`, it shows the
+// "assistant unavailable" banner, and a `description` param prefills the description once, at mount
+// (route params survive remounts; nothing is stored or logged). Nothing is sent by itself.
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toFormErrors, type Message } from '@istigaba/mobile-auth';
 import { Button, FormMessage, Send, TextField } from '@istigaba/ui';
@@ -62,7 +65,15 @@ export function NewReportScreen() {
   const translate = useTranslate();
   const text = useMessageText();
   const router = useRouter();
-  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const params = useLocalSearchParams<{
+    focus?: string;
+    fallback?: string;
+    description?: string;
+  }>();
+  const { focus } = params;
+  const aiFallback = params.fallback === 'ai';
+  const carried =
+    typeof params.description === 'string' && params.description.trim() ? params.description : null;
   const create = useCreateReport();
   const [step, setStep] = useState<1 | 2>(1);
   const [type, setType] = useState<ReportType | null>(null);
@@ -82,7 +93,12 @@ export function NewReportScreen() {
     ReportFormValues
   >({
     resolver: zodResolver(schema),
-    defaultValues: { description: '', location_text: '', location: null, is_anonymous: false },
+    defaultValues: {
+      description: carried ?? '',
+      location_text: '',
+      location: null,
+      is_anonymous: false,
+    },
   });
   const location = watch('location');
 
@@ -139,6 +155,16 @@ export function NewReportScreen() {
     }
   });
 
+  const fallbackBanner = aiFallback ? (
+    <FormMessage
+      tone="info"
+      {...(carried ? { title: t('errors:ai_component_unavailable') } : {})}
+      message={
+        carried ? t('mobile:aiDraft.fallback.textCarried') : t('errors:ai_component_unavailable')
+      }
+    />
+  ) : null;
+
   if (step === 1 || !type) {
     return (
       <View className="flex-1 bg-background">
@@ -149,6 +175,7 @@ export function NewReportScreen() {
           onBack={() => router.back()}
         />
         <Screen header>
+          {fallbackBanner}
           <TypeStep
             selectedId={type?.id}
             onSelect={selectType}
@@ -169,6 +196,7 @@ export function NewReportScreen() {
         onBack={() => setStep(1)}
       />
       <Screen header>
+        {fallbackBanner}
         <Controller
           control={control}
           name="report_type_id"
