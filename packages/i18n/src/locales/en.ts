@@ -592,6 +592,25 @@ export const en = {
       mapNote:
         "The unit's availability and location appear on the operations room map when a unit is chosen for assignment.",
     },
+    // S8 (docs/plans/S8-mobile.md): citizen AI assistant. P1: home card (design 01-home) and the
+    // assistant screen header, intro, identity note and composer (design 09-ai-assistant).
+    aiDraft: {
+      home: {
+        title: 'Report with the AI assistant',
+        body: 'Describe the incident by text or voice',
+      },
+      assistant: {
+        title: 'AI assistant',
+        subtitle: 'Report by text or voice',
+        intro:
+          'Describe what is happening in your own words, by text or voice. I will turn it into a structured report for you to review before sending.',
+        privacy:
+          'Your identity is never sent to the AI assistant; only the description text is processed.',
+        placeholder: 'Describe the incident',
+        voice: 'Voice message',
+        send: 'Send',
+      },
+    },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).
   web: {

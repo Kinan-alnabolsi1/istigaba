@@ -573,6 +573,24 @@ export const ar = {
       locationTimeout: 'استغرق تحديد موقعك وقتاً طويلاً. حاول مرة أخرى.',
       mapNote: 'تظهر حالة الوحدة وموقعها على خريطة غرفة العمليات عند اختيار وحدة للإسناد.',
     },
+    // S8 (docs/plans/S8-mobile.md): citizen AI assistant. P1: home card (design 01-home) and the
+    // assistant screen header, intro, identity note and composer (design 09-ai-assistant).
+    aiDraft: {
+      home: {
+        title: 'الإبلاغ بالمساعد الذكي',
+        body: 'صف الحادثة نصاً أو صوتاً',
+      },
+      assistant: {
+        title: 'المساعد الذكي',
+        subtitle: 'إبلاغ نصي أو صوتي',
+        intro:
+          'صف ما يحدث بكلماتك، بالفصحى أو بلهجتك، نصاً أو صوتاً. سأحوّل وصفك إلى بلاغ منظّم تراجعه قبل الإرسال.',
+        privacy: 'لا تُرسل هويتك إلى المساعد الذكي؛ يُعالج نص الوصف فقط.',
+        placeholder: 'اكتب وصف الحادثة',
+        voice: 'رسالة صوتية',
+        send: 'إرسال',
+      },
+    },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).
   // Keys above that the mobile apps read are never changed for web needs; web copy lives here.
