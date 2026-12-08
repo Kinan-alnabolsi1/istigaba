@@ -2383,3 +2383,102 @@ Limits come from `reports` through its `index.ts` (`ATTACHMENT_LIMITS`, `VOICE_N
 - P4 (review screen and its route), P5 (manual hand-off with the text, 429 manual link, full flows) not started.
 - S8-G1..G9 still open; client timeout vs network error not distinguishable in `ApiError` (plan §17 wanted a "took too long" message: needs an api-client change, Track A).
 - S6 (suspended at P3) and S7 (P8a partial) unchanged; their open gaps stay open. No commit, push or merge.
+
+## 2026-12-08 — S8 mobile P4 + P5: draft review, confirm/discard, manual fallback and full flows (FR-013..FR-018, FR-009, NFR-011, NFR-014, NFR-015, NFR-020, NFR-022) — Done on Jest + Prism (uncommitted)
+
+### Before the change
+
+- `git fetch`: nothing new. `main` = `origin/main` = `761a3e4`, 0 ahead / 0 behind, clean tree.
+- The SessionStart notice counted 6 commits since `6993f90`: the same 4 Track A commits (`4f9c096`, `06a7b04`, `235ec08`, `14bb589`) already analysed by `/sync-track-a` in the S3 A02 session, plus this track's own `8a07ea7`, `12f5434` (i18n) and `fdbc332` (plan). No new Track A commit, so no rerun. Baseline stays `6993f90`.
+- P0–P3 checked in the code, not only here: `aiDrafts.api.ts` (`get`, `update`, `cancel`, `confirm` with `{}`), `isAiUnavailable`, `useAiDraft`, the assistant and voice screens and their suites were present and green.
+- Scope: `docs/plans/S8-mobile.md` §12 (P4) and §13 (P5) with the owner decisions in §19.3 (Q8–Q10, Q12–Q14, Q17).
+
+### P4 — Review screen (design 11)
+
+- Route `app/ai-draft/[draftId].tsx` (thin) + `Stack.Screen name="ai-draft/[draftId]"` with `gestureEnabled: false` in `AuthGate`. The plan's file name was `[id]`; the owner's P4/P5 brief names `/ai-draft/[draftId]` (same URL, matches the contract's `draftId`). The assistant card now pushes `{ pathname: '/ai-draft/[draftId]', params: { draftId } }` (typed route, no cast).
+- `DraftReviewScreen`: the id must be a uuid (otherwise "no longer available", no request). The draft comes from the TanStack cache (no second request after the assistant) or `getAiDraft`. `useAiDraft` now retries once, after 300 ms, only for status 0 / 5xx; 404 and other 4xx are final.
+- States: loading; load error + "Try again"; 404 → "This draft is no longer available" + home; `confirmed` → "already sent" + "Open the report"; `cancelled` → "discarded" + home. Only `pending_review` / `edited` show the form.
+- Form (RHF + Zod, `schemas/review.schema.ts`): type select (`name · category`, chevron; a sheet with the manual report types through `reports/index.ts` → `useReportTypes`, `purpose=manual_report`, SOS excluded, D-25; the list is requested only when the sheet opens), severity chips (selected = filled + check icon; critical = destructive surface), location description (≤ 255, contract), description, "Hide my identity" (design copy; the S3 `AnonymousField` copy differs from page 11, so Q17's condition is not met and a design-copy card is used), device location line.
+- Null fields: type, severity, location text and description read «غير محدد» / "Not determined" (select text, severity caption, input placeholders). An empty input over a null value is "no change": null keeps its meaning in the PATCH.
+- Confirm (Q9): validate (type required, Q8; null severity allowed) → ref guard + busy buttons → `changedFields` (only fields that differ from the latest server draft, trimmed) → `updateAiDraft` only when something changed → on success the cache and the baseline take the response → `confirmAiDraft(id, {}|{location})` only after that → 201 or 200 caches the report under `my-reports/detail`, invalidates the lists, `router.replace('/reports/[id]')`, then "Your report was sent.". A failed PATCH keeps the edits and never confirms; a failed confirm shows the error, no success, and a retry does not PATCH again. 422 field errors map to their fields (`extracted_*`); `report_type_required` / `sos_type_not_allowed` go under the type; 409/404 reload the draft.
+- Device location: with permission already granted, one foreground fix (`services/location`) shown as `33.5138, 36.2765` isolated LTR (new `isolateLtr` in `lib/format.ts`); otherwise "will not be attached" + "Attach my location" (explanation first, as the manual form). Never stored or logged.
+- Discard (Q10): "Discard draft", the header arrow and Android Back (button and predictive gesture) open one dialog ("Keep editing" / "Discard draft"); only the dialog's "Discard draft" calls `cancelAiDraft`, once; the screen is left (`dismissTo('/')`) only after it succeeded; a failed cancel shows the error and keeps the editable draft; while a save/confirm/cancel runs, Back is swallowed. A confirmed/cancelled draft is never cancelled again (no dialog).
+
+### P5 — Manual fallback and flows
+
+- `errors.ts`: `AiDraftFailure.rateLimited`; `manualFallbackHref(text)` → `{ pathname: '/reports/new', params: { fallback: 'ai', description? } }`; `manualLinkHref(text)` for the 429 link.
+- Assistant: only 503 `ai_component_unavailable` → `router.replace` to the manual form with the trimmed text in `description` (Q12), once per visit (ref guard); the text also stays in the composer. Other 503s, 500, 422, network errors stay on the assistant.
+- Voice: `useVoiceDraft({ onUnavailable })`; the screen replaces itself with the manual form **without** text (no transcript exists on 503; the recording is already deleted by D6 and never attached), once.
+- 429 (Q14): the error bubble / voice error adds "Write a manual report"; nothing navigates until it is pressed.
+- `NewReportScreen`: `fallback=ai` shows an info banner (`errors.ai_component_unavailable`, plus "Your description was moved to this form. Nothing has been sent yet…" when text was carried) on both steps (Q13, no design); `description` (non-blank) is the description default value, read once at mount; route params keep it across remounts. Nothing is sent until the citizen presses Send.
+
+### Tests (TDD: `ai-review` failed first on the missing screen module; `ai-fallback` was written before the P5 code but not run red first; the flow suites were written after the code as integration tests)
+
+- `test/ai-review.test.tsx` (31): load by id + loading, load error + retry (one automatic 5xx retry), 404 + home, non-uuid id, cache reuse, ar prefill per design, voice banner, «غير محدد» for four null fields, English/LTR, no-edit confirm `{}` + report opened + cached, changed-fields PATCH then confirm (call order), type sheet → `extracted_type_id` (purpose=manual_report), null type blocked, null severity allowed, 256-char location refused, PATCH 500 → no confirm + edits kept + retry, PATCH 422 field error, PATCH 409 reload, double tap, confirm 500 → no success + retry without PATCH, confirm 422 `report_type_required`, location sent and shown isolated, no prompt without permission, discard dialog keep/confirm, header back, Android Back, repeated Back events (one dialog, one cancel, Back swallowed while pending), cancel failure, confirmed/cancelled drafts read-only.
+- `test/ai-fallback.test.tsx` (17): text 503 → replace with the text once; 503-other/500/network/422 no fallback; 429 link (text); English; voice 503 → empty form, file deleted; voice 503-other; voice 429 link; manual form banner + prefill, remount, editable + sent only on Send, voice (no text), blank param, normal form without banner, English.
+- `test/ai-flow.test.tsx` (7, real screens through an in-memory router `test/ai-flow-router.ts` + `test/ai-flow-harness.tsx`, one query cache, stateful fake API following the draft lifecycle): scenarios 1–6 below; `afterEach` asserts no recording left.
+- `test/ai-flow.prism.test.tsx` (7, opt-in, same screens and harness, real HTTP to Prism via Node's axios, a spec-compliant FormData stand-in for the multipart `audio` part, per-request `Prefer`).
+- Updated: `ai-assistant` (review href object; 503 now replaces once), `ai-voice` (503 now replaces once), `ai-drafts.prism` (`rateLimited` in the failure shape; 429 → `rateLimited: true`).
+
+| Scenario | Jest (mocked API) | Prism |
+|---|---|---|
+| 1 Text → review → edit → confirm | create → update → confirm; nothing before the button | `POST text 201`, `PATCH 200`, `POST confirm 201` (with `location`) |
+| 2 Voice → review → confirm | 60,001 ms refused (no call), 14 s sent; transcript; update → confirm; 0 files | refused never reaches Prism; `POST audio 201` (multipart), `PATCH 200`, `POST confirm 200` (documented idempotent replay) |
+| 3 Discard | keep → nothing; discard → cancel → home | `POST cancel 200`; no confirm |
+| 4 AI unavailable → manual | text in the description, no `/me/reports` | `POST text 503` → form; only `GET /report-types 200` after |
+| 5 PATCH fails | 500 → no confirm, edits kept, retry → confirm | `PATCH 422` → no confirm request, edits kept |
+| 6 Confirm / cancel fails | network / 500 → no success, retry works | `confirm 409` → reload `GET 200`, no success; `cancel 409` → stays |
+
+### Gates
+
+| Gate | Command | Result |
+|---|---|---|
+| Typecheck | `pnpm --filter mobile-citizen typecheck` | exit 0 (15 routes, incl. `/ai-draft/[draftId]`) |
+| Typecheck (shares i18n) | `pnpm --filter mobile-field typecheck` | exit 0 |
+| Jest | `pnpm --filter mobile-citizen test` | 43 suites passed, 5 skipped; 534 passed, 43 skipped (opt-in Prism/live) |
+| Jest + Prism | `PRISM_URL=http://127.0.0.1:4010 pnpm --filter mobile-citizen exec jest prism` | 4 suites, 35 passed (ai-drafts 20, ai-flow 7, reports 4, notifications 4) |
+| ESLint | `pnpm exec eslint apps/mobile-citizen packages/ui packages/i18n` | exit 0 |
+| Prettier | `pnpm exec prettier --check apps/mobile-citizen packages/i18n/src` | clean |
+| i18n | `pnpm --filter @istigaba/i18n test` / `typecheck` | 8 passed / exit 0 |
+| Traceability | `pnpm traceability` | exit 0 |
+
+- Prism: an instance was already listening on 127.0.0.1:4010 (as in P2/P3) and was used and left running. Prism validates requests and returns documented codes with generated bodies; it proves nothing about Laravel, the AI service, transcription, extraction, server-side deletion, report creation or timings.
+
+### i18n
+
+- New keys only, appended: `mobile.aiDraft.review.*` (copy from page 11; other states marked "needs review" in the locale comments) and `mobile.aiDraft.fallback.{textCarried,manualLink}` (ar + en). Severity labels reuse `mobile.reports.severity.*`. No existing key changed.
+
+### No design, needs review
+
+- Loading / load error / unavailable / already confirmed / discarded states, the type sheet, the discard dialog, the "not attached" location line and "Attach my location", the text-draft banner wording, the manual-form fallback banner, the 429 "Write a manual report" button.
+
+### S8 readiness checklist
+
+| Item | Local (Jest + Prism) | Real backend |
+|---|---|---|
+| P0 foundation, API module, design pages | Done | — |
+| P1 home card + assistant shell | Done (emulator checked in P1) | — |
+| P2 text input + extracted card | Done | Not verified |
+| P3 voice message + D1–D6 deletion | Done (Jest); emulator pass for P2/P3 still open | Not verified |
+| P4 review, edit, confirm, discard | Done (Jest + Prism) | Not verified |
+| P5 manual fallback, 429 link, full flows | Done (Jest + Prism) | Not verified |
+| Review flow (load, null → «غير محدد», edit) | Done | Not verified |
+| PATCH then confirm, no confirm after a failed PATCH | Done | Not verified |
+| Discard with confirmation (button, arrow, Android Back; iOS swipe off) | Done (Jest); iOS gesture not run on a device | Not verified |
+| Fallback with the text in the `description` route param | Done | Not verified (needs the AI service stopped on a real backend) |
+| Full-flow tests | 7 Jest + 7 Prism scenarios green | — |
+| Gates | All green (table above) | — |
+| Android emulator pass ar/en light/dark vs pages 09–11 | **Not done** in P2–P5 sessions | — |
+| iOS / physical phones | Not verified | Not verified |
+| Real API (plan §16) | — | **Deferred**: CONTRACT_NOTES_TRACK_B still lists `/me/ai-drafts` as contract only and `ai_component_unavailable` as "no (S8)" |
+| NFR-003 (voice report < 2 min) | Client timeouts only (65 s / 150 s, provisional) | **Deferred**, not measured |
+| Track A requests S8-G1..G9 | Open | Open |
+
+- Local implementation readiness: P0–P5 done on Jest + Prism. Real-backend readiness: not started (Track A S8 backend not available). Release readiness: **not reached** (real API, NFR-003, emulator/device passes open).
+
+### Not done / still open
+
+- Android emulator pass and screenshots ar/en light/dark against pages 09/10/11; iOS and physical phones.
+- Real API tests and NFR-003 (plan §16); S8-G1..G9 still unanswered. Observed on Prism: confirm answers 200 by default (the documented replay) and 201 only on request; draft 409s use `invalid_state_transition` (S8-G3 still asks Track A to confirm).
+- Client timeout vs network error still indistinguishable in `ApiError` (api-client, Track A).
+- S6 (suspended at P3) and S7 (P8a partial) unchanged; their open gaps stay open. No commit, push or merge.
