@@ -2170,3 +2170,40 @@ Voice/report suites 66/66, including "FR-007 413 payload_too_large shows the loc
 
 - Device/emulator: **not re-run**. The P8a visual review entries stay as recorded; the fix is proven by Jest (string and style), not on an Android screen. A device recheck of 02-07 and 09 in ar is still needed.
 - S6 gaps RT-G1, RT-G2, RT-G3, N-G7 unchanged. P8b not started.
+
+## 2026-12-08 — S8 mobile P0 planning: AI assistant plan (FR-013..FR-018, FR-009, NFR-003, NFR-014, NFR-015, NFR-019, NFR-020) — Planned, implementation not started (uncommitted)
+
+### Sync and CI
+
+- `git fetch`: nothing new. `main` = `origin/main` = `632f8bac0673952438293fe48ff7c8e6075b331f`, 0 ahead / 0 behind, clean tree.
+- The 4 Track A commits named by the SessionStart notice (`4f9c096`, `06a7b04`, `235ec08`, `14bb589`) were already analysed by `/sync-track-a` in the S3 A02 session. No new Track A commit, so no rerun. Baseline stays `6993f90`.
+- CI on `632f8ba`: run `48100862101` (CI, push) `completed / success`; all 4 jobs green (API, Secret scan, JS, AI service).
+
+### What was done
+
+- Owner approved starting S8 on mobile in parallel with Track A, on Prism + Jest; real API and NFR-003 deferred.
+- Wrote `docs/plans/S8-mobile.md` (draft for owner approval): contract analysis of the six AI draft operations, audio lifecycle and deletion points, design mapping, phases P0–P5, Track A matrix, test strategy, deferred validation, S8-G1..G9 and Q1–Q17.
+- Design pages: PDF pages 1, 2, 8–10, 17, 18, 24–26 of the owner's citizen PDF were rendered to a scratch folder outside the repo and inspected. PDF p1/17 are Login and p2/18 Create account; the AI home card is on the existing `design/01-home.{ar,en}.png`. The assistant, voice and review screens are PDF p8/24, p9/25, p10/26. They are **not** exported yet (P0, Q1).
+- Prism probe (temporary instance on port 4019, stopped afterwards): all six operations answer; `Prefer: code=503` returns `ai_component_unavailable` with `fallback: manual_report`; bodies are schema-generated placeholders (e.g. `report_id` set on a `pending_review` draft, confirm returns `source: "sos"`); confirm without a body returns 422.
+
+### Key findings
+
+- `AiDraft` has no confidence field; low confidence can only be a null extracted field (S8-G4).
+- The audio operation documents no MIME, size or duration limit (S8-G2); mobile will apply the D-24 voice-note limits (59 s auto-stop, 60,000 ms, 5 MB) per the owner's S8 rule.
+- The client's 30 s default timeout is shorter than the backend AI pipeline (S8-G5).
+- `ApiError` does not carry `fallback`; the fallback is detected by 503 + `ai_component_unavailable` (S8-G6 optional).
+
+### Not done
+
+- No app code, tests, packages, design exports, i18n keys or Track A files changed. No commit.
+- S6 (suspended at P3) and S7 (P8a partial) unchanged; their open gaps stay open.
+
+### Next
+
+- Owner review of `docs/plans/S8-mobile.md` (Q1–Q17) and approval to send S8-G1..G9 to Track A. Then P0.
+
+### Owner approval (2026-12-08, same session)
+
+- Owner reply: "Approve as recommended". `docs/plans/S8-mobile.md` is **approved with the recommended answers to Q1–Q17**, recorded in its §19.3 "Owner decisions".
+- S8-G1..G9 are approved to be sent to Track A; they are still open (no answer recorded).
+- Status: **Approved — implementation not started.** P0 starts only on a separate instruction. S6 and S7 unchanged.
