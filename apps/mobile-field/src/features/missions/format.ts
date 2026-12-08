@@ -30,9 +30,28 @@ export function sortMissions(missions: readonly MissionSummary[]): MissionSummar
     .map(({ mission }) => mission);
 }
 
-/** "#0B9F2C4A": the first 8 characters of the report id, upper case (as in the citizen app). */
+/** "0B9F2C4A": the first 8 characters of the report id, upper case (as in the citizen app). */
 export function shortId(reportId: string): string {
   return reportId.slice(0, 8).toUpperCase();
+}
+
+// Unicode directional isolates (UAX #9). In Arabic text a Latin run such as "#0B9F2C4A" or
+// "33.5061, 36.2578" is reordered ("0B9F2C4A#", "36.2578 ,33.5061"); LRI … PDI keeps it LTR.
+// `writingDirection` is iOS only, so Android needs the isolate in the string itself.
+const LRI = '\u2066';
+const PDI = '\u2069';
+
+/** Wraps a Latin run in one LRI … PDI pair; an already isolated run is returned unchanged. */
+export function isolateLtr(text: string): string {
+  return text.startsWith(LRI) && text.endsWith(PDI) ? text : `${LRI}${text}${PDI}`;
+}
+
+/**
+ * "#0B9F2C4A" isolated LTR, for display only (cards, detail, field action form). Ids, requests,
+ * comparisons and navigation keep the plain report or assignment id.
+ */
+export function reportReference(reportId: string): string {
+  return isolateLtr(`#${shortId(reportId)}`);
 }
 
 /** A display string, or null when missing, empty or only spaces (never "null" on screen). */
@@ -99,9 +118,12 @@ export function detailTitleKey(status: MissionStatus): string {
   }
 }
 
-/** "33.5061, 36.2578": Latin digits, 4 decimals as in the design (Directions uses full precision). */
+/**
+ * "33.5061, 36.2578": latitude then longitude, Latin digits, 4 decimals as in the design, isolated
+ * LTR so the comma stays between them in Arabic. Display only (Directions uses full precision).
+ */
 export function formatCoordinates(point: GeoPoint): string {
-  return `${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}`;
+  return isolateLtr(`${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}`);
 }
 
 /** The one transition the unit may start from a status (STATE_TRANSITIONS.md rows 3–5). */

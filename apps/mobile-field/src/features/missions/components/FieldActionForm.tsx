@@ -21,7 +21,7 @@ import { pickImage } from '../../../services/image-picker';
 import { textDirection } from '../../notifications';
 import type { MissionDetail } from '../api/missions.api';
 import { checkActionImage } from '../actionAttachment';
-import { presentText, shortId } from '../format';
+import { presentText, reportReference } from '../format';
 import { useSubmitFieldAction } from '../hooks/useFieldActions';
 import {
   createFieldActionSchema,
@@ -44,7 +44,7 @@ function MissionCard({ mission }: { mission: MissionDetail }) {
       </View>
       <View className="flex-1 gap-0.5">
         <Text variant="body" weight={700} className="text-start">
-          {`${mission.report.report_type.name} · #${shortId(mission.report_id)}`}
+          {`${mission.report.report_type.name} · ${reportReference(mission.report_id)}`}
         </Text>
         {location ? (
           <Text

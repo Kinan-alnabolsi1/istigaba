@@ -30,7 +30,7 @@ import {
 } from '../src/services/location';
 import { useLanguageStore } from '../src/stores/language.store';
 import { useThemeStore } from '../src/stores/theme.store';
-import { apiError, renderApp, resetAll, signInAs } from './fixtures';
+import { LRI, PDI, apiError, countOf, isolated, renderApp, resetAll, signInAs } from './fixtures';
 
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof ReactModule>('react');
@@ -451,7 +451,7 @@ describe('FR-021 update location now', () => {
     await fireEvent.press(screen.getByRole('button', { name: ar.updateLocation }));
     await waitFor(() => expect(unitCalls()).toHaveLength(1));
     expect(screen.getByText(ar.sendingLocation)).toBeTruthy();
-    expect(screen.queryByText('33.5138, 36.2765')).toBeNull();
+    expect(screen.queryByText(isolated('33.5138, 36.2765'))).toBeNull();
     expect(screen.queryByText(/22:58/)).toBeNull();
 
     await act(async () =>
@@ -460,7 +460,7 @@ describe('FR-021 update location now', () => {
       ),
     );
     expect(await screen.findByText(ar.locationUpdated.replace('{{time}}', '22:58'))).toBeTruthy();
-    expect(screen.getByText('33.5031, 36.2502')).toBeTruthy();
+    expect(screen.getByText(isolated('33.5031, 36.2502'))).toBeTruthy();
     expect(screen.queryByText(ar.locationNotSent)).toBeNull();
   });
 
@@ -545,7 +545,7 @@ describe('FR-021 update location now', () => {
     await fireEvent.press(screen.getByRole('button', { name: ar.updateLocation }));
     expect(await screen.findByText(ar.locationFailed)).toBeTruthy();
     expect(screen.getByText(errAr.network_error)).toBeTruthy();
-    expect(screen.queryByText('33.5138, 36.2765')).toBeNull();
+    expect(screen.queryByText(isolated('33.5138, 36.2765'))).toBeNull();
     expect(screen.queryByText(/22:58/)).toBeNull();
     expect(screen.getByText(ar.locationNotSent)).toBeTruthy();
     await act(async () => undefined);
@@ -571,7 +571,7 @@ describe('FR-021 update location now', () => {
     const setItem = jest.spyOn(AsyncStorage, 'setItem');
     await openUnit();
     await fireEvent.press(screen.getByRole('button', { name: ar.updateLocation }));
-    await screen.findByText('33.5031, 36.2502');
+    await screen.findByText(isolated('33.5031, 36.2502'));
     await fireEvent.press(radio(ar.availability.busy));
     await waitFor(() => expect(isChecked(ar.availability.busy)).toBe(true));
     const logged = JSON.stringify(logs.flatMap((spy) => spy.mock.calls));
@@ -849,4 +849,27 @@ describe('FR-021 unit screen regions', () => {
     expect(within(card).getByRole('button', { name: ar.updateLocation })).toBeTruthy();
     expect(within(card).getByText(ar.locationNotSent)).toBeTruthy();
   });
+
+  it.each([
+    ['ar', { latitude: 33.50312, longitude: 36.25019 }, '33.5031, 36.2502'],
+    ['ar', { latitude: -33.86882, longitude: -70.64827 }, '-33.8688, -70.6483'],
+    ['en', { latitude: -33.86882, longitude: 151.20929 }, '-33.8688, 151.2093'],
+  ] as const)(
+    'NFR-022 FR-021 (%s) the server point %j shows latitude, comma, longitude in one LTR isolate (P8a bidi)',
+    async (language, location, plain) => {
+      useLanguageStore.getState().setLanguage(language);
+      patch = async () => unitFromServer({ location, location_updated_at: today(22, 58) });
+      await openUnit();
+      const card = screen.getByTestId('unit-location-card');
+      const copy = language === 'ar' ? ar : en;
+      await fireEvent.press(within(card).getByRole('button', { name: copy.updateLocation }));
+      const coords = await within(card).findByText(isolated(plain));
+      const text = String(coords.props.children);
+      expect(text).toBe(`${LRI}${plain}${PDI}`);
+      expect(countOf(text, LRI)).toBe(1);
+      expect(countOf(text, PDI)).toBe(1);
+      // The fix the device sent is the plain number pair; no isolate reaches the request.
+      expect(JSON.stringify(unitCalls())).not.toMatch(/[\u2066\u2069]/);
+    },
+  );
 });

@@ -18,7 +18,7 @@ import { missionsApi } from '../src/features/missions/api/missions.api';
 import { api } from '../src/lib/api';
 import { useLanguageStore } from '../src/stores/language.store';
 import { useThemeStore } from '../src/stores/theme.store';
-import { apiError, renderApp, resetAll, signInAs } from './fixtures';
+import { LRI, PDI, apiError, countOf, isolated, renderApp, resetAll, signInAs } from './fixtures';
 
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn() };
 const mockTabScreens: { name: string; title: string }[] = [];
@@ -259,14 +259,14 @@ describe('FR-031 missions list (design 02)', () => {
     await renderApp(<MissionsScreen />);
     const fire = within(await screen.findByTestId(`mission-${FIRE.id}`));
     expect(fire.getByText('حريق')).toBeTruthy();
-    expect(fire.getByText('الطوارئ المدنية · #0B9F2C4A')).toBeTruthy();
+    expect(fire.getByText(`الطوارئ المدنية · ${isolated('#0B9F2C4A')}`)).toBeTruthy();
     expect(fire.getByText(`الخطورة: ${sevAr.critical}`)).toBeTruthy();
     expect(fire.getByText('المزة، فيلات غربية، بناء 14، الطابق الثالث')).toBeTruthy();
     expect(fire.getByText(ar.status.en_route)).toBeTruthy();
     expect(fire.getByText('أُسندت اليوم 22:45')).toBeTruthy();
 
     const gas = within(card(GAS));
-    expect(gas.getByText('الطوارئ المدنية · #C41E77A2')).toBeTruthy();
+    expect(gas.getByText(`الطوارئ المدنية · ${isolated('#C41E77A2')}`)).toBeTruthy();
     expect(gas.getByText(`الخطورة: ${sevAr.high}`)).toBeTruthy();
     expect(gas.getByText(ar.status.assigned)).toBeTruthy();
     expect(ar.status.assigned).toBe('مُسندة');
@@ -488,6 +488,23 @@ describe('NFR-022 missions list language, direction and theme', () => {
     });
   });
 
+  it('NFR-022 the short report id "#0B9F2C4A" is isolated LTR once on the card and in its accessible name (P8a bidi)', async () => {
+    await renderApp(<MissionsScreen />);
+    const card = await screen.findByTestId(`mission-${FIRE.id}`);
+    const reference = within(card).getByText(/0B9F2C4A/);
+    const text = String(reference.props.children);
+    // "#" stays before the id inside one LRI … PDI run, so Arabic text cannot move it to the end.
+    expect(text.endsWith(`${LRI}#0B9F2C4A${PDI}`)).toBe(true);
+    expect(countOf(text, LRI)).toBe(1);
+    expect(countOf(text, PDI)).toBe(1);
+    const name = String(card.props.accessibilityLabel);
+    expect(name).toContain(isolated('#0B9F2C4A'));
+    expect(countOf(name, LRI)).toBe(1);
+    // The data keeps the plain id: the card's test id and route use the full assignment id.
+    expect(FIRE.report_id).not.toContain(LRI);
+    expect(card.props.testID).toBe(`mission-${FIRE.id}`);
+  });
+
   it('NFR-022 dark mode uses the dark tokens for the chips and the navy bar', async () => {
     await act(async () => useThemeStore.getState().setPreference('dark'));
     await renderApp(<MissionsScreen />);
@@ -510,6 +527,8 @@ describe('NFR-022 missions list language, direction and theme', () => {
     expect(fire.getByText('Severity: Critical')).toBeTruthy();
     expect(fire.getByText('En route')).toBeTruthy();
     expect(fire.getByText('Assigned today 22:45')).toBeTruthy();
+    // The reference keeps the same LTR isolate in English (no regression of the LTR layout).
+    expect(fire.getByText(`الطوارئ المدنية · ${isolated('#0B9F2C4A')}`)).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Active (2)' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'History' })).toBeDisabled();
     expect(screen.getByText(en.orderNote)).toBeTruthy();

@@ -21,7 +21,7 @@ import { api } from '../src/lib/api';
 import appJson from '../app.json';
 import { useLanguageStore } from '../src/stores/language.store';
 import { useThemeStore } from '../src/stores/theme.store';
-import { apiError, renderApp, resetAll, signInAs } from './fixtures';
+import { LRI, PDI, apiError, countOf, isolated, renderApp, resetAll, signInAs } from './fixtures';
 
 // Multipart bodies: React Native's FormData (as on the device), which keeps its entries in `_parts`.
 (globalThis as { FormData: unknown }).FormData =
@@ -358,7 +358,7 @@ describe('FR-033 field action form (design 06)', () => {
     await openForm();
     expect(a.title).toBe('تقرير الإجراء الميداني');
     const card = within(screen.getByTestId('field-action-mission'));
-    expect(card.getByText('حريق · #0B9F2C4A')).toBeTruthy();
+    expect(card.getByText(`حريق · ${isolated('#0B9F2C4A')}`)).toBeTruthy();
     expect(card.getByText(BASE.report.location_text as string)).toBeTruthy();
     expect(card.getByText(ar.status.on_site)).toBeTruthy();
     expect(screen.getByText(a.actionTaken)).toBeTruthy();
@@ -380,6 +380,23 @@ describe('FR-033 field action form (design 06)', () => {
     expect(en.actionTaken).toBe('Action taken (required)');
     expect(screen.getByText(en.actionTakenHelp)).toBeTruthy();
     expect(screen.getByRole('button', { name: en.submit })).toBeTruthy();
+    // The reference keeps the same LTR isolate in English (no LTR regression).
+    const card = within(screen.getByTestId('field-action-mission'));
+    expect(card.getByText(`حريق · ${isolated('#0B9F2C4A')}`)).toBeTruthy();
+  });
+
+  it('FR-033 NFR-022 the form card isolates "#0B9F2C4A" once and submits on the plain assignment id (P8a bidi)', async () => {
+    await openForm();
+    const reference = within(screen.getByTestId('field-action-mission')).getByText(/0B9F2C4A/);
+    const text = String(reference.props.children);
+    expect(text.endsWith(`${LRI}#0B9F2C4A${PDI}`)).toBe(true);
+    expect(countOf(text, LRI)).toBe(1);
+    expect(countOf(text, PDI)).toBe(1);
+    await fireEvent.changeText(input(), 'Fire put out');
+    await fireEvent.press(submit());
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(JSON.stringify(post.mock.calls)).not.toMatch(/[\u2066\u2069]/);
+    expect(JSON.stringify(post.mock.calls)).toContain(ID);
   });
 
   it.each(['', '   \n  '])(

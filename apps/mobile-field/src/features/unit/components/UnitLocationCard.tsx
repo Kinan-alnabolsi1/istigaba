@@ -87,7 +87,9 @@ export function UnitLocationCard({
           </Text>
           {point ? (
             <Num className="text-start" style={{ color: tokens['text-secondary'] }}>
-              {`${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}`}
+              {/* LRI … PDI keeps "lat, lng" LTR in Arabic (Android ignores writingDirection). Local:
+                  missions already imports this feature, so importing its formatter would cycle. */}
+              {`\u2066${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}\u2069`}
             </Num>
           ) : (
             <Text

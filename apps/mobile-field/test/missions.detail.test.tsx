@@ -17,11 +17,17 @@ import { AppState, type AppStateStatus } from 'react-native';
 import MissionDetailRoute from '../app/missions/[assignmentId]';
 import { MissionsScreen } from '../src/features/missions';
 import { missionsApi } from '../src/features/missions/api/missions.api';
+import {
+  formatCoordinates,
+  isolateLtr,
+  reportReference,
+  shortId,
+} from '../src/features/missions/format';
 import { api } from '../src/lib/api';
 import { directionsUrl } from '../src/services/external-links';
 import { useLanguageStore } from '../src/stores/language.store';
 import { useThemeStore } from '../src/stores/theme.store';
-import { apiError, renderApp, resetAll, signInAs } from './fixtures';
+import { LRI, PDI, apiError, countOf, isolated, renderApp, resetAll, signInAs } from './fixtures';
 
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() };
 let mockParams: Record<string, string | undefined> = {};
@@ -242,7 +248,7 @@ describe('FR-031 mission detail views (designs 03, 04, 05, 07)', () => {
 
     const summary = within(screen.getByTestId('mission-summary'));
     expect(summary.getByText('تسرب غاز')).toBeTruthy();
-    expect(summary.getByText('الطوارئ المدنية · #C41E77A2')).toBeTruthy();
+    expect(summary.getByText(`الطوارئ المدنية · ${isolated('#C41E77A2')}`)).toBeTruthy();
     expect(summary.getByText(`الخطورة: ${sevAr.high}`)).toBeTruthy();
     expect(summary.getByText(GAS.description ?? '')).toBeTruthy();
     expect(summary.getByText(d.reporter)).toBeTruthy();
@@ -259,7 +265,7 @@ describe('FR-031 mission detail views (designs 03, 04, 05, 07)', () => {
 
     const location = within(screen.getByTestId('mission-location-card'));
     expect(location.getByText('المزة، قرب ساحة المواساة، بناء الياسمين')).toBeTruthy();
-    expect(location.getByText('33.5061, 36.2578')).toBeTruthy();
+    expect(location.getByText(isolated('33.5061, 36.2578'))).toBeTruthy();
     expect(location.getByRole('button', { name: d.directions })).toBeTruthy();
     expect(screen.getByText(d.noAttachments)).toBeTruthy();
     // No map until a dev build with MapLibre (Q4). Since P3 only the next step (en route) is
@@ -548,6 +554,46 @@ describe('NFR-013 mission detail privacy (H1)', () => {
   });
 });
 
+describe('NFR-022 bidi isolation of report references and coordinates (P8a)', () => {
+  const REPORT_ID = '0b9f2c4a-1111-4000-8000-000000000001';
+
+  it('NFR-022 reportReference isolates "#0B9F2C4A" LTR once and leaves the report id and shortId unchanged', () => {
+    expect(reportReference(REPORT_ID)).toBe(`${LRI}#0B9F2C4A${PDI}`);
+    expect(countOf(reportReference(REPORT_ID), LRI)).toBe(1);
+    expect(countOf(reportReference(REPORT_ID), PDI)).toBe(1);
+    // The data and the plain short id never carry isolate characters.
+    expect(REPORT_ID).toBe('0b9f2c4a-1111-4000-8000-000000000001');
+    expect(shortId(REPORT_ID)).toBe('0B9F2C4A');
+  });
+
+  it('NFR-022 isolateLtr wraps once and never isolates an already isolated run again', () => {
+    expect(isolateLtr('#0B9F2C4A')).toBe(isolated('#0B9F2C4A'));
+    expect(isolateLtr(isolateLtr('#0B9F2C4A'))).toBe(isolated('#0B9F2C4A'));
+    expect(isolateLtr(formatCoordinates({ latitude: 1, longitude: 2 }))).toBe(
+      isolated('1.0000, 2.0000'),
+    );
+  });
+
+  it.each([
+    [{ latitude: 33.5061, longitude: 36.2578 }, '33.5061, 36.2578'],
+    [{ latitude: -33.86882, longitude: 151.20929 }, '-33.8688, 151.2093'],
+    [{ latitude: 40.7128, longitude: -74.006 }, '40.7128, -74.0060'],
+    [{ latitude: -0.5, longitude: -0.25 }, '-0.5000, -0.2500'],
+  ])(
+    'NFR-022 formatCoordinates %j keeps latitude, comma, longitude with 4 decimals in one LTR isolate',
+    (point, plain) => {
+      const text = formatCoordinates(point);
+      expect(text).toBe(`${LRI}${plain}${PDI}`);
+      expect(countOf(text, LRI)).toBe(1);
+      expect(countOf(text, PDI)).toBe(1);
+      // The comma sits between latitude and longitude inside the isolate.
+      const [lat, lng] = text.slice(1, -1).split(', ');
+      expect(Number(lat)).toBeCloseTo(point.latitude, 4);
+      expect(Number(lng)).toBeCloseTo(point.longitude, 4);
+    },
+  );
+});
+
 describe('NFR-022 mission detail language, direction and theme', () => {
   it('NFR-022 the detail reads in English (LTR) with the English strings (design 03 en)', async () => {
     useLanguageStore.getState().setLanguage('en');
@@ -564,6 +610,29 @@ describe('NFR-022 mission detail language, direction and theme', () => {
     // Arabic server text keeps its own direction inside the English UI.
     expect(screen.getByText(GAS.description ?? '')).toHaveStyle({ writingDirection: 'rtl' });
     expect(screen.getByText('تسرب غاز').props.className).toContain('text-start');
+    // Reference and coordinates keep the same LTR isolate in English (no LTR regression).
+    const summary = within(screen.getByTestId('mission-summary'));
+    expect(summary.getByText(`الطوارئ المدنية · ${isolated('#C41E77A2')}`)).toBeTruthy();
+    const location = within(screen.getByTestId('mission-location-card'));
+    expect(location.getByText(isolated('33.5061, 36.2578'))).toBeTruthy();
+  });
+
+  it('NFR-022 the Arabic summary isolates "#C41E77A2" and the coordinates once each (P8a bidi)', async () => {
+    await open(GAS);
+    const reference = within(screen.getByTestId('mission-summary')).getByText(/C41E77A2/);
+    const refText = String(reference.props.children);
+    expect(refText.endsWith(`${LRI}#C41E77A2${PDI}`)).toBe(true);
+    expect(countOf(refText, LRI)).toBe(1);
+    expect(countOf(refText, PDI)).toBe(1);
+    const coords = within(screen.getByTestId('mission-location-card')).getByText(/33\.5061/);
+    const coordText = String(coords.props.children);
+    // Latitude first, the comma between both values, all inside one LTR run.
+    expect(coordText).toBe(`${LRI}33.5061, 36.2578${PDI}`);
+    expect(countOf(coordText, LRI)).toBe(1);
+    // iOS also honours the LTR writing direction on the coordinates line.
+    expect(coords).toHaveStyle({ writingDirection: 'ltr' });
+    // The request still uses the plain assignment id.
+    expect(detailCalls()[0]?.[2]).toEqual({ path: { assignmentId: GAS.id } });
   });
 
   it('NFR-022 dark mode uses the dark tokens for the bar and the chips', async () => {

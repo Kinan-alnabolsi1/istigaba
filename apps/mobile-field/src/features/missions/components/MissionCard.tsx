@@ -9,7 +9,7 @@ import { Pressable, View } from 'react-native';
 import { formatDay, formatTime, isSameDay } from '../../../lib/dates';
 import { textDirection } from '../../notifications';
 import type { MissionSummary } from '../api/missions.api';
-import { presentText, shortId } from '../format';
+import { presentText, reportReference } from '../format';
 import { MissionStatusBadge } from './MissionStatusBadge';
 import { SeverityBadge, useSeverityLabel } from './SeverityBadge';
 
@@ -37,7 +37,7 @@ export function MissionCard({
   const severityLabel = useSeverityLabel();
   const assignedText = useAssignedText();
   const { report } = mission;
-  const reference = `${report.report_type.category} · #${shortId(mission.report_id)}`;
+  const reference = `${report.report_type.category} · ${reportReference(mission.report_id)}`;
   const location = presentText(report.location_text);
   const assigned = assignedText(mission.assigned_at);
   const status = t(`mobile:missions.status.${mission.mission_status}`);

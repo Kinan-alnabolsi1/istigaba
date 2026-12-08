@@ -2127,3 +2127,46 @@ Voice/report suites 66/66, including "FR-007 413 payload_too_large shows the loc
 
 - **iPhone:** not tested. It cannot be built or driven on this Windows machine and needs an EAS iOS dev build and a tester.
 - **Physical Android phone:** not tested. Native finalization on real hardware may differ from the emulator.
+
+## 2026-12-08 — S7 P8a follow-up: bidi isolation of the report reference and coordinates (FR-021, FR-031, FR-033, NFR-022)
+
+### Before the change
+
+- `main` = `origin/main` at `48622ee` (0 ahead / 0 behind after `git fetch`), clean tree. The 4 Track A commits flagged by the SessionStart notice (`4f9c096`, `06a7b04`, `235ec08`, `14bb589`) were already analysed by `/sync-track-a` in the S3 A02 session above; no new Track A commit, so no rerun.
+- CI on `48622ee`: run `48095880277` (CI, push) completed `success`; all 4 jobs green (JS, AI service, Secret scan, API).
+
+### Defects fixed (P8a entries 03 #1/#2 and 04-07 #1/#2)
+
+1. Report reference shown as `0B9F2C4A#` in Arabic (and in English with Arabic data). The source string was `… · #0B9F2C4A` in `MissionCard`, `MissionSummaryCard` (detail 03-07) and `FieldActionForm` (06).
+2. Coordinates shown as `36.2578 ,33.5061` in Arabic. `LocationCard` already set `writingDirection: 'ltr'`, but React Native honours `writingDirection` on iOS only, so Android still reordered the run.
+
+### Fix
+
+- `src/features/missions/format.ts`: new `isolateLtr(text)` wraps a Latin run in one LRI (`\u2066`) … PDI (`\u2069`) pair and returns an already isolated run unchanged (no double isolation). New `reportReference(reportId)` = `isolateLtr('#' + shortId(reportId))`, display only. `formatCoordinates` now returns its `lat, lng` text (4 decimals, unchanged) inside `isolateLtr`. `shortId` is unchanged.
+- `MissionCard`, `MissionSummaryCard`, `FieldActionForm`: render `reportReference(mission.report_id)` instead of `#${shortId(...)}`. Requests, query keys, test ids and navigation still use the plain assignment/report ids.
+- `src/features/unit/components/UnitLocationCard.tsx`: the coordinates line is wrapped in LRI … PDI locally. Importing `formatCoordinates` from `missions` would add a feature cycle (`missions` already imports `unit` for `useSendUnitLocation`).
+- No new dependency, no contract or Track A change; `writingDirection: 'ltr'` on `LocationCard` stays for iOS.
+
+### Tests (TDD: 20 failing before the fix, all green after)
+
+- Updated the existing Arabic assertions on the reference and coordinates to the isolated form in `missions.list`, `missions.detail`, `missions.actions` and `unit` tests; `test/fixtures.tsx` gains `LRI`, `PDI`, `isolated()` and `countOf()` (characters spelled out, not imported from app code).
+- New tests (12):
+  - `missions.list`: "NFR-022 the short report id "#0B9F2C4A" is isolated LTR once on the card and in its accessible name (P8a bidi)"; the English list test also checks the isolated reference.
+  - `missions.detail`: "NFR-022 the Arabic summary isolates "#C41E77A2" and the coordinates once each (P8a bidi)" (plus the plain id on the request); `reportReference` (one isolate, report id and `shortId` unchanged); `isolateLtr` idempotence; `formatCoordinates` for positive, negative and mixed points (order, comma inside the isolate, 4 decimals); the English detail test also checks both.
+  - `missions.actions`: "FR-033 NFR-022 the form card isolates "#0B9F2C4A" once and submits on the plain assignment id (P8a bidi)" (no isolate character in the POST); the English form test checks the reference.
+  - `unit`: server points in ar (positive, negative) and en (negative latitude) show `lat, lng` in one isolate; no isolate character reaches `PATCH /field/unit`.
+
+### Gates
+
+| Gate | Command | Result |
+|---|---|---|
+| Typecheck | `pnpm --filter mobile-field typecheck` | exit 0 |
+| Jest | `pnpm --filter mobile-field test` | 15 suites passed, 6 skipped; 245 passed, 42 skipped (was 233 + 42) |
+| ESLint | `pnpm exec eslint apps/mobile-field` | exit 0 |
+| Prettier | `pnpm exec prettier --check <the 11 touched paths>` | exit 0 |
+| Traceability | `pnpm traceability` | exit 0 |
+
+### Not verified
+
+- Device/emulator: **not re-run**. The P8a visual review entries stay as recorded; the fix is proven by Jest (string and style), not on an Android screen. A device recheck of 02-07 and 09 in ar is still needed.
+- S6 gaps RT-G1, RT-G2, RT-G3, N-G7 unchanged. P8b not started.

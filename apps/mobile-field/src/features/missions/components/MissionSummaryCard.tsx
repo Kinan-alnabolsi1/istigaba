@@ -5,7 +5,7 @@ import { MapPin, Text, useTokens } from '@istigaba/ui';
 import { View } from 'react-native';
 import { textDirection } from '../../notifications';
 import type { MissionDetail } from '../api/missions.api';
-import { isTerminal, presentText, shortId } from '../format';
+import { isTerminal, presentText, reportReference } from '../format';
 import { ReporterRow } from './ReporterRow';
 import { SeverityBadge } from './SeverityBadge';
 
@@ -24,7 +24,7 @@ export function MissionSummaryCard({ mission }: { mission: MissionDetail }) {
         <SeverityBadge level={report.severity} />
       </View>
       <Text variant="caption" className="text-start" style={{ color: tokens['text-secondary'] }}>
-        {`${report.report_type.category} · #${shortId(mission.report_id)}`}
+        {`${report.report_type.category} · ${reportReference(mission.report_id)}`}
       </Text>
       {compact ? (
         location ? (

@@ -65,3 +65,11 @@ export async function signInAs(
   jest.spyOn(auth.authApi, 'me').mockResolvedValue(user(role, extra));
   return auth.session.signIn({ email: 'omar@example.com', password: 'secret-123' });
 }
+
+// Unicode directional isolates (UAX #9), spelled out here so RTL tests check the real characters.
+export const LRI = '\u2066';
+export const PDI = '\u2069';
+/** The display form of a Latin run isolated left-to-right: LRI + text + PDI. */
+export const isolated = (text: string): string => `${LRI}${text}${PDI}`;
+/** How many times a character occurs in a string (to rule out double isolation). */
+export const countOf = (text: string, char: string): number => text.split(char).length - 1;
