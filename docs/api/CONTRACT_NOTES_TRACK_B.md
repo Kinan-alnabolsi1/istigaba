@@ -277,10 +277,12 @@ S7-G2 and the missing Field Unit Representative `/me` example are resolved on Pr
 
 Run `pnpm mock:api` locally or `pnpm mock:api:lan` for a physical device on the same Wi-Fi. Both enable `--errors`. Point the client at the Prism base URL with no `/api/v1` suffix. See [API environments](../engineering/API_ENVIRONMENTS.md) for device addresses.
 
+Set `PRISM_FIXTURE_BEARER` to any nonsecret fixture label in your shell before running the two curl examples. Use the label only against Prism.
+
 Track A approves setting `Prefer: example=fieldUnitRepresentative` on the Field app's `GET /me` request only when its active target is Prism. Apply it per request, including session restoration. Omit it for Laravel and all other app requests. Plain `GET /me` still returns `citizen`. `Prefer: example=systemAdministrator` still selects the existing admin response.
 
 ```bash
-curl -H 'Authorization: Bearer prism-test' -H 'Prefer: example=fieldUnitRepresentative' \
+curl -H "Authorization: Bearer ${PRISM_FIXTURE_BEARER}" -H 'Prefer: example=fieldUnitRepresentative' \
   http://127.0.0.1:4010/me
 ```
 
@@ -296,7 +298,7 @@ Use `Prefer: example=<name>` on a direct QA request for each assignment snapshot
 | `mission_completed` | `a0000000-0000-4000-8000-00000000000b` | 07, same fire with completion time, awaiting operations closure |
 
 ```bash
-curl -H 'Authorization: Bearer prism-test' -H 'Prefer: example=on_site' \
+curl -H "Authorization: Bearer ${PRISM_FIXTURE_BEARER}" -H 'Prefer: example=on_site' \
   http://127.0.0.1:4010/field/assignments/a0000000-0000-4000-8000-00000000000b
 ```
 
