@@ -349,6 +349,21 @@ describe('FR-007 server errors', () => {
     // Not queued offline: exactly the two attempts the user made.
     expect(createCalls()).toHaveLength(2);
   });
+
+  it('FR-007 413 payload_too_large shows the localized form-level message and is not replayed (S3 A02)', async () => {
+    createResult = async () => {
+      throw apiError(413, 'payload_too_large');
+    };
+    await openStepTwo();
+    await typeDescription('x');
+    await submit();
+
+    expect(await screen.findByText(resources.ar.errors.payload_too_large)).toBeTruthy();
+    expect(screen.queryByTestId('type-error')).toBeNull();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    // S3 A02: the manual POST is never replayed automatically.
+    expect(createCalls()).toHaveLength(1);
+  });
 });
 
 describe('NFR-022 report form languages and theme', () => {
