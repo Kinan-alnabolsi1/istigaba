@@ -253,15 +253,17 @@ describe('FR-008 home security report card (owner decision 6)', () => {
     }
   });
 
-  it('FR-008 home shows only the slices that exist: bell, SOS, security, manual (no AI assistant or area alerts)', async () => {
+  it('FR-008 FR-013 home shows only the slices that exist: bell, SOS, security, AI assistant, manual (no area alerts)', async () => {
     await renderHome();
 
-    // S6 P2 adds the header bell (no unread count here, so its name is the title).
+    // S6 P2 adds the header bell (no unread count here, so its name is the title); S8 P1 the AI
+    // assistant card between the security and manual cards (design 01-home).
     const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
     expect(names).toEqual([
       ar.notifications.title,
       ar.sos.home.title,
       ar.reports.home.securityTitle,
+      ar.aiDraft.home.title,
       ar.reports.home.manualTitle,
     ]);
   });

@@ -41,14 +41,31 @@ const RECORDING_OPTIONS = RecordingPresets.HIGH_QUALITY;
 export const VOICE_NOTE_MIME_TYPE = 'audio/mp4';
 export const VOICE_NOTE_EXTENSION = 'm4a';
 
-/** Deletes a local recording; a file that is already gone is ignored. */
-export function deleteRecording(uri: string): void {
+/**
+ * Deletes a local recording and reports the outcome: true only when the file is confirmed gone
+ * afterwards (a file that was already gone counts). False when the delete failed, the file is still
+ * there, or the file system could not tell (also for an empty uri). Never throws. A false result is
+ * never shown as "deleted"; the caller still drops the uri so the file is never sent (S8 plan §6.4).
+ */
+export function deleteRecordingChecked(uri: string): boolean {
+  if (!uri) return false;
   try {
     const file = new File(uri);
     if (file.exists) file.delete();
   } catch {
-    // Nothing else can be done: the file is in the app cache, which the OS clears.
+    // The outcome is decided by checking the file again below, not by the delete call.
   }
+  try {
+    return !new File(uri).exists;
+  } catch {
+    return false;
+  }
+}
+
+/** Deletes a local recording; a file that is already gone is ignored (S3 callers ignore the result). */
+export function deleteRecording(uri: string): void {
+  // Nothing else can be done on failure: the file is in the app cache, which the OS clears.
+  deleteRecordingChecked(uri);
 }
 
 function sizeOf(uri: string): number {

@@ -1,7 +1,7 @@
 import { colorsFor } from '@istigaba/config';
 import { resources } from '@istigaba/i18n';
 import { ThemeProvider, useTokens } from '@istigaba/ui';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { HomeScreen } from '../src/components/HomeScreen';
 import { api } from '../src/lib/api';
@@ -13,6 +13,10 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 
 const ar = resources.ar.mobile.reports.home;
 const en = resources.en.mobile.reports.home;
+const arAi = resources.ar.mobile.aiDraft.home;
+const enAi = resources.en.mobile.aiDraft.home;
+// Chevrons are decorative and hidden from screen readers; tests look them up anyway.
+const HIDDEN = { includeHiddenElements: true };
 
 beforeEach(async () => {
   await resetAll();
@@ -46,22 +50,63 @@ describe('mobile-citizen home', () => {
     });
   });
 
-  it('NFR-022 home shows no entry for later slices (AI assistant, alerts) and switches to English', async () => {
+  it('NFR-022 home shows the entries in design order (area alerts hidden until S10) and switches to English', async () => {
     await renderApp(<HomeScreen />);
     await screen.findByText(ar.welcome);
 
-    // S5 adds the SOS banner and S6 P2 the bell (no unread count here, so its name is the title);
-    // the AI assistant (S8) and area alerts (S10) stay hidden.
+    // S5 adds the SOS banner, S6 P2 the bell (no unread count here, so its name is the title) and
+    // S8 P1 the AI assistant card; area alerts (S10) stay hidden.
     expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
       resources.ar.mobile.notifications.title,
       resources.ar.mobile.sos.home.title,
       ar.securityTitle,
+      arAi.title,
       ar.manualTitle,
     ]);
 
     await act(async () => useLanguageStore.getState().setLanguage('en'));
     expect(await screen.findByText(en.manualTitle)).toBeTruthy();
     expect(screen.getByText(en.securityBody)).toBeTruthy();
+  });
+
+  it('FR-013 the AI assistant card sits between the security and manual cards with the design copy (ar)', async () => {
+    await renderApp(<HomeScreen />);
+
+    const card = await screen.findByRole('button', { name: arAi.title });
+    expect(card.props.accessibilityHint).toBe(arAi.body);
+    expect(within(card).getByText(arAi.title)).toBeTruthy();
+    expect(within(card).getByText(arAi.body)).toBeTruthy();
+    // RTL: the trailing chevron points left (design 01-home.ar).
+    expect(within(card).getByTestId('entry-chevron-left', HIDDEN)).toBeTruthy();
+    expect(within(card).queryByTestId('entry-chevron-right', HIDDEN)).toBeNull();
+    const labels = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
+    expect(labels.indexOf(arAi.title)).toBe(labels.indexOf(ar.securityTitle) + 1);
+    expect(labels.indexOf(arAi.title)).toBe(labels.indexOf(ar.manualTitle) - 1);
+  });
+
+  it('FR-013 NFR-022 the AI assistant card shows the English copy with an LTR chevron', async () => {
+    await act(async () => useLanguageStore.getState().setLanguage('en'));
+    await renderApp(<HomeScreen />);
+
+    const card = await screen.findByRole('button', { name: enAi.title });
+    expect(card.props.accessibilityHint).toBe(enAi.body);
+    expect(within(card).getByText(enAi.body)).toBeTruthy();
+    expect(within(card).getByTestId('entry-chevron-right', HIDDEN)).toBeTruthy();
+    expect(within(card).queryByTestId('entry-chevron-left', HIDDEN)).toBeNull();
+  });
+
+  it('FR-013 pressing the AI assistant card opens the assistant (/ai-draft) without any API call', async () => {
+    const request = jest.mocked(api.request);
+    await renderApp(<HomeScreen />);
+    await screen.findByText('Sara Ahmad');
+    const callsBefore = request.mock.calls.length;
+
+    await fireEvent.press(screen.getByRole('button', { name: arAi.title }));
+
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledWith('/ai-draft');
+    // Opening the assistant creates nothing: no draft request, no report (FR-017, H5).
+    expect(request.mock.calls.length).toBe(callsBefore);
   });
 
   it('NFR-022 ThemeProvider exposes the dark tokens when dark is chosen', async () => {

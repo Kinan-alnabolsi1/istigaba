@@ -59,6 +59,8 @@ export function AuthGate({ onReady }: { onReady: () => void }) {
         <Stack.Screen name="sos/sent/[id]" />
         {/* S6: notification centre (FR-011); opened from the home bell in S6 P2. */}
         <Stack.Screen name="notifications" />
+        {/* S8 P1: AI assistant (FR-013); opened from the home card. */}
+        <Stack.Screen name="ai-draft/index" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

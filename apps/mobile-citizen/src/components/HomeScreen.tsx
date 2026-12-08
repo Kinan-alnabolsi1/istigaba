@@ -1,5 +1,6 @@
 // Citizen home (design 01-home): the "Emergency now" SOS banner (S5), the report entries and the active report card.
-// The AI assistant (S8) and area alerts (S10) are added by their slices (S3-mobile D2). The notification
+// S8 P1 adds the AI assistant card between the security and manual cards; area alerts (S10) are added by
+// their slice (S3-mobile D2). The notification
 // bell (S6 P2, owner Q9) sits at the end of the header, in the home header only.
 // Owner decision 6 (S5): while the area alerts card is hidden, the security report card stays full width (until S10).
 import {
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   Pencil,
   Shield,
+  Sparkles,
   Text,
   useLang,
   useTokens,
@@ -52,7 +54,8 @@ function EntryCard({
   row?: boolean;
 }) {
   const tokens = useTokens();
-  const Chevron = useLang() === 'ar' ? ChevronLeft : ChevronRight;
+  const rtl = useLang() === 'ar';
+  const Chevron = rtl ? ChevronLeft : ChevronRight;
   const copy = (
     <View className={row ? 'flex-1' : 'gap-1'}>
       <Text variant="title-sm" className="text-start">
@@ -73,7 +76,14 @@ function EntryCard({
     >
       <HomeIcon icon={icon} />
       {copy}
-      {row ? <Chevron size={20} color={tokens['text-secondary']} strokeWidth={2} /> : null}
+      {row ? (
+        <Chevron
+          size={20}
+          color={tokens['text-secondary']}
+          strokeWidth={2}
+          testID={rtl ? 'entry-chevron-left' : 'entry-chevron-right'}
+        />
+      ) : null}
     </Pressable>
   );
 }
@@ -110,6 +120,14 @@ export function HomeScreen() {
         title={t('mobile:reports.home.securityTitle')}
         body={t('mobile:reports.home.securityBody')}
         onPress={() => router.push({ pathname: '/reports/new', params: { focus: 'security' } })}
+      />
+      {/* S8 P1 (FR-013): opens the AI assistant; nothing is requested until the citizen sends. */}
+      <EntryCard
+        row
+        icon={Sparkles}
+        title={t('mobile:aiDraft.home.title')}
+        body={t('mobile:aiDraft.home.body')}
+        onPress={() => router.push('/ai-draft')}
       />
       <EntryCard
         row
