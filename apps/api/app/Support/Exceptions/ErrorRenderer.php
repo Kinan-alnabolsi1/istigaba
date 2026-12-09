@@ -41,6 +41,7 @@ final class ErrorRenderer
 
     public static function register(Exceptions $exceptions): void
     {
+        QueryFailureReport::register($exceptions);
         $exceptions->render(function (Throwable $e, Request $request): ?JsonResponse {
             return self::appliesTo($request) ? self::render($e) : null;
         });
