@@ -15,16 +15,22 @@ function DialogContent({
   className,
   children,
   closeLabel,
+  overlayClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   /** Accessible name of the corner close button. */
   closeLabel: string;
+  /** Overrides the backdrop, e.g. `bg-scrim-sensitive` for the identity reveal (§5.11). */
+  overlayClassName?: string;
 }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
         data-slot="dialog-overlay"
-        className="fixed inset-0 z-50 bg-scrim-admin duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"
+        className={cn(
+          'fixed inset-0 z-50 bg-scrim-admin duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none',
+          overlayClassName,
+        )}
       />
       <DialogPrimitive.Content
         data-slot="dialog-content"
