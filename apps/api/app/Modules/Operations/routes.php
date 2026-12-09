@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Operations\Http\Controllers\OperationsReportAttachmentController;
+use App\Modules\Operations\Http\Controllers\OperationsReportsController;
 use App\Support\Http\AttachmentDownload;
 use Illuminate\Support\Facades\Route;
 
@@ -12,3 +13,12 @@ use Illuminate\Support\Facades\Route;
 Route::get('/operations/reports/{reportId}/attachments/{attachmentId}', [OperationsReportAttachmentController::class, 'show'])
     ->middleware(['auth:api', 'role:Dispatcher', 'permission:report.view', 'throttle:authenticated', 'signed:relative'])
     ->name(AttachmentDownload::OPERATIONS_ROUTE);
+
+// FR-019, FR-020, FR-022, FR-023: dispatcher reads. `map` is registered before the UUID route.
+Route::middleware(['auth:api', 'role:Dispatcher', 'permission:report.view', 'throttle:authenticated'])
+    ->prefix('operations/reports')
+    ->group(function (): void {
+        Route::get('/', [OperationsReportsController::class, 'index']);
+        Route::get('/map', [OperationsReportsController::class, 'map']);
+        Route::get('/{reportId}', [OperationsReportsController::class, 'show']);
+    });
