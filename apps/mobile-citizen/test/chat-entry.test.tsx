@@ -1,6 +1,7 @@
 // S9 P2: entry points to the chat (plan §7 P2). "Chat with the operations room" on report tracking
 // (design 05) and on "SOS sent" (design 07) opens /chat/[reportId] with that report's id; the chat
-// route checks the id before any request. The P3 thread UI is not part of this.
+// route checks the id before any request. The thread UI itself is covered by chat-screen.test.tsx.
+// RNTL 14 events are async (they run in an async act), so every fireEvent is awaited.
 import type { Schema } from '@istigaba/api-types';
 import { resources } from '@istigaba/i18n';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
@@ -87,7 +88,7 @@ describe('FR-025 FR-010 chat button on report tracking (design 05)', () => {
     await renderApp(<ReportDetailScreen />);
 
     const button = await screen.findByRole('button', { name: ar.mobile.chat.open });
-    fireEvent.press(button);
+    await fireEvent.press(button);
 
     expect(mockRouter.push).toHaveBeenCalledTimes(1);
     expect(mockRouter.push).toHaveBeenCalledWith({
@@ -130,7 +131,7 @@ describe('FR-025 FR-010 chat button on report tracking (design 05)', () => {
     await renderApp(<ReportDetailScreen />);
     await screen.findByRole('button', { name: ar.mobile.chat.open });
 
-    fireEvent.press(screen.getByTestId('back-arrow-right'));
+    await fireEvent.press(screen.getByTestId('back-arrow-right'));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
@@ -151,7 +152,7 @@ describe('FR-025 FR-006 chat button on "SOS sent" (design 07)', () => {
   it('FR-025 FR-006 opens /chat/[reportId] with the SOS report id', async () => {
     await renderSent();
 
-    fireEvent.press(screen.getByRole('button', { name: ar.mobile.chat.open }));
+    await fireEvent.press(screen.getByRole('button', { name: ar.mobile.chat.open }));
 
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/chat/[reportId]',
@@ -169,7 +170,7 @@ describe('FR-025 FR-006 chat button on "SOS sent" (design 07)', () => {
     expect(chat).toBeGreaterThanOrEqual(0);
     expect(chat).toBeLessThan(track);
 
-    fireEvent.press(screen.getByRole('button', { name: ar.mobile.sos.sent.track }));
+    await fireEvent.press(screen.getByRole('button', { name: ar.mobile.sos.sent.track }));
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/reports/[id]',
       params: { id: SOS_ID },
@@ -187,7 +188,7 @@ describe('FR-025 FR-006 chat button on "SOS sent" (design 07)', () => {
     await renderSent('en');
     expect(screen.getByRole('button', { name: en.mobile.chat.open })).toBeTruthy();
 
-    fireEvent.press(screen.getByRole('button', { name: en.mobile.sos.errors.backHome }));
+    await fireEvent.press(screen.getByRole('button', { name: en.mobile.sos.errors.backHome }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
   });
 });
@@ -219,7 +220,7 @@ describe('FR-025 chat route /chat/[reportId]', () => {
     mockParams = { reportId: CHAT_REPORT_ID };
     await renderApp(<ChatScreen />);
 
-    expect(await screen.findByTestId('chat-ready')).toBeTruthy();
+    expect(await screen.findByTestId('chat-list')).toBeTruthy();
     expect(getSpy).toHaveBeenCalledWith(CHAT_REPORT_ID);
     expect(listSpy).toHaveBeenCalledWith(CHAT_REPORT_ID, { page: 1, per_page: 100 });
   });
@@ -230,7 +231,11 @@ describe('FR-025 chat route /chat/[reportId]', () => {
     await renderApp(<ChatScreen />);
 
     expect(screen.getByText(ar.mobile.chat.loading)).toBeTruthy();
-    expect(screen.queryByTestId('chat-ready')).toBeNull();
+    // The report loads (its status pill appears in the header) while the thread is still pending:
+    // still loading, no thread yet.
+    expect(await screen.findByText(ar.reports.status.under_review)).toBeTruthy();
+    expect(screen.getByText(ar.mobile.chat.loading)).toBeTruthy();
+    expect(screen.queryByTestId('chat-list')).toBeNull();
   });
 
   it('FR-025 a report that is not the caller’s reads "not found"', async () => {
@@ -252,16 +257,16 @@ describe('FR-025 chat route /chat/[reportId]', () => {
     expect(screen.getByText(ar.errors.forbidden)).toBeTruthy();
 
     listSpy.mockResolvedValue(chatPage(thread));
-    fireEvent.press(screen.getByRole('button', { name: ar.mobile.chat.retry }));
-    expect(await screen.findByTestId('chat-ready')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: ar.mobile.chat.retry }));
+    expect(await screen.findByTestId('chat-list')).toBeTruthy();
   });
 
   it('FR-025 Back returns to the screen that opened the chat', async () => {
     mockParams = { reportId: CHAT_REPORT_ID };
     await renderApp(<ChatScreen />);
-    await screen.findByTestId('chat-ready');
+    await screen.findByTestId('chat-list');
 
-    fireEvent.press(screen.getByTestId('back-arrow-right'));
+    await fireEvent.press(screen.getByTestId('back-arrow-right'));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 

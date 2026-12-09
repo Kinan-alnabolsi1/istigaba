@@ -34,3 +34,20 @@ export function lastPageFor(total: number, perPage: number): number {
 export function forReport(messages: ChatMessage[], reportId: string): ChatMessage[] {
   return messages.filter((message) => message.report_id === reportId);
 }
+
+/**
+ * The citizen's message stored after `afterId` with exactly this text, if the thread shows one. Used
+ * after an uncertain send (owner Q3): such a message means the server did store it.
+ */
+export function findStoredMessage(
+  messages: readonly ChatMessage[],
+  text: string,
+  afterId: number | undefined,
+): ChatMessage | undefined {
+  return messages.find(
+    (message) =>
+      message.is_mine &&
+      (afterId === undefined || message.id > afterId) &&
+      message.message === text,
+  );
+}

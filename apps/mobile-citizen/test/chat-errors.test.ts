@@ -37,6 +37,13 @@ describe('FR-025 chat send failures (plan §3.5)', () => {
     });
   });
 
+  it('FR-025 NFR-011 429 with Retry-After: 0 shows the plain message (no "0 seconds")', () => {
+    const failure = toChatSendError(error(429, 'rate_limited', { retryAfterSeconds: 0 }));
+    expect(failure.kind).toBe('rate_limited');
+    expect(failure.message).toEqual({ key: 'errors:rate_limited' });
+    expect(failure.retryAfterSeconds).toBe(0);
+  });
+
   it('FR-025 NFR-011 429 without Retry-After guesses no wait', () => {
     expect(toChatSendError(error(429, 'rate_limited'))).toEqual({
       kind: 'rate_limited',

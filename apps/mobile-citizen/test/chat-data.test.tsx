@@ -268,6 +268,8 @@ describe('FR-025 catching up with after_id', () => {
 
     expect(listSpy).toHaveBeenCalledTimes(2);
     expect(listSpy.mock.calls.length - 1).toBeLessThanOrEqual(MAX_CATCH_UP_PAGES);
+    // The page is still merged once (TanStack delivers the new data on its next tick).
+    await waitFor(() => expect(ids(result.current.chat.messages)).toEqual(ids(range(401, 500))));
   });
 
   it('FR-025 a failed catch-up keeps the messages already shown', async () => {
@@ -397,17 +399,42 @@ describe('FR-025 sending a message', () => {
 
     await act(async () => result.current.send.send('هل وصلت رسالتي؟'));
 
-    // Still busy while the catch-up runs: the composer cannot send again yet.
-    expect(result.current.send.isSending).toBe(true);
-    expect(queries()[1]).toEqual({ after_id: 104, page: 1, per_page: 100 });
+    // Still busy while the catch-up runs: the composer cannot send again yet. (TanStack notifies
+    // observers on its next tick, so the pending state is awaited, not read synchronously.)
+    await waitFor(() => expect(queries()[1]).toEqual({ after_id: 104, page: 1, per_page: 100 }));
+    await waitFor(() => expect(result.current.send.isSending).toBe(true));
 
-    // The message had in fact been stored: it shows once, from the catch-up.
-    await act(async () =>
-      resolveCatchUp(chatPage([chatMessage(105, { is_mine: true, message: 'هل وصلت رسالتي؟' })])),
-    );
+    // Nothing of the citizen's came back: the outcome stays uncertain and nothing is resent.
+    await act(async () => resolveCatchUp(chatPage([chatMessage(105, { is_mine: false })])));
     await waitFor(() => expect(result.current.send.isSending).toBe(false));
     expect(result.current.send.failure?.kind).toBe('uncertain');
     expect(ids(result.current.chat.messages)).toEqual([101, 102, 103, 104, 105]);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-025 Q3 no connection but stored: the catch-up finds the same text from the citizen, so the send is done (no duplicate)', async () => {
+    const { result } = await loaded();
+    sendSpy.mockRejectedValueOnce(apiError(0, 'network_error'));
+    listReturns(chatPage([chatMessage(105, { is_mine: true, message: 'هل وصلت رسالتي؟' })]));
+
+    await act(async () => result.current.send.send('  هل وصلت رسالتي؟ '));
+
+    await waitFor(() => expect(result.current.send.isSending).toBe(false));
+    expect(result.current.send.failure).toBeNull();
+    expect(ids(result.current.chat.messages)).toEqual([101, 102, 103, 104, 105]);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-025 Q3 an older message of the citizen with the same text does not count as stored', async () => {
+    const { result } = await loaded();
+    // 104 is the citizen's and already known before the send.
+    const known = result.current.chat.messages.find((m) => m.id === 104);
+    sendSpy.mockRejectedValueOnce(apiError(0, 'network_error'));
+    listReturns(chatPage([]));
+
+    await act(async () => result.current.send.send(known?.message ?? ''));
+
+    await waitFor(() => expect(result.current.send.failure?.kind).toBe('uncertain'));
     expect(sendSpy).toHaveBeenCalledTimes(1);
   });
 

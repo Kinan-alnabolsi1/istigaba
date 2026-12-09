@@ -2643,3 +2643,82 @@ Signed in as `citizen1@demo.istigaba.test`; dev badge "API: Real API".
 - Observation for Track A (no mobile impact; axios sends `Accept: application/json`): an unauthenticated request **without** `Accept: application/json` (e.g. plain `curl /api/v1/report-types`) returns 500 `internal_error` (`Route [login] not defined`) instead of 401.
 - Not verified: "My current location" on the emulator (no GPS fix set), video/voice note (FFmpeg), 413, iOS.
 - Left running for the developer: Laravel on `127.0.0.1:8000`, Metro (`android:api`) on 8081, emulator `Pixel_8` with the citizen app signed in (Arabic, Dark). Nothing committed.
+
+## 2026-12-09 — S9 mobile P3–P5: chat screen, refresh without a timer and full flows (FR-025, FR-009, FR-010, FR-006, D-18, D-20, NFR-011, NFR-022) — Done on Jest + Prism (uncommitted)
+
+### Sync
+
+- `main` = `origin/main` = `3ad3246` (0 ahead, 0 behind; P0–P2 were already committed in `a63a9ee`). No new Track A commits, so `/sync-track-a` was not needed. No `codex/*` or `claude/*` branches, empty stash.
+
+### P3 — Chat screen (design 12)
+
+- `ChatScreen` now renders the thread instead of the P2 shell. New components under `src/features/chat/components/`: `ChatHeader` (wraps `BackHeader`: "Operations room", "<type> report · #XXXXXXXX" with the id isolated LTR, `StatusBadge` at the end), `AnonymityBanner` (`anon-banner-*` tokens, `EyeOff`, only for `is_anonymous`), `MessageBubble` (operations room: start side, card + border; citizen: end side, primary; `textDirection` per message; time Latin digits LTR at the bottom end; accessible label "Operations room/You, time: text", never an operator name), `DaySeparator` ("Today" / "Yesterday" / date, local calendar), `MessageList`, `ChatComposer`, `ClosedNotice`.
+- `rows.ts` (pure): day separators before the first message of each local day, stable keys (`day-<date>`, `message-<id>`).
+- `MessageList`: inverted `FlatList` (newest above the composer); older pages on reaching the top (`onEndReached`, guarded while loading or failed) with a loading line and an error line + "Try again"; `maintainVisibleContentPosition` (`autoscrollToTopThreshold` 80 dp) so new or older rows never move what the citizen reads; "New messages" button when a newer message arrives away from the newest one (the citizen's own sent message scrolls back instead, Q6); pull to refresh.
+- `ChatComposer`: multi-line rounded field + round send button (icon mirrored in Arabic, as in the PNGs); text cut at 4000 code points while typing or pasting (Q5, an emoji is never split); counter only past 3800 (danger colour at 4000); Send off for empty/spaces-only text (Q4), while sending (spinner + "Sending" label), during a 429 cooldown, and for a closed or not-yet-loaded report; status line under the field for failures.
+- Closed report (D-18): `ClosedNotice` + disabled field and Send; the messages stay. A 409 `report_closed` turns this on at once (before the report refetch lands) and keeps the text.
+- New i18n keys (appended only, ar + en): `mobile.chat.olderError`, `mobile.chat.refreshError`. No existing key changed.
+- No design, needs review: invalid link, loading, not found, load error, empty, closed notice, older-page line, "New messages", refresh-failure notice, the line under the composer.
+
+### P4 — Refresh without a timer and reliability (owner Q1)
+
+- Triggers, all catching up with `after_id` = greatest known id: (1) opening the chat (the thread query's mount fetch; a cached thread catches up instead of reloading page 1); (2) the chat regaining focus (`useFocusEffect` in the new `useChatRefresh`; the first focus is the opening and sends nothing more); (3) app back to the foreground (the existing app-wide `useRefetchOnForeground` → TanStack focus manager; nothing fetched in the background); (4) pull to refresh (own spinner state); (5) after every successful send (thread invalidated). The report is fetched with (2) and (4) so a report closed meanwhile turns the composer off.
+- No interval or polling anywhere: no `setInterval`, no `refetchInterval`. The only timer is one `setTimeout` that ends a 429 cooldown at the time `Retry-After` gave.
+- Concurrent triggers share one request (`refetch({ cancelRefetch: false })`); merging stays by id (no duplicates, ascending). A failed catch-up keeps the messages and shows a notice with "Try again"; the next trigger recovers.
+- Bug found by the tests and fixed: the thread view subscribed to the thread and report queries a second time after the first load, which made TanStack refetch on mount (one extra `after_id` request and one extra report request on every open). The screen now subscribes once (`ChatBody`) and passes the queries down.
+- Uncertain send (network / 5xx, Q3, example 4): before the send settles, the thread catches up with a fresh request made after the failure; if it brings a message of the citizen's, newer than everything known before the send and with exactly the text sent (`findStoredMessage` in `thread.ts`), the send counts as done (field cleared, no second request). Otherwise "We could not confirm…" stays, the text stays, nothing is resent automatically (no Idempotency-Key, S9-G7).
+- 429: cooldown only for a positive `Retry-After`. Prism showed the contract example sends `Retry-After: 0`: the message used to appear and vanish at once. Now a wait of 0 is treated like no wait: no cooldown, plain `errors:rate_limited` (not "retry in 0 seconds").
+- `act(...)` warnings fixed at the cause: RNTL 14 events are async, and `chat-entry` did not await `fireEvent` (now awaited); tests that ended while TanStack's batched notification or a request was still pending now wait for that state (`chat-data` catch-up cap, `chat-entry` loading state); the flaky `chat-data` Q3 test read `isSending` before TanStack's next tick and now waits for it. The chat suites run without act warnings (checked with a console spy over repeated runs).
+- P4-RT (WebSocket `chat.message.created`) **stays deferred to Track A** (RT-G1..G5, S9-G6); no code.
+
+### P5 — Tests
+
+New: `test/chat-router.ts` (in-memory stack: covered screens stay mounted and lose focus; `useFocusEffect` follows the expo-router contract) and `test/chat-harness.tsx` (screens on the stack, AppState capture, API spies, data dated from the device clock, pull-to-refresh through React Native's RefreshControl mock).
+
+| Suite | What it covers |
+|---|---|
+| `chat-rows` | rows and day separators, unique keys, local days; `findStoredMessage` |
+| `chat-screen` (P3) | header ar/en, banner only when anonymous, status pill, order, bubble sides/surfaces, times, accessible labels, text direction, separators ar/en, empty, failed catch-up + retry, older pages (once, loading line, rows stay), older failure + retry, "New messages" show/press/hide |
+| `chat-composer` (P3) | placeholder, Send states, spaces only, 4001st character, counter threshold, emoji counting, sending state + clear + no duplicate, closed on open, 409, 429 with/without Retry-After, 422 + clear on edit, 403, uncertain stored / not stored |
+| `chat-refresh` (P4) | open = one thread + one report request, focus, foreground, background (nothing), pull spinner, after send, reopen from tracking (catch-up, not page 1), shared request for simultaneous triggers, network failure + recovery, unexpected body, report closed meanwhile, no refresh after leaving, no interval (source scan + runtime spy) |
+| `chat-flow` (P5) | tracking → chat → reply on return (ar), English, SOS sent → chat (no banner), send → catch-up, 4001, closed read-only, pages with an overlapping older page (no duplicates, order, rows stay, later catch-up from the newest id), 409, 429 then send once, network loss + recovery, 500 uncertain + deliberate resend, stored-after-drop (no duplicate), lifecycle chain (back to chat, background, pull, after send) |
+| `chat-privacy` (P5) | operator name in unexpected fields never shown or read (D-20), send body `{ message }` only, no message text in console or AsyncStorage/SecureStore |
+| `chat-flow.prism` (P5, opt-in `PRISM_URL`) | GET report + page 1 (200), POST 201 + catch-up, pull, 422, 429 (`Retry-After: 0`), 409 = `invalid_state_transition` (S9-G3), 500 uncertain + one catch-up, 404, `after_id` request shape |
+
+Existing suites updated: `chat-entry` (awaits every event; `chat-list` replaces the P2 `chat-ready` marker; the loading test now waits for the report while the thread is pending), `chat-data` (Q3 split into not-stored / stored / older-same-text; waits for TanStack's tick), `chat-errors` (+ `Retry-After: 0`), `chat-i18n` (+ the two keys).
+
+### Gates
+
+| Gate | Result |
+|---|---|
+| All chat suites (`test/chat-*`, Prism ones skipped without `PRISM_URL`) | 175 passed, 9 skipped (11 suites), no act warnings |
+| `chat.prism` + `chat-flow.prism` against Prism `127.0.0.1:4010` (`pnpm mock:api`, started for the run, then stopped) | 24 passed |
+| mobile-citizen full Jest | 709 passed, 78 skipped (56 suites passed, 8 skipped) |
+| mobile-field full Jest | 245 passed, 42 skipped |
+| `@istigaba/i18n` vitest | 8 passed |
+| `tsc --noEmit`: mobile-citizen (`typecheck`, 16 routes), mobile-field, `@istigaba/i18n` | pass |
+| ESLint: apps/mobile-citizen, apps/mobile-field, packages/i18n, packages/ui, packages/mobile-auth | pass (exit 0) |
+| Prettier check: same paths + this file | pass |
+
+- The full mobile-citizen run still logs 12 React `act(...)` warnings, all in older non-chat suites (`attachments` 9, `home` 2, `my-reports` 1). Out of S9 scope; not changed.
+- Running one Jest file alone keeps the process alive for TanStack's 5-minute cache GC timer ("Jest did not exit"); multi-file runs force-exit their workers. Pre-existing; local runs used `--forceExit`.
+
+### S9 readiness (local / real)
+
+| Item | Local (Jest + Prism) | Real API |
+|---|---|---|
+| Read the chat, order, day separators, times, sides | Done | Not verified (no chat backend, S9-G1) |
+| `after_id` catch-up on open / focus / foreground / pull / after send, no timer | Done | Not verified (S9-G4 paging semantics open) |
+| Send, 4000 limit, spaces only | Done | Not verified (S9-G5 counting unit) |
+| 409 `report_closed` → read-only | Done (Jest; Prism cannot produce it, S9-G3) | Not verified |
+| 429 cooldown (`Retry-After`) | Done (Jest; Prism `Retry-After: 0`) | Not verified |
+| Uncertain send without duplicates | Done (text match after the last known id; no Idempotency-Key, S9-G7) | Not verified |
+| Anonymous banner / no operator identity | Done | H1 on the operator side is Track A's |
+| Live delivery (P4-RT) | **Deferred to Track A** (RT-G1..G5, S9-G6) | — |
+
+### Not done / still open
+
+- **Visual check on the emulator (P3/P5 DoD) not done:** the bubbles cannot be shown on a device yet — Laravel has no chat routes (S9-G1) and Prism's generated messages carry another `report_id`, so the defensive filter drops them (S9-G2). Layout follows 12-chat by code (sides, surfaces, header, banner, composer, mirrored send icon); light/dark use semantic tokens only. Needs review on Android ar/en, light/dark once S9-G1 or S9-G2 lands; also iOS keyboard offset under the header (same `KeyboardAvoidingView` pattern as `Screen`).
+- Real API checklist (plan §11) unchanged; S9-G1..G8 and RT-G1..G5 unchanged. P4-RT stays deferred to Track A.
+- Plan status line updated (P3–P5 done locally). No other plan change.
+- Nothing committed, pushed or merged.

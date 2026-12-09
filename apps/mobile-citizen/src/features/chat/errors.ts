@@ -3,7 +3,8 @@
 // the 422 message for the `message` field, as the other forms do.
 //
 // - closed: 409 `report_closed` (D-18). The composer is disabled; the chat stays readable.
-// - rate_limited: 429. The wait comes only from `Retry-After` (NFR-011); without it, none is guessed.
+// - rate_limited: 429. The wait comes only from `Retry-After` (NFR-011); without it (or 0), none is
+//   guessed.
 // - validation: 422, or the local schema refused the text before any request.
 // - not_found / forbidden: 404 (not the caller's report) / 403.
 // - uncertain: no connection (status 0) or 5xx. The message may have been stored, so the client
@@ -64,7 +65,9 @@ export function toChatSendError(error: unknown): ChatSendFailure {
     const seconds = apiError.retryAfterSeconds;
     return failure(
       'rate_limited',
-      seconds === undefined
+      // `Retry-After: 0` (the contract's example) names no wait either: "retry in 0 seconds" says
+      // nothing, so the plain message is shown.
+      seconds === undefined || seconds <= 0
         ? { key: 'errors:rate_limited' }
         : { key: 'mobile:errors.rateLimitedRetry', params: { seconds } },
       { retryAfterSeconds: seconds },

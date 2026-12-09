@@ -39,6 +39,9 @@ const CHAT_KEYS = [
   'invalidLink',
   'closed',
   'uncertain',
+  // P3: older page and catch-up failures.
+  'olderError',
+  'refreshError',
 ] as const;
 
 const ar = leaves(resources.ar.mobile.chat as unknown as Tree);

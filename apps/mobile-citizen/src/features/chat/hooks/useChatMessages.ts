@@ -6,9 +6,9 @@
 // - First load: page 1 at CHAT_PAGE_SIZE. If `meta.total` fits on it, that is the whole chat;
 //   otherwise the last page (`ceil(total / size)`) is loaded so the newest messages show first, and
 //   older pages load on request (`loadOlder`, oldest first means earlier pages never change).
-// - Every later fetch (focus, foreground, mount, after a send, `refetch`) only catches up with
-//   `after_id` = the greatest known id, repeating while a full page comes back. Nothing is polled on a
-//   timer (owner Q1, S6 Q4): no `refetchInterval` here.
+// - Every later fetch (mount, screen focus, app foreground, pull to refresh, after a send) only
+//   catches up with `after_id` = the greatest known id, repeating while a full page comes back.
+//   Nothing is polled on a timer (owner Q1, S6 Q4): no `refetchInterval` here.
 // - Messages are merged by `id` (no duplicates, ascending order) into whatever the cache holds at
 //   the end of the fetch, so a message written by a send or an older page loaded meanwhile is kept.
 import { toApiError } from '@istigaba/api-client';
@@ -128,8 +128,22 @@ export function useChatMessages(reportId: string | undefined) {
     }
   }, [client, reportId]);
 
+  /**
+   * Catch up now (P4 triggers: screen focus, pull to refresh). A fetch already running is reused
+   * (`cancelRefetch: false`), so focus + foreground + pull at once send one request. Never throws: a
+   * failure stays on the query and the messages already shown are kept.
+   */
+  const { refetch } = query;
+  const refresh = useCallback(async () => {
+    if (!reportId) return;
+    await refetch({ cancelRefetch: false });
+  }, [refetch, reportId]);
+
   return {
     query,
+    refresh,
+    /** A catch-up failed while messages are shown: a non-blocking notice, the list stays. */
+    refreshFailed: query.isError && query.data !== undefined,
     messages: query.data?.messages ?? [],
     isNotFound: isChatNotFound(query.error),
     hasOlder: (query.data?.oldestPage ?? 1) > 1,
