@@ -1051,7 +1051,7 @@ export interface paths {
         };
         /**
          * [FR-011, FR-012, FR-038] List my notifications
-         * @description In-app notification centre (status updates, assignment, closure, geographic alerts). Delivery in real time is through the `notification.created` event; this endpoint is the source of truth and supports reconnection.
+         * @description In-app notification centre (status updates, assignment, closure, geographic alerts). Delivery in real time is through the `notification.created` event; this endpoint is the source of truth and supports reconnection. Newest first. `meta.unread_count` is always present: the caller's unread notifications, independent of the filters. `title` and `body` are returned as stored, in Arabic (S6-D9).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1079,7 +1079,9 @@ export interface paths {
         put?: never;
         /**
          * [FR-011] Mark all my notifications as read
-         * @description **Authorization**
+         * @description Returns 204 also when nothing was unread.
+         *
+         *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: Citizen, Dispatcher, Field Unit Representative, System Administrator.
          *     - Ownership: Own notifications only.
@@ -1103,7 +1105,9 @@ export interface paths {
         put?: never;
         /**
          * [FR-011] Mark a notification as read
-         * @description **Authorization**
+         * @description Idempotent: an already read notification also returns 204.
+         *
+         *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: Citizen, Dispatcher, Field Unit Representative, System Administrator.
          *     - Ownership: Own notifications only; otherwise 404.
@@ -1166,7 +1170,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-007, FR-008, FR-009] Create a manual report
-         * @description Creates a report with `source = manual`, `current_status = received`, `reporter_id` = caller, plus the first `report_timeline` row (changed_by null = system). The report type must not be the SOS type (422 `sos_type_not_allowed`, D-25). `is_anonymous = true` hides identity from operators and field units only; the caller still tracks and chats about the report. Attachments (images, video, short voice note) are stored as `report_attachments`; the manual voice note is a normal attachment and is NOT subject to the AI-voice deletion rule. The report and its first timeline row are created in one transaction and the internal `report.created` event is emitted after commit. Broadcasting starts in S6. Clients must not automatically replay this POST. If the outcome is uncertain, check My Reports before submitting again (S3 manual reporting exception to D-10).
+         * @description Creates a report with `source = manual`, `current_status = received`, `reporter_id` = caller, plus the first `report_timeline` row (changed_by null = system). The report type must not be the SOS type (422 `sos_type_not_allowed`, D-25). `is_anonymous = true` hides identity from operators and field units only; the caller still tracks and chats about the report. Attachments (images, video, short voice note) are stored as `report_attachments`; the manual voice note is a normal attachment and is NOT subject to the AI-voice deletion rule. The report and its first timeline row are created in one transaction and the `report.created` event is broadcast to `private-operations` after commit (REALTIME_EVENTS §3.1). Clients must not automatically replay this POST. If the outcome is uncertain, check My Reports before submitting again (S3 manual reporting exception to D-10).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1492,7 +1496,7 @@ export interface paths {
         head?: never;
         /**
          * [FR-024] Edit report data
-         * @description Edits operational fields only. The old and new values (excluding any identity field) are written to `audit_logs` (action `report.edit`). Not allowed on closed reports (409).
+         * @description Edits operational fields only. Only fields whose value changes are written; the old and new values of those fields (no identity field is editable) are written to one `audit_logs` row (action `report.edit`). A request that changes nothing returns 200 without an audit row or event. Setting `severity` or `report_type_id` recalculates `priority_score` from the approved priority table (S6-D3; a type without a table row leaves the report unclassified, `priority_score = null`). A change to a map-visible field emits `report.status_changed` to operations. Not allowed on closed reports (409 `report_closed`, D-28).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1669,7 +1673,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-028, FR-038] Close a report
-         * @description Allowed from any non-closed state with a mandatory `close_reason`. Sets `closed_by`, `closed_at`, status `closed`, inserts a timeline row, writes audit (`report.close`), emits events and sends the reporter a `closure` notification. Closing before `mission_completed` while an assignment is active also cancels that assignment (D-03, pending approval). Closing an already closed report returns 409.
+         * @description Allowed from any non-closed state with a mandatory `close_reason`. Sets `closed_by`, `closed_at`, status `closed`, inserts a timeline row, writes audit (`report.close`), emits events and sends the reporter a `closure` notification. The closure notification body is the `close_reason` (D-26). Closing before `mission_completed` while an assignment is active also cancels that assignment (D-03, implemented with assignments in S7). Closing an already closed report returns 409 `report_already_closed`.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1725,7 +1729,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-023] Start reviewing a report (received -> under_review)
-         * @description Explicit transition `received` -> `under_review`. If already `under_review` it returns 200 unchanged (idempotent). Any other state is 409. Inserts a `report_timeline` row and emits `report.status_changed`; the reporter is notified (`status_update`).
+         * @description Explicit transition `received` -> `under_review`. If already `under_review` it returns 200 unchanged (idempotent: no timeline row, notification or event). Any other state is 409 `invalid_state_transition`. Inserts a `report_timeline` row and emits `report.status_changed`; the reporter is notified (`status_update`).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -2154,6 +2158,7 @@ export interface components {
         };
         CreateManualReportRequest: {
             report_type_id: number;
+            /** @description Trimmed; at most 4000 characters (code points, S6-D2). */
             description: string;
             location?: components["schemas"]["GeoPoint"];
             location_text?: string;
@@ -2163,6 +2168,7 @@ export interface components {
         /** @description Multipart body limit is 252 MiB (264241152 bytes), including form fields, part headers and boundaries. Above the body limit, return 413 payload_too_large. At most five attachments are accepted, independently of category mix. Validate the actual format. Image cap is 10 MiB for input and output, video cap is 50 MiB and audio cap is 5 MiB. Audio playable duration is at most 60 seconds without rounding. Reject unsupported, animated or corrupt image input. Strip image EXIF/GPS, correct orientation and preserve dimensions without resizing or reducing image quality. File validation errors are 422 under attachments or attachments.N. */
         CreateManualReportMultipartRequest: {
             report_type_id: number;
+            /** @description Trimmed; at most 4000 characters (code points, S6-D2). */
             description: string;
             "location[latitude]"?: components["schemas"]["GeoPoint"]["latitude"];
             "location[longitude]"?: components["schemas"]["GeoPoint"]["longitude"];
@@ -2352,15 +2358,19 @@ export interface components {
          *     `source`, `current_status`) are not editable here. Closed reports cannot be edited (D-28).
          */
         UpdateReportRequest: {
+            /** @description Must be an existing type other than the SOS type (422 `sos_type_not_allowed`, D-25). */
             report_type_id?: number;
+            /** @description Trimmed; at most 4000 characters (S6-D2). An empty string clears the description. */
             description?: string;
             location?: components["schemas"]["GeoPoint"];
+            /** @description Trimmed. An empty string clears it. */
             location_text?: string;
             severity?: components["schemas"]["SeverityLevel"];
+            /** @description Trimmed. An empty string clears it. */
             administrative_area?: string;
         };
         CloseReportRequest: {
-            /** @description Mandatory (for example false report; duplicate; cancelled; resolved). Whitespace-only is rejected. */
+            /** @description Mandatory (for example false report; duplicate; cancelled; resolved). Trimmed; whitespace-only is rejected; at most 1000 characters (code points). Shown to the reporter in the closure notification and on their report (D-26). */
             close_reason: string;
         };
         FieldUnit: {
