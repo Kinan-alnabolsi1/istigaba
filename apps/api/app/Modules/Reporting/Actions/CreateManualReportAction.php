@@ -7,6 +7,7 @@ use App\Modules\Reporting\DTOs\CitizenReportData;
 use App\Modules\Reporting\DTOs\ManualReportData;
 use App\Modules\Reporting\DTOs\PreparedAttachmentData;
 use App\Modules\Reporting\DTOs\ReportTypeData;
+use App\Modules\Reporting\DTOs\TimelineEntryData;
 use App\Modules\Reporting\Enums\SeededReportType;
 use App\Modules\Reporting\Events\ReportCreated;
 use App\Modules\Reporting\Exceptions\InvalidReportMedia;
@@ -81,7 +82,7 @@ final class CreateManualReportAction
                     location: $location,
                     locationText: $data->locationText,
                     createdAt: $report->created_at,
-                    changedAt: $timeline->changed_at,
+                    timeline: [new TimelineEntryData($timeline->status, $timeline->changed_at)],
                     attachments: $attachments,
                 );
             });

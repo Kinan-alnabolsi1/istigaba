@@ -3,6 +3,9 @@
 // Merged over the framework's English validation messages: only the API's own additions. The
 // attribute names are needed because the fallback locale is Arabic.
 return [
+    'unsupported_filter' => 'This filter is not supported.',
+    'status_empty' => 'Status cannot be empty.',
+    'status_unknown' => 'Unknown report status.',
     'unknown_field' => 'The :attribute field is not allowed.',
     'empty_body' => 'Send at least one field.',
     'field_unit_required' => 'A field unit is required for the Field Unit Representative role.',
@@ -30,6 +33,11 @@ return [
         'location_text' => 'location description',
         'is_anonymous' => 'anonymity',
         'attachments' => 'attachments',
+        'status' => 'status',
+        'source' => 'source',
+        'sort' => 'sort',
+        'page' => 'page',
+        'per_page' => 'page size',
         'attachments.*' => 'attachment',
         'permission_ids' => 'permissions',
         'permission_ids.*' => 'permission',

@@ -2,6 +2,7 @@
 
 use App\Modules\Reporting\Http\Controllers\ManualReportController;
 use App\Modules\Reporting\Http\Controllers\MyReportAttachmentController;
+use App\Modules\Reporting\Http\Controllers\MyReportsController;
 use App\Modules\Reporting\Http\Controllers\ReportTypeController;
 use App\Support\Http\AttachmentDownload;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +13,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/me/reports', [ManualReportController::class, 'store'])
     ->middleware(['auth:api', 'role:Citizen', 'throttle:manual-report']);
+
+// FR-010: own reports only (owner scope inside the query).
+Route::middleware(['auth:api', 'role:Citizen', 'throttle:authenticated'])->group(function (): void {
+    Route::get('/me/reports', [MyReportsController::class, 'index']);
+    Route::get('/me/reports/{reportId}', [MyReportsController::class, 'show']);
+});
 
 // S3 A05: the Bearer JWT is checked before the 5-minute signature (signed:relative).
 Route::get('/me/reports/{reportId}/attachments/{attachmentId}', [MyReportAttachmentController::class, 'show'])

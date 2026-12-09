@@ -5,7 +5,12 @@ namespace App\Modules\Reporting\Models;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
-/** @property CarbonImmutable $changed_at */
+/**
+ * @property int $id
+ * @property string $report_id
+ * @property string $status
+ * @property CarbonImmutable $changed_at
+ */
 final class ReportTimeline extends Model
 {
     public $timestamps = false;

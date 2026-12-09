@@ -4,11 +4,12 @@ namespace App\Modules\Reporting\Http\Resources;
 
 use App\Modules\Reporting\DTOs\AttachmentData;
 use App\Modules\Reporting\DTOs\CitizenReportData;
+use App\Modules\Reporting\DTOs\TimelineEntryData;
 use App\Support\Http\AttachmentDownload;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @property CitizenReportData $resource */
+/** Contract `CitizenReport` (FR-007, FR-010). Owner view: no priority, assignment, staff or notes. */
 final class CitizenReportResource extends JsonResource
 {
     public function __construct(CitizenReportData $resource)
@@ -19,6 +20,7 @@ final class CitizenReportResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        /** @var CitizenReportData $report */
         $report = $this->resource;
 
         return [
@@ -30,9 +32,14 @@ final class CitizenReportResource extends JsonResource
             'description' => $report->description,
             'location' => $report->location,
             'location_text' => $report->locationText,
-            'severity' => null,
+            'severity' => $report->severity,
             'created_at' => $report->createdAt->toISOString(),
-            'timeline' => [['status' => $report->status, 'changed_at' => $report->changedAt->toISOString()]],
+            ...($report->updatedAt === null ? [] : ['updated_at' => $report->updatedAt->toISOString()]),
+            ...($report->status === 'closed' ? ['close_reason' => $report->closeReason, 'closed_at' => $report->closedAt?->toISOString()] : []),
+            'timeline' => array_map(static fn (TimelineEntryData $t): array => [
+                'status' => $t->status,
+                'changed_at' => $t->changedAt->toISOString(),
+            ], $report->timeline),
             'attachments' => array_map(static fn (AttachmentData $a): array => [
                 'id' => $a->id,
                 'file_type' => $a->fileType,
