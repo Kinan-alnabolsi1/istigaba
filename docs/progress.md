@@ -697,3 +697,21 @@ Real Laravel (local dev DB) with a dispatcher signed in by the owner, at 1440 ×
 ## Next
 - Track B: B01–B03.
 - S4 (identity reveal and the complete report privacy suite): write `docs/plans/S4.md` for approval.
+
+## S3 Web Ops design audit and map rework (2026-12-09)
+
+Owner request: close the visual gap to designs 02–05 (map, markers, details), basemap muted and theme-aware, no CSS filters, G-06 unchanged. Verified on real Laravel with the owner's dispatcher session at 1440 × 900 in Arabic RTL light, Arabic RTL dark and English LTR dark.
+
+**Differences found:** colourful OSM basemap, light in dark mode; plain grey circles for every report and plain squares for units (no category icon, reports and units easy to confuse); plain-text popup; map not filling the height; detail page without map preview, header bar, assignment card or design timeline; attachments as rows; doubled card padding; severity pill with an extra icon.
+
+**Changes:**
+- Basemap: CARTO now answers every keyless tile with "API KEY REQUIRED", so with the owner's approval local development uses **Esri World Light Gray / Dark Gray Canvas** with their label layers (no key, credited on the map), swapped on theme change. `VITE_MAP_TILE_URL(_DARK)` still overrides per deployment; G-06 unchanged. CSP `img-src` allows only the tile host.
+- Shared map layer `apps/web-ops/src/components/map/` (`BaseMap`, `MapPreview`, `markerIcons`, `tiles`): one implementation for the live map and the details preview; re-measures on resize (fixed blank tile areas).
+- Markers per DESIGN_TOKENS §10.2/§10.3: report = circle, icon = category (flame, car, shield, heart-pulse, siren), fill = severity (neutral grey when not classified), critical halo, selection = separate outline ring; unit = rounded square with a car icon, fill = availability. Every marker has an `aria-label`; selection updates `aria-pressed` in place.
+- Live map: map beside the queue filling the viewport, opens fitted to reports and units, independent Reports/Units toggles, design popup card (type, severity, status, waiting, reporter or anonymous badge, place and coordinates, Open report), map and queue share one selection.
+- Report details: design header bar (type, reference, severity, status, then category · suggested authority · source · created · priority · waiting), Incident and location card with labelled rows and map preview, attachment tiles with image preview, reporter card with avatar, assignment card (unassigned state and suggested authority from the real type catalog), timeline rail with dots, role and name.
+- Shared: severity pill text-only like the designs; Leaflet popup, zoom and attribution styled from tokens in both themes.
+
+**Checks:** Web Ops Vitest 25 passed (new `map-markers.test.ts`), typecheck, lint, Prettier and build clean.
+
+**Remaining differences:** actions, assignment details, AI data and chat (S6/S7/S8/S9); live indicator, notification bell and sidebar count (S6); Field units, Geographic alerts and Statistics screens (S7/S10/S11); markers stay grey until reports get a severity (S5/S6); popup has no nearest-unit line (S7).
