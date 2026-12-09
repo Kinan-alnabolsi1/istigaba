@@ -673,6 +673,33 @@ export const ar = {
         manualLink: 'كتابة بلاغ يدوي',
       },
     },
+    // S9 (docs/plans/S9-mobile.md): citizen chat with the operations room (FR-025). Copy from
+    // design 12 and the entry buttons on designs 05/07. Loading, empty, error, not-found, invalid
+    // link, closed, uncertain send, counter and "new messages" have no design (needs review).
+    chat: {
+      open: 'محادثة غرفة العمليات',
+      title: 'غرفة العمليات',
+      typeReport: 'بلاغ {{type}}',
+      anonymityBanner: 'هويتك مخفية في هذا البلاغ. تظهر لغرفة العمليات كـ «مبلّغ مجهول».',
+      today: 'اليوم',
+      yesterday: 'أمس',
+      placeholder: 'اكتب رسالتك',
+      send: 'إرسال الرسالة',
+      sending: 'جارٍ إرسال الرسالة…',
+      fromOperations: 'غرفة العمليات، {{time}}: {{message}}',
+      fromYou: 'أنت، {{time}}: {{message}}',
+      counter: '{{count}} من {{max}}',
+      newMessages: 'رسائل جديدة',
+      loading: 'جارٍ تحميل المحادثة…',
+      loadingOlder: 'جارٍ تحميل الرسائل الأقدم…',
+      empty: 'لا رسائل بعد. اكتب رسالتك لغرفة العمليات.',
+      loadError: 'تعذّر تحميل المحادثة.',
+      retry: 'إعادة المحاولة',
+      notFound: 'هذا البلاغ غير موجود.',
+      invalidLink: 'لا يمكن فتح هذه المحادثة.',
+      closed: 'هذا البلاغ مغلق. يمكنك قراءة المحادثة فقط.',
+      uncertain: 'لم نتأكد من وصول رسالتك. راجع المحادثة قبل إرسالها مرة أخرى.',
+    },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).
   // Keys above that the mobile apps read are never changed for web needs; web copy lives here.

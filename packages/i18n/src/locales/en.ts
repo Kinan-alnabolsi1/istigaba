@@ -698,6 +698,35 @@ export const en = {
         manualLink: 'Write a manual report',
       },
     },
+    // S9 (docs/plans/S9-mobile.md): citizen chat with the operations room (FR-025). Copy from
+    // design 12 and the entry buttons on designs 05/07. Loading, empty, error, not-found, invalid
+    // link, closed, uncertain send, counter and "new messages" have no design (needs review).
+    chat: {
+      open: 'Chat with the operations room',
+      title: 'Operations room',
+      typeReport: '{{type}} report',
+      anonymityBanner:
+        'Your identity is hidden on this report. The operations room sees you as “Anonymous Reporter”.',
+      today: 'Today',
+      yesterday: 'Yesterday',
+      placeholder: 'Write a message',
+      send: 'Send message',
+      sending: 'Sending the message…',
+      fromOperations: 'Operations room, {{time}}: {{message}}',
+      fromYou: 'You, {{time}}: {{message}}',
+      counter: '{{count}} of {{max}}',
+      newMessages: 'New messages',
+      loading: 'Loading the chat…',
+      loadingOlder: 'Loading older messages…',
+      empty: 'No messages yet. Write to the operations room.',
+      loadError: 'The chat could not be loaded.',
+      retry: 'Try again',
+      notFound: 'This report was not found.',
+      invalidLink: 'This chat cannot be opened.',
+      closed: 'This report is closed. You can only read the chat.',
+      uncertain:
+        'We could not confirm that your message was sent. Check the chat before sending it again.',
+    },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).
   web: {
