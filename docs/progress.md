@@ -501,3 +501,12 @@ Prism with `--errors` returned nine schema-valid HTTP 200 responses covering eve
 - The local Laravel probe returned false for omitted multipart anonymity and `0`, and true for `1`. The actual manual POST and all three Q7 GETs returned 404. The probe preserved the raw query string, and Laravel's normalized `status` retained the last value. End-to-end multipart persistence, query parsing and dates still require implemented routes and real HTTP coverage.
 - Nginx 1.25.2 with the default 8 KiB buffer forwarded raw queries of 4,095, 4,096 and 4,097 bytes unchanged to PHP FastCGI. With a 4 KiB buffer, the full HTTP/1.1 request line exceeded the limit and returned 414. The proposed 4,096-byte raw-query cap requires evidence from the production ingress and PHP-FPM and separate owner approval. Laravel currently renders a generic `PostTooLargeException` as `413 internal_error`. The production upload cap and localized `413 payload_too_large` behavior remain runtime work.
 - Next: share the published revision and have Track B record `/sync-track-a` and reachability. M1 remains open pending its handoff and compatibility evidence.
+
+## S3 status review and Track A agent switch (2026-12-09)
+
+**Docs only. No code, contract or Track B file changed.**
+
+- Reviewed S3 against the plan, `main` and the Codex worktrees. A01, A02 and M1 are done on `main` (Track B recorded its A02 sync in `48622ee`). A03 is implemented and tested but only on the unpublished branch `codex/s3-a03-a04-release-candidate` (`be4f892`). A04 is open and has grown beyond D-23/D-24, including an uncommitted C# Windows FFprobe launcher with no approval record. A05–A16 and B01–B03 have not started.
+- Recorded the findings, the recommended simplification (owner decision pending) and the remaining task order in [S3 §0](plans/S3.md#0-status-review-2026-12-09). Marked A02 and M1 done and removed the agent names from the ownership tables.
+- Track A is back on Claude Code. `CLAUDE.md` §12.6, `AGENTS.md`, `docs/engineering/TRACK_SYNC.md` and the [track-sync plan](plans/track-sync.md#track-a-returns-to-claude-code-2026-12-09) keep Codex usable on Track A and make the repository the handoff between agents.
+- Next: owner decision on the simplification, then publish A03 after a fresh full Pest run.

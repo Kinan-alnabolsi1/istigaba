@@ -72,3 +72,12 @@ The migration diff is limited to `AGENTS.md`, this plan, and `docs/engineering/T
 - **Root-level Codex startup — PASS.** The owner verified a fresh session started from the repository root.
 - **Independent app-directory startup — PARTIAL PASS, accepted for the initial rollout.** Codex discovered and interpreted `apps/web-admin/CLAUDE.md` in a session started from the repository root. Starting a fresh session directly in `apps/web-admin` remains unverified.
 - **Track B Claude Code runtime — DONE.** The Track B developer confirmed the SessionStart notice, successful `/sync-track-a` completion, and a valid recorded baseline at `9d33d6a`. All executed Track B checks passed. Integration tests requiring an unavailable Prism mock or real API target were skipped. [Track B rollout evidence](../engineering/TRACK_SYNC.md#track-b-rollout-evidence)
+
+## Track A returns to Claude Code (2026-12-09)
+
+The owner moved Track A back to Claude Code. Codex stays available for Track A through `AGENTS.md`.
+
+- `CLAUDE.md` §12.6 records that both tracks use Claude Code, that Codex may work on Track A, and that agent state lives in the repository (slice plan, `docs/progress.md`, `main`), never only in a private branch, worktree or stash.
+- `AGENTS.md` now states the primary agent, points Codex to the slice plan's status section, and requires it to ask before adding a dependency or toolchain and to record its state before ending a session.
+- `docs/engineering/TRACK_SYNC.md` describes Track A startup for both agents.
+- The Codex S3 A03/A04 work found on branch `codex/s3-a03-a04-release-candidate`, the `s3-a04-windows-launcher` worktree and the stash is listed in [S3 §0](S3.md#0-status-review-2026-12-09). Nothing was deleted.

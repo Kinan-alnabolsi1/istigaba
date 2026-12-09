@@ -16,11 +16,16 @@ every diff by hand. Ownership rules are in root `CLAUDE.md` §12. This document 
 | Integration | `.claude/commands/sync-track-a.md` (`/sync-track-a`) | A writes, B runs | Analyses the changes and updates **Track B files only** |
 | Environments | `docs/engineering/API_ENVIRONMENTS.md` | A | Prism mock vs real Laravel API |
 
-## Track A: start a Codex session
+## Track A: start a session
 
-Start in the primary checkout on `main`. The root `AGENTS.md` directs Codex to `CLAUDE.md`, the clone's `CLAUDE.local.md`, and the rules for each app in scope. Confirm Track A and read the approved plan and Track A progress log before implementation. Use the same plan approval, testing, Git, and handoff requirements below.
+Track A uses Claude Code (since 2026-12-09). Codex is a supported alternative for Track A.
 
-Use `pnpm sync:status` to inspect relevant changes without updating the sync marker. Track B continues to use Claude Code's SessionStart notice and `/sync-track-a`.
+- **Claude Code:** start in the primary checkout on `main`. Claude Code loads `CLAUDE.md`, `CLAUDE.local.md` and the nested app rules itself.
+- **Codex:** the root `AGENTS.md` directs Codex to the same files.
+
+With either agent, confirm Track A and read the slice plan's status section and the Track A progress log before implementation. Check for unpublished `codex/*` or `claude/*` branches and stash entries (`CLAUDE.md` §12.6). Use the same plan approval, testing, Git, and handoff requirements below. The plan and `docs/progress.md` are the handoff between agents.
+
+Use `pnpm sync:status` to inspect relevant changes without updating the sync marker. The SessionStart notice stays silent on Track A. Track B uses Claude Code's SessionStart notice and `/sync-track-a`.
 
 ## Track A: every time a contract or shared package changes
 
