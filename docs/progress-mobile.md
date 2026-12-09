@@ -2722,3 +2722,43 @@ Existing suites updated: `chat-entry` (awaits every event; `chat-list` replaces 
 - Real API checklist (plan §11) unchanged; S9-G1..G8 and RT-G1..G5 unchanged. P4-RT stays deferred to Track A.
 - Plan status line updated (P3–P5 done locally). No other plan change.
 - Nothing committed, pushed or merged.
+
+## 2026-12-10 — Track A S5 sync (FR-006, FR-009, FR-010, NFR-011, D-10, D-11) — Jest + real Laravel
+
+Sync baseline `564f53d` → HEAD `837e310` (up to date with `origin/main`, tree clean at start). Track A commits: `1a75e92`, `5471993`, `818cf3d`, `9470bd5` (S5 plan, SOS idempotency docs, close-out); `972acee` is our own i18n commit.
+
+### Track A changes received
+- `openapi.yaml` `createSosReport`: idempotency rules in the description (keys per user, 24 h; missing/non-UUID key → 400 `malformed_request`; body validated on every call, replay → 200 with the original report and the new body ignored; replay returns the current state; concurrent same-key → wait or 500 then replay; only successes remembered; replays not counted toward 3/min, 10/h); examples for 201 (with/without location), 200 replay, 422 `anonymous_sos_not_allowed` / `validation_failed`, and `PublicSettings` `{ sos_cancel_timeout_seconds: 5 }`. 422 now uses `ValidationError` inline (same shape as before).
+- `packages/api-types` regenerated: doc comments only, no TypeScript shape change.
+- Contract Notes: S5 section; catalog row `anonymous_sos_not_allowed` → "yes (S5)". No `packages/api-client`, `packages/config` or `mobile.*` i18n change.
+
+### Review against mobile code (no app change needed)
+- `sosApi.create` sends only `{ location }` with the attempt's UUID key; `useSosFlow` keeps one key per attempt and retries with the same key and body after offline / 5xx / 429 — matches "only successes are remembered" and the concurrent-500 rule.
+- `classifySosError`: 400 `malformed_request`, 401, 403, 422 (`anonymous_sos_not_allowed`, `validation_failed`) are final with `errors:<code>`; 429 uses `Retry-After`; unknown codes → `errors:unknown_error`. Both codes are in `API_ERROR_CODES` and i18n.
+- Mobile-field: no S5 surface. No Prism mock exists in app code: Prism vs real is chosen only by `start:mock` / `start:api` (`.env` untouched).
+
+### Added
+- `apps/mobile-citizen/test/real-api.sos.test.ts` (opt-in, skipped without `REAL_API_URL`): 422 anonymous (even `false`), 422 invalid latitude, 400 missing key, 429 with `Retry-After` (waits out the minute), a key rejected earlier then creates the SOS (sos/critical/not anonymous/received, one timeline row), replay with another body → same report and location kept, 4 replays then a new SOS still 201, ownership via `/me/reports` + detail, and no `location` on the list row (S5-G3). Run against real Laravel: **8/8 passed** (see Real API run).
+
+### S5-G3
+Still open in the contract: `CitizenReportSummary` has no `location`/`has_location` (Track A note: "stays open, as Track B chose S5 Q4 (a)"). App behaviour per Q4 (a) is in place and tested (`sos-report-display.test.tsx`): list row and home active card show no location line; tracking and sent screens show "Location attached / No location" from `CitizenReport.location`. Closing it needs an owner-approved contract field from Track A.
+
+### Gates
+| Gate | Result |
+|---|---|
+| mobile-citizen Jest | 709 passed, 86 skipped (56 suites passed, 9 skipped) |
+| mobile-field Jest | 245 passed, 42 skipped |
+| `@istigaba/mobile-auth` vitest | 64 passed, 16 skipped |
+| `@istigaba/i18n` vitest | 8 passed |
+| `typecheck`: mobile-citizen, mobile-field, `@istigaba/ui`, `@istigaba/mobile-auth` | pass |
+| ESLint + Prettier check: Track B paths | pass |
+
+| `real-api.sos.test.ts` against Laravel `127.0.0.1:8000` | **8 passed** (76.6 s) |
+
+### Real API run
+- Dev DB `istigaba`: all migrations had run; seed data present (13 report types incl. `SOS عام`, 3 system settings, 4 roles), so no `migrate --seed` was needed.
+- Laravel served from `apps/api/public` with **Herd PHP 8.4.28** (`php -S 127.0.0.1:8000`, same flags as the `api (dev DB)` launch entry; the PATH `php` is XAMPP 8.2.12 and fails the platform check). `GET /health` → 200.
+- `REAL_API_URL=http://127.0.0.1:8000/api/v1 pnpm --filter mobile-citizen exec jest test/real-api.sos.test.ts` → 1 suite, **8 passed**. Confirms on the real backend: 422 `anonymous_sos_not_allowed` (also for `false`), 422 `validation_failed` on `location.latitude`, 400 `malformed_request` without a key, 429 `rate_limited` with `Retry-After` (400/422 count toward the limit), key reuse after a 4xx, 200 replay with the original report and location, replays not counted, ownership in `/me/reports`, and no `location` on `CitizenReportSummary` (S5-G3 still open).
+- Laravel stopped right after the run (port 8000 free). One new citizen was registered in the dev DB by the test.
+
+- Sync baseline marked at `837e310` (`pnpm sync:mark`).
