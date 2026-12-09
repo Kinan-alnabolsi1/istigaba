@@ -1,5 +1,6 @@
 // S5 P3 (T6): the "SOS sent" screen (design 07). It reads the report the send just cached, so it
-// makes no request of its own. The map (D3) and the chat button (S9) stay hidden; without a point,
+// makes no request of its own. The map (D3) stays hidden; the chat button arrived in S9 P2 (see
+// chat-entry.test.tsx). Without a point,
 // it says the request went without a location (no design, needs review).
 import { resources } from '@istigaba/i18n';
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -134,11 +135,15 @@ describe('FR-006 SOS sent screen (design 07)', () => {
     expect(screen.getByText(ar.mobile.sos.sent.noLocation)).toBeTruthy();
   });
 
-  it('FR-006 no map and no chat button (D3, S9): the only buttons are back and track', async () => {
+  it('FR-006 FR-025 no map (D3); the buttons are back, chat (S9 P2) and track', async () => {
     await renderSent();
     expect(screen.queryByTestId('sos-sent-map')).toBeNull();
     const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
-    expect(names).toEqual([ar.mobile.sos.errors.backHome, ar.mobile.sos.sent.track]);
+    expect(names).toEqual([
+      ar.mobile.sos.errors.backHome,
+      ar.mobile.chat.open,
+      ar.mobile.sos.sent.track,
+    ]);
   });
 
   it('FR-006 Track report status opens the tracking screen of this report', async () => {

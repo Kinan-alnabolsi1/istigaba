@@ -27,6 +27,7 @@ export {
   Lock,
   LogOut,
   MapPin,
+  MessageSquare,
   Mic,
   OctagonAlert,
   Pencil,

@@ -2523,3 +2523,56 @@ Q1–Q12 in `docs/plans/S9-mobile.md` §10 (refresh strategy, route, failed-send
 
 - Owner reply: "Approve as recommended". `docs/plans/S9-mobile.md` is **approved**; Q1–Q12 take the recommended answers (plan §10.1): no timed polling (S6 Q4 kept, refetch on open, focus, foreground, pull-to-refresh and after send), route `app/chat/[reportId].tsx`, no automatic send retry and no optimistic pending bubble, trim and block whitespace-only, code-point counting with a counter after 3800, a "new messages" button while reading older messages, chat button also for closed reports, `mobile.chat.typeReport` header label, no 05 re-export, separate `chat` components, actual PDF page mapping, POST on Prism allowed from P0.
 - Implementation not started: P0 begins only when the owner asks for it. S9-G1..G8 and RT-G1..G5 stay open. Nothing committed.
+
+## 2026-12-09 — S9 mobile P0–P2: chat foundation, data layer and entry points (FR-025, FR-009, FR-010, FR-006, NFR-011, NFR-022) — Jest + Prism only (uncommitted)
+
+### Sync
+
+- `git status` clean on `main`; `git fetch`: `main` = `origin/main` = `1c23028` (0 ahead, 0 behind). No new Track A commits, so `/sync-track-a` was not needed. No `codex/*` or `claude/*` branches, empty stash.
+
+### P0 — Foundation
+
+- `src/features/chat/api/chat.api.ts`: `chatApi.list(reportId, { after_id, page, per_page })` and `chatApi.send(reportId, { message })` through `@istigaba/api-client`, types from `@istigaba/api-types` (`ChatMessage`, `SendChatMessageBody`, `ChatPage`, `ListChatMessagesQuery`). The body is `{ message }` only; no Idempotency-Key (none in the contract, S9-G7).
+- `src/features/chat/errors.ts`: `toChatSendError` → `closed` (409 `report_closed`), `rate_limited` (429, `Retry-After` only), `validation` (422 field `message`, or the local schema), `not_found`, `forbidden`, `uncertain` (status 0 / 5xx, Q3), `final` (400, 401, other codes; unknown → `errors:unknown_error`). Messages are shared `errors:*` keys; raw server text never shown.
+- `src/features/chat/schemas/message.schema.ts`: Zod, trimmed, not empty, ≤ 4000 code points (Q4, Q5); counter threshold 3800 exported for P3.
+- `packages/ui/src/icons.ts`: `MessageSquare` (from the installed `lucide-react-native`, no new dependency).
+- `packages/i18n`: new `mobile.chat.*` keys only (ar + en, appended after `mobile.aiDraft`); no existing key changed.
+- Fixtures `test/chat-fixtures.ts` (both roles, two days, 4000 chars, mixed ar/en).
+
+### P1 — Data layer ("Proposed" strategy until S9-G4)
+
+- `thread.ts`: `mergeMessages` (union by `id`, ascending, incoming copy wins, same array when nothing new), `maxId`, `lastPageFor`, `forReport` (drops another report's message).
+- `hooks/useChatMessages.ts`: first load page 1 at 100; if `meta.total` > 100, the last page is loaded instead and `loadOlder()` loads earlier pages (one at a time, in-flight guard). Every later fetch catches up with `after_id` = max id, repeating from the newest id while full pages return (cap 10 requests). Results merge into the cache as it is at the end of the fetch. No `refetchInterval` (Q1). No retry for 400/401/403/404; `isNotFound` for 404.
+- `hooks/useSendChatMessage.ts`: schema check (invalid text sends nothing), `retry: 0`; 201 merges the returned message then catches up; 409 `report_closed` refetches the report; 429 sets `cooldownUntil`; uncertain failures catch up before the mutation settles (Q3).
+- `hooks/useChatReport.ts`: `canSend` false until the report loads and for `closed` only; `is_anonymous` from `getMyReport`.
+
+### P2 — Entry points and route
+
+- `app/chat/[reportId].tsx` (thin route) and `chat/[reportId]` added to the signed-in `Stack.Protected` group in `AuthGate`.
+- `ChatScreen` (P2 shell): checks the id (string + UUID), else "cannot open" with no request; otherwise wires `useChatReport` + `useChatMessages` with loading / not found / load error + retry. The design 12 thread and composer are **not** built (P3).
+- Tracking (05): primary "Chat with the operations room" button with `MessageSquare`, pinned at the bottom (new optional `footer` on `src/components/Screen.tsx`), once the report is loaded, closed reports included (Q7).
+- SOS sent (07): the same button above "Track report status", shown when the route has an id (same rule as the track button). Back still `dismissTo('/')`.
+- `chatHref` not exported (would create a `chat` ↔ `my-reports` import cycle); both screens push the typed route directly (noted in the plan).
+
+### Tests and gates
+
+| Gate | Result |
+|---|---|
+| New suites: `chat-api`, `chat-errors`, `chat-schema`, `chat-i18n`, `chat-thread`, `chat-data`, `chat-entry` | 103 passed |
+| `chat.prism` against Prism on `127.0.0.1:4010` (`PRISM_URL`) | 15 passed (Prism instance was already running; its `sl-violations` header and generated chat values match plan §4) |
+| mobile-citizen full Jest | 636 passed, 58 skipped, 1 failed on the first run → fixed (see below) → `sos-sent-screen` + `my-reports` re-run: 35 passed |
+| mobile-field full Jest | 245 passed, 42 skipped |
+| `tsc --noEmit`: mobile-citizen (with route types, 16 routes), mobile-field, `@istigaba/ui`, `@istigaba/i18n` | pass |
+| `@istigaba/i18n` vitest | 8 passed |
+| ESLint: apps/mobile-citizen, apps/mobile-field, packages/ui, packages/mobile-auth, packages/i18n | pass |
+| Prettier check (same paths + plan) | pass |
+
+- The one failure was the S5 test `sos-sent-screen.test.tsx` "no map and no chat button (D3, S9)", which pinned the S9 deferral. Its button list now expects back, chat, track (map check kept); header comment updated.
+- Two React `act(...)` warnings (one in `chat-data`, one in `chat-entry`) are logged but fail nothing; to be cleaned up with P3 tests.
+
+### Not done / still open
+
+- P3 (design 12 UI), P4 (refresh triggers: focus/foreground/pull), P5 (flows, privacy suite, emulator, Real API) not started.
+- Prism ≠ backend: no chat routes in Laravel (S9-G1). Real API integration not verified. S9-G1..G8 and RT-G1..G5 unchanged.
+- Not visually checked on the emulator (05/07 buttons ar/en, light/dark).
+- S6, S7, S8 status unchanged. Nothing committed, pushed or merged.

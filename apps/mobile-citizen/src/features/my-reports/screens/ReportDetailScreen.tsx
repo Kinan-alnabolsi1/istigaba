@@ -2,8 +2,10 @@
 // attachments as metadata. Own reports only: anything else is 404 "not found".
 // S5: an SOS shows "Location attached" + coordinates or "No location" from `location` (decision 7).
 // A missing or blank address or description is left out, never shown as an empty row.
+// S9 P2: "Chat with the operations room" at the bottom (design 05) once the report is loaded,
+// also for a closed report, where the chat is read-only (owner Q7, D-18).
 import { toFormErrors } from '@istigaba/mobile-auth';
-import { Button, FormMessage, MapPin, Text, useTokens } from '@istigaba/ui';
+import { Button, FormMessage, MapPin, MessageSquare, Text, useTokens } from '@istigaba/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -95,6 +97,8 @@ export function ReportDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const report = useMyReport(id);
   const reference = id ? shortId(id) : undefined;
+  // The chat opens only for a report the caller owns, i.e. once it has loaded.
+  const chatReportId = report.data?.id;
 
   let body;
   if (report.data) {
@@ -146,7 +150,23 @@ export function ReportDetailScreen() {
         }
         onBack={() => router.back()}
       />
-      <Screen header>{body}</Screen>
+      <Screen
+        header
+        footer={
+          chatReportId ? (
+            <Button
+              testID="open-chat"
+              icon={MessageSquare}
+              label={t('mobile:chat.open')}
+              onPress={() =>
+                router.push({ pathname: '/chat/[reportId]', params: { reportId: chatReportId } })
+              }
+            />
+          ) : null
+        }
+      >
+        {body}
+      </Screen>
     </View>
   );
 }

@@ -3,11 +3,12 @@
 //
 // It shows the report the send cached (`CitizenReport` from the response), so it makes no request of
 // its own. From design 07: success mark, title, body, summary card (stored Arabic type name, short id,
-// severity and status badges, time), location card and "Track report status".
-// Hidden on purpose: the map (S3 D3: no MapLibre before an EAS dev build) and the chat button (S9).
+// severity and status badges, time), location card, "Chat with the operations room" (S9 P2) and
+// "Track report status".
+// Hidden on purpose: the map (S3 D3: no MapLibre before an EAS dev build).
 // No place name (no reverse geocoding): coordinates only.
 // Not in the mockups (no design, needs review): the location card when the report has no location.
-import { Button, Check, CircleAlert, MapPin, Text, useTokens } from '@istigaba/ui';
+import { Button, Check, CircleAlert, MapPin, MessageSquare, Text, useTokens } from '@istigaba/ui';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -141,7 +142,15 @@ export function SosSentScreen() {
           )}
         </ScrollView>
         {id ? (
-          <View className="px-4 pb-4">
+          <View className="gap-3 px-4 pb-4">
+            <Button
+              testID="open-chat"
+              icon={MessageSquare}
+              label={t('mobile:chat.open')}
+              onPress={() =>
+                router.push({ pathname: '/chat/[reportId]', params: { reportId: id } })
+              }
+            />
             <Button
               variant="outline"
               label={t('mobile:sos.sent.track')}
