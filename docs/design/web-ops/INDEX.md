@@ -7,10 +7,10 @@ Routes and folders are under `apps/web-ops/src`. "—" means not built yet; the 
 | NN | Slug | Shows | Route / component | Slice |
 |---|---|---|---|---|
 | 01 | `login` | Split login frame: brand hero + sign-in form | `/login` → `features/auth` `LoginPage` (`AuthLayout`, `LoginForm` in `packages/web-ui`) | **S1** |
-| 02 | `live-map-priority-queue` | Console shell (sidebar, user block, top bar) around the live map and the priority queue | Shell: `app/layout/RootLayout` + `AppShell` (**S1**). Content: — (`features/map`, `features/reports`) | **S1** (shell), S3 (read), S6 (live updates) |
-| 03 | `reports-filter-sort` | Reports list with filters and sorting | — (`features/reports`) | S3 |
-| 04 | `report-details-identified` | Report details with an identified reporter | — (`features/reports`) | S3 |
-| 05 | `report-review-anonymous` | Report review for an anonymous reporter (no identity fields, H1) | — (`features/reports`) | S3 (read), S6 (review) |
+| 02 | `live-map-priority-queue` | Console shell (sidebar, user block, top bar) around the live map and the priority queue | Shell: `app/layout/RootLayout` + `AppShell` + `OpsNav` (**S1**, nav **S3**). Content: `/` → `features/map` `LiveMapPage` (`LiveMap`) + `features/reports` `PriorityQueue` | **S1** (shell), S3 (read), S6 (live updates) |
+| 03 | `reports-filter-sort` | Reports list with filters and sorting | `/reports` → `features/reports` `ReportsPage` (`ReportFilters`, `ReportsTable`) | S3 |
+| 04 | `report-details-identified` | Report details with an identified reporter | `/reports/:reportId` → `features/reports` `ReportDetailPage` | S3 |
+| 05 | `report-review-anonymous` | Report review for an anonymous reporter (no identity fields, H1) | `/reports/:reportId` → `features/reports` `ReportDetailPage` (read part) | S3 (read), S6 (review) |
 | 06 | `assign-field-unit` | Assign a report to a field unit | — (`features/dispatch`) | S7 |
 | 07 | `edit-report` | Edit report data | — (`features/reports`) | S6 |
 | 08 | `close-report` | Close report | — (`features/reports`) | S6 (close), S7 (early close, D-03) |

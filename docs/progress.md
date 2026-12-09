@@ -662,3 +662,11 @@ Windows launcher integration requires approval of one native helper with per-req
 - **Real HTTP (local dev DB, `php -S` with 51M/253M/6 upload limits):** JSON and multipart creation, anonymous flag, JPEG stored, owner download 200 `image/jpeg`, no Bearer 401, bracket query 400, repeated status keys filtered.
 - **Not verified:** Web Ops screens in a browser with a real dispatcher session (the Prism mock has no Dispatcher `/me`), Track B B01–B03.
 - **Commit attribution:** from 2026-12-09 commits carry no Claude co-author line (owner request; `CLAUDE.md` §8).
+
+## S3 Web Ops visual check against designs 02–05 (2026-12-09)
+
+Real Laravel (local dev DB) with a dispatcher signed in by the owner, at 1440 × 900, in Arabic RTL dark and English LTR light.
+
+- **Fixed during the check:** the map layer toggle overlapped Leaflet's zoom buttons (zoom moved to the bottom corner); Reports and Units are now two independent toggles, both on, as in p02; the anonymous badge and timeline status pill no longer stretch full width; English user text in RTL (and Arabic in LTR) keeps its own direction; p04/p05 "Incident and location" card with labelled rows, the image-metadata note and the timeline time at the row end; the detail header is start-aligned; the queue title isolates the Arabic type name so English shows "type · place".
+- **Verified:** queue in advisory order with chips, real report and unit markers with localized labels, `status=closed` filter request and empty state, pagination summary, anonymous detail with no identity, identified detail with name and phone, authenticated image preview (200 from the operations download route, Blob), no console errors.
+- **Remaining differences (later slices or data):** no Edit/Close/Assign buttons, assignment card or chat (S6/S7/S9); no "Live · Updated" indicator or notification bell (S6); the detail page has no mini map; priority shows "—" and severity "Unclassified" until a later slice classifies reports; dark mode uses the light OSM tiles because `VITE_MAP_TILE_URL_DARK` is empty; native date inputs follow the browser locale.

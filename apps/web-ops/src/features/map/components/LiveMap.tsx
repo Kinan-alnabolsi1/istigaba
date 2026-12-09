@@ -6,7 +6,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
+import { MapContainer, Marker, Popup, TileLayer, ZoomControl } from 'react-leaflet';
 import { Link } from 'react-router';
 import { useThemeStore } from '../../../stores/theme.store';
 
@@ -46,11 +46,12 @@ export interface LiveMapProps {
 }
 
 export function LiveMap({ points, units, showUnits, selectedId }: LiveMapProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const resolved = useThemeStore((s) => s.resolved);
   const [tilesFailed, setTilesFailed] = useState(false);
-  const [layer, setLayer] = useState<'reports' | 'units'>('reports');
-  const showReports = layer === 'reports' || !showUnits;
+  // Two independent layer toggles, both on by default (design p02).
+  const [layers, setLayers] = useState({ reports: true, units: true });
+  const showReports = layers.reports || !showUnits;
   const center = useMemo<[number, number]>(
     () => (points[0] ? [points[0].location.latitude, points[0].location.longitude] : DAMASCUS),
     [points],
@@ -68,9 +69,9 @@ export function LiveMap({ points, units, showUnits, selectedId }: LiveMapProps) 
             <button
               key={key}
               type="button"
-              aria-pressed={layer === key}
-              onClick={() => setLayer(key)}
-              className={`h-9 rounded px-3 text-sm font-bold ${layer === key ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+              aria-pressed={layers[key]}
+              onClick={() => setLayers((l) => ({ ...l, [key]: !l[key] }))}
+              className={`h-9 rounded px-3 text-sm font-bold ${layers[key] ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
             >
               {t(`web:ops.map.${key}`)}
             </button>
@@ -88,9 +89,12 @@ export function LiveMap({ points, units, showUnits, selectedId }: LiveMapProps) 
       <MapContainer
         center={center}
         zoom={12}
+        zoomControl={false}
         className="h-full w-full"
         aria-label={t('web:ops.map.label')}
       >
+        {/* Zoom sits at the bottom so it never collides with the layer toggle in either direction. */}
+        <ZoomControl position={i18n.dir() === 'rtl' ? 'bottomleft' : 'bottomright'} />
         <TileLayer
           key={resolved}
           url={resolved === 'dark' ? DARK_TILES : LIGHT_TILES}
@@ -120,7 +124,7 @@ export function LiveMap({ points, units, showUnits, selectedId }: LiveMapProps) 
               );
             })
           : null}
-        {showUnits && layer === 'units'
+        {showUnits && layers.units
           ? units
               .filter((u) => u.location)
               .map((u) => {

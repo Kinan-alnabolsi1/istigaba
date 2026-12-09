@@ -45,7 +45,7 @@ export function ReportDetailPage() {
   return (
     <div className="flex flex-col gap-4">
       {back}
-      <Card className="flex flex-wrap items-center gap-3 p-4">
+      <Card className="flex flex-row flex-wrap items-center gap-3 p-4 text-start">
         <h2 className="text-xl font-bold">{r.report_type.name}</h2>
         <span className="text-sm text-muted-foreground">
           {r.report_type.category} ·{' '}
@@ -59,43 +59,45 @@ export function ReportDetailPage() {
       </Card>
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
+          {/* Design p04/p05 "Incident and location": description, then labelled location rows. */}
           <Card>
             <CardHeader>
-              <CardTitle>{t('web:ops.detail.description')}</CardTitle>
+              <CardTitle>{t('web:ops.detail.incident')}</CardTitle>
             </CardHeader>
-            <p className="px-6 pb-6 whitespace-pre-wrap">
-              {r.description ?? t('web:ops.list.none')}
-            </p>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('web:ops.detail.location')}</CardTitle>
-            </CardHeader>
-            <div className="flex flex-col gap-1 px-6 pb-6">
-              {r.location ? (
-                <span className="inline-flex items-center gap-2">
-                  <MapPin className="size-4 text-muted-foreground" aria-hidden />
-                  <bdi dir="ltr">
-                    {r.location.latitude.toFixed(5)}, {r.location.longitude.toFixed(5)}
-                  </bdi>
-                </span>
-              ) : (
-                <span className="text-muted-foreground">{t('web:ops.detail.noLocation')}</span>
-              )}
-              {r.location_text ? (
-                <span>
-                  {t('web:ops.detail.locationText')}: <bdi>{r.location_text}</bdi>
-                </span>
-              ) : null}
-              {r.administrative_area ? <span>{r.administrative_area}</span> : null}
+            <div className="flex flex-col gap-4 px-6 pb-6">
+              <p dir="auto" className="text-start whitespace-pre-wrap">
+                {r.description ?? t('web:ops.list.none')}
+              </p>
+              <dl className="grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-6 gap-y-3 text-sm">
+                <dt className="font-bold">{t('web:ops.detail.locationText')}</dt>
+                <dd>{r.location_text ? <bdi>{r.location_text}</bdi> : t('web:ops.list.none')}</dd>
+                <dt className="font-bold">{t('web:ops.list.area')}</dt>
+                <dd>{r.administrative_area ?? t('web:ops.list.none')}</dd>
+                <dt className="font-bold">{t('web:ops.detail.coordinates')}</dt>
+                <dd>
+                  {r.location ? (
+                    <span className="inline-flex items-center gap-2">
+                      <MapPin className="size-4 text-muted-foreground" aria-hidden />
+                      <bdi dir="ltr">
+                        {r.location.latitude.toFixed(5)}, {r.location.longitude.toFixed(5)}
+                      </bdi>
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">{t('web:ops.detail.noLocation')}</span>
+                  )}
+                </dd>
+              </dl>
             </div>
           </Card>
           <Card>
             <CardHeader>
               <CardTitle>{t('web:ops.detail.attachments')}</CardTitle>
             </CardHeader>
-            <div className="px-6 pb-6">
+            <div className="flex flex-col gap-3 px-6 pb-6">
               <AttachmentList reportId={r.id} attachments={r.attachments} />
+              {r.attachments.some((a) => a.file_type === 'image') ? (
+                <p className="text-sm text-muted-foreground">{t('web:ops.detail.metadataNote')}</p>
+              ) : null}
             </div>
           </Card>
         </div>
@@ -133,7 +135,9 @@ export function ReportDetailPage() {
               {r.close_reason ? (
                 <>
                   <dt className="text-muted-foreground">{t('web:ops.detail.closeReason')}</dt>
-                  <dd className="whitespace-pre-wrap">{r.close_reason}</dd>
+                  <dd dir="auto" className="text-start whitespace-pre-wrap">
+                    {r.close_reason}
+                  </dd>
                 </>
               ) : null}
             </dl>
@@ -148,9 +152,17 @@ export function ReportDetailPage() {
                   key={`${entry.changed_at}-${index}`}
                   className="flex flex-col gap-1 border-s-2 border-border ps-3"
                 >
-                  <StatusBadge status={entry.status} />
+                  {/* Design p04/p05: status first, time at the end of the row, actor below. */}
+                  <div className="flex items-center justify-between gap-2">
+                    <StatusBadge status={entry.status} />
+                    <time
+                      dateTime={entry.changed_at}
+                      className="text-xs text-muted-foreground tabular-nums"
+                    >
+                      {formatDateTime(entry.changed_at, i18n.language)}
+                    </time>
+                  </div>
                   <span className="text-xs text-muted-foreground">
-                    {formatDateTime(entry.changed_at, i18n.language)} ·{' '}
                     {entry.changed_by ? (
                       <bdi>{entry.changed_by.full_name}</bdi>
                     ) : (
@@ -158,7 +170,9 @@ export function ReportDetailPage() {
                     )}
                   </span>
                   {entry.note ? (
-                    <span className="text-sm whitespace-pre-wrap">{entry.note}</span>
+                    <span dir="auto" className="text-sm whitespace-pre-wrap">
+                      {entry.note}
+                    </span>
                   ) : null}
                 </li>
               ))}

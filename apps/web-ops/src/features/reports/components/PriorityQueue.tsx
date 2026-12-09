@@ -97,7 +97,7 @@ export function PriorityQueue({ reports, total, selectedId, onSelect }: Priority
                   </div>
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-bold">
-                      {report.report_type.name}
+                      <bdi>{report.report_type.name}</bdi>
                       {report.location_text ? (
                         <>
                           {' '}
