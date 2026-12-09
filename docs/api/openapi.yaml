@@ -2966,6 +2966,71 @@ paths:
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
+  /me/reports/{reportId}/attachments/{attachmentId}:
+    get:
+      tags:
+        - Citizen Reporting
+      operationId: downloadMyReportAttachment
+      summary: "[FR-007, FR-010] Download an attachment of my report"
+      description: |-
+        Streams one stored attachment of the report (S3 A05). Clients get this URL only from `download_url` in the report detail. The link is signed and expires after 5 minutes; a Bearer JWT is still required and checked first. An expired or altered signature is 403 `forbidden`: fetch the report detail again for a fresh link. The response is `Cache-Control: private, no-store` with the verified stored content type. No byte ranges.
+
+        **Authorization**
+        - Authentication required (Bearer JWT).
+        - Allowed roles: Citizen. Ownership: the report must belong to the caller and the attachment to the report; otherwise 404.
+        - Enforced on the backend; the frontend is never trusted (NFR-007).
+
+        **Privacy**
+        - The file name is generated from the attachment id. No uploader or storage path is exposed (H1, D-23).
+      x-required-roles:
+        - Citizen
+      x-required-permissions: []
+      x-fr:
+        - FR-007
+        - FR-023
+      x-nfr:
+        - NFR-013
+        - NFR-016
+      x-entities:
+        - reports
+        - report_attachments
+      x-mechanism: endpoint
+      parameters:
+        - $ref: "#/components/parameters/ReportIdPath"
+        - $ref: "#/components/parameters/AttachmentIdPath"
+        - name: expires
+          in: query
+          required: true
+          description: Part of the signed link. Copy it unchanged from download_url.
+          schema:
+            type: integer
+        - name: signature
+          in: query
+          required: true
+          description: Part of the signed link. Copy it unchanged from download_url.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The attachment bytes.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /me/reports/{reportId}/chat-messages:
     get:
       tags:
@@ -3638,6 +3703,72 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /operations/reports/{reportId}/attachments/{attachmentId}:
+    get:
+      tags:
+        - Operations Room
+      operationId: downloadOperationsReportAttachment
+      summary: "[FR-023] Download a report attachment"
+      description: |-
+        Streams one stored attachment of the report (S3 A05). Clients get this URL only from `download_url` in the report detail. The link is signed and expires after 5 minutes; a Bearer JWT is still required and checked first. An expired or altered signature is 403 `forbidden`: fetch the report detail again for a fresh link. The response is `Cache-Control: private, no-store` with the verified stored content type. No byte ranges.
+
+        **Authorization**
+        - Authentication required (Bearer JWT).
+        - Allowed roles: Dispatcher. Required permission codes (checked against ``role_permissions``): ``report.view``. The attachment must belong to the report; otherwise 404.
+        - Enforced on the backend; the frontend is never trusted (NFR-007).
+
+        **Privacy**
+        - The file name is generated from the attachment id. No uploader or storage path is exposed (H1, D-23).
+      x-required-roles:
+        - Dispatcher
+      x-required-permissions:
+        - report.view
+      x-fr:
+        - FR-007
+        - FR-023
+      x-nfr:
+        - NFR-013
+        - NFR-016
+      x-entities:
+        - reports
+        - report_attachments
+      x-mechanism: endpoint
+      parameters:
+        - $ref: "#/components/parameters/ReportIdPath"
+        - $ref: "#/components/parameters/AttachmentIdPath"
+        - name: expires
+          in: query
+          required: true
+          description: Part of the signed link. Copy it unchanged from download_url.
+          schema:
+            type: integer
+        - name: signature
+          in: query
+          required: true
+          description: Part of the signed link. Copy it unchanged from download_url.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The attachment bytes.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
   /operations/reports/{reportId}/assignments:
@@ -4364,6 +4495,13 @@ components:
       schema:
         type: string
         format: uuid
+    AttachmentIdPath:
+      name: attachmentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     AssignmentIdPath:
       name: assignmentId
       in: path
@@ -4950,7 +5088,7 @@ components:
       type: object
       description: |
         Attachment metadata. The internal storage reference (`file_url`) is never returned; `download_url`
-        is a short-lived signed URL. No uploader information is included (ERD has none) so attachments
+        is a signed URL to `downloadMyReportAttachment` or `downloadOperationsReportAttachment` that expires after 5 minutes and still needs the Bearer JWT. No uploader information is included (ERD has none) so attachments
         cannot reveal an anonymous reporter. Servers strip embedded EXIF/GPS metadata from every processed image (D-23).
       required:
         - id

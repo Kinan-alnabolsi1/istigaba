@@ -1235,6 +1235,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/reports/{reportId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [FR-007, FR-010] Download an attachment of my report
+         * @description Streams one stored attachment of the report (S3 A05). Clients get this URL only from `download_url` in the report detail. The link is signed and expires after 5 minutes; a Bearer JWT is still required and checked first. An expired or altered signature is 403 `forbidden`: fetch the report detail again for a fresh link. The response is `Cache-Control: private, no-store` with the verified stored content type. No byte ranges.
+         *
+         *     **Authorization**
+         *     - Authentication required (Bearer JWT).
+         *     - Allowed roles: Citizen. Ownership: the report must belong to the caller and the attachment to the report; otherwise 404.
+         *     - Enforced on the backend; the frontend is never trusted (NFR-007).
+         *
+         *     **Privacy**
+         *     - The file name is generated from the attachment id. No uploader or storage path is exposed (H1, D-23).
+         */
+        get: operations["downloadMyReportAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/reports/{reportId}/chat-messages": {
         parameters: {
             query?: never;
@@ -1463,6 +1491,34 @@ export interface paths {
          *     - Enforced on the backend; the frontend is never trusted (NFR-007).
          */
         patch: operations["updateOperationsReport"];
+        trace?: never;
+    };
+    "/operations/reports/{reportId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [FR-023] Download a report attachment
+         * @description Streams one stored attachment of the report (S3 A05). Clients get this URL only from `download_url` in the report detail. The link is signed and expires after 5 minutes; a Bearer JWT is still required and checked first. An expired or altered signature is 403 `forbidden`: fetch the report detail again for a fresh link. The response is `Cache-Control: private, no-store` with the verified stored content type. No byte ranges.
+         *
+         *     **Authorization**
+         *     - Authentication required (Bearer JWT).
+         *     - Allowed roles: Dispatcher. Required permission codes (checked against ``role_permissions``): ``report.view``. The attachment must belong to the report; otherwise 404.
+         *     - Enforced on the backend; the frontend is never trusted (NFR-007).
+         *
+         *     **Privacy**
+         *     - The file name is generated from the attachment id. No uploader or storage path is exposed (H1, D-23).
+         */
+        get: operations["downloadOperationsReportAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/operations/reports/{reportId}/assignments": {
@@ -1880,7 +1936,7 @@ export interface components {
         };
         /**
          * @description Attachment metadata. The internal storage reference (`file_url`) is never returned; `download_url`
-         *     is a short-lived signed URL. No uploader information is included (ERD has none) so attachments
+         *     is a signed URL to `downloadMyReportAttachment` or `downloadOperationsReportAttachment` that expires after 5 minutes and still needs the Bearer JWT. No uploader information is included (ERD has none) so attachments
          *     cannot reveal an anonymous reporter. Servers strip embedded EXIF/GPS metadata from every processed image (D-23).
          */
         AttachmentOut: {
@@ -2828,6 +2884,7 @@ export interface components {
         /** @description Page size. Maximum value is a proposed default (D-27). */
         PerPageParam: number;
         ReportIdPath: string;
+        AttachmentIdPath: string;
         AssignmentIdPath: string;
         DraftIdPath: string;
         UserIdPath: string;
@@ -4446,6 +4503,39 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    downloadMyReportAttachment: {
+        parameters: {
+            query: {
+                /** @description Part of the signed link. Copy it unchanged from download_url. */
+                expires: number;
+                /** @description Part of the signed link. Copy it unchanged from download_url. */
+                signature: string;
+            };
+            header?: never;
+            path: {
+                reportId: components["parameters"]["ReportIdPath"];
+                attachmentId: components["parameters"]["AttachmentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The attachment bytes. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listMyReportChatMessages: {
         parameters: {
             query?: {
@@ -4853,6 +4943,39 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    downloadOperationsReportAttachment: {
+        parameters: {
+            query: {
+                /** @description Part of the signed link. Copy it unchanged from download_url. */
+                expires: number;
+                /** @description Part of the signed link. Copy it unchanged from download_url. */
+                signature: string;
+            };
+            header?: never;
+            path: {
+                reportId: components["parameters"]["ReportIdPath"];
+                attachmentId: components["parameters"]["AttachmentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The attachment bytes. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -336,3 +336,19 @@ The approved A02 contract, generated types, shared 413 catalog and localization,
 The installed Laravel request helper returned false for a missing multipart anonymity field. The actual manual POST and three Q7 GETs returned 404 because the S3 routes are pending. Raw `QUERY_STRING` preserved duplicate values in the framework probe, and Laravel's normalized query retained the last value. The generic Laravel 413 handler currently renders `internal_error`. The proposed 4,096-byte raw-query cap still requires production ingress/PHP-FPM verification and approval. Verify both anonymity branches, attachment persistence, the localized 413 envelope, and Q7 parsing and date bounds over real HTTP before marking runtime integration complete.
 
 Once the reviewed files are available on `main`, Track B should pull the revision named in the handoff notification, run `/sync-track-a` in Claude Code, and record the revision, compatibility results and device reachability. Track B confirmation is pending.
+
+## S3 A03–A05 — Contract Notes for Track B (2026-12-09)
+
+**Contract change (owner-approved 2026-12-09):** two new GET operations for attachment downloads, `AttachmentIdPath`, and the `AttachmentOut.download_url` description. `packages/api-types` is regenerated in the same commit. Additive only: no existing schema changed.
+
+| Operation | Contract | Backend | Tested | Reachable on Laravel |
+| --- | --- | --- | --- | --- |
+| `createManualReport` (`POST /me/reports`) | Unchanged from A02 | **Done** (A03 JSON, A04 media checks, A05 multipart storage) | Pest: `CreateManualReportTest`, `ManualReportAttachmentsTest` (JSON and multipart, both anonymity values, 6 files → 422 `attachments`, bad file → 422 `attachments.N` in ar/en, rollback leaves no rows or files) | Yes, `/api/v1/me/reports` |
+| `downloadMyReportAttachment` (`GET /me/reports/{reportId}/attachments/{attachmentId}`) | **New.** Citizen owner. Signed link from `download_url`, 5 minutes, Bearer still required | **Done** (A05) | Pest: owner 200 with `Cache-Control: private, no-store`, other citizen 404, no JWT 401, altered or expired link 403 | Yes |
+| `downloadOperationsReportAttachment` (`GET /operations/reports/{reportId}/attachments/{attachmentId}`) | **New.** Dispatcher + `report.view` | **Done** (A05) | Pest: 200, Citizen 403, Dispatcher without `report.view` 403 | Yes |
+
+### What Track B needs to know
+
+- `download_url` is an absolute signed URL. Send it unchanged with the usual Bearer header. On 403 after the link aged out, refetch the report detail for a fresh link. S3 mobile shows attachment metadata only, so no mobile change is required now.
+- Server-side media rules: JPEG, PNG and WebP up to 10 MiB (EXIF/GPS removed, original pixels kept, no rotation); MP4 up to 50 MiB; M4A, MP3 and WAV up to 5 MiB and exactly 60 s or less; at most 5 files. The server checks the actual bytes, so the file name and part MIME do not matter.
+- Local Laravel needs PHP upload limits large enough for real files (`upload_max_filesize=51M`, `post_max_size=253M`, `max_file_uploads=6`) and FFprobe for audio/video (`REPORT_MEDIA_FFPROBE_PATH`, see `apps/api/.env.example`).
