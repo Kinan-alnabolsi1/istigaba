@@ -17,6 +17,12 @@ return [
 
     'location' => ['per_minute' => (int) env('RATE_LOCATION_PER_MINUTE', 10)],
 
+    // FR-006: SOS create, per user. Idempotent replays are not counted (D-10, S5).
+    'sos' => [
+        'per_minute' => (int) env('RATE_SOS_PER_MINUTE', 3),
+        'per_hour' => (int) env('RATE_SOS_PER_HOUR', 10),
+    ],
+
     'manual_report' => [
         'per_hour' => (int) env('RATE_MANUAL_REPORT_PER_HOUR', 10),
         'per_day' => (int) env('RATE_MANUAL_REPORT_PER_DAY', 30),
