@@ -36,6 +36,14 @@ final class ReportTypeQuery
         return $type === null ? null : self::toData($type);
     }
 
+    /** Exact seeded name (D-25): the SOS type is found by its name, never by id. */
+    public function findByName(string $name): ?ReportTypeData
+    {
+        $type = ReportType::query()->where('name', $name)->first();
+
+        return $type === null ? null : self::toData($type);
+    }
+
     /** True when another type already has the same (category, name) under Normalize::key(). */
     public function nameTaken(string $category, string $name, ?int $exceptId = null): bool
     {

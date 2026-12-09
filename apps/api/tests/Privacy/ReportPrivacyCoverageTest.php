@@ -15,6 +15,7 @@ use Tests\Contract\Concerns\ContractValidator;
 const REPORT_PRIVACY_CASES = [
     // Citizen, own reports only (ownership is the boundary; FR-010).
     'createManualReport' => 'ReportSurfacesPrivacyTest P1 (anonymous creation) and MyReportsTest ownership',
+    'createSosReport' => 'SosPrivacyTest P10 (never anonymous, per-user keys, no body in cache or logs)',
     'listMyReports' => 'RevealAndReportPrivacyTest P2',
     'getMyReport' => 'RevealAndReportPrivacyTest P2',
     'downloadMyReportAttachment' => 'RevealAndReportPrivacyTest P2',

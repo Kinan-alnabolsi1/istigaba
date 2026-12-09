@@ -34,7 +34,7 @@ final class Report extends Model
     use HasSpatial;
     use HasVersion4Uuids;
 
-    protected $fillable = ['reporter_id', 'report_type_id', 'source', 'is_anonymous', 'description', 'location', 'location_text', 'current_status'];
+    protected $fillable = ['reporter_id', 'report_type_id', 'source', 'is_anonymous', 'description', 'location', 'location_text', 'severity', 'priority_score', 'current_status'];
 
     protected function casts(): array
     {

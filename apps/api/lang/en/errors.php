@@ -20,6 +20,7 @@ return [
     'phone_taken' => 'This phone number is already registered.',
     'invalid_current_password' => 'The current password is incorrect.',
     'location_consent_required' => 'Please allow location sharing first.',
+    'anonymous_sos_not_allowed' => 'An SOS report cannot be sent anonymously.',
     'sos_type_not_allowed' => 'The SOS type cannot be chosen for a manual report.',
     'cannot_modify_self' => 'You cannot deactivate your own account or change your own role or field unit.',
     'report_type_taken' => 'A report type with this name already exists in this category.',

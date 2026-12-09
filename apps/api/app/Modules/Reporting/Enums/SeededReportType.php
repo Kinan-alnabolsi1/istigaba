@@ -19,6 +19,23 @@ enum SeededReportType: string
         };
     }
 
+    /**
+     * Queue score for this type (FR-022, S5 Q1): severity bases 100/200/300/400 plus offset 95, the
+     * highest offset in the approved table, so an SOS outranks every manual type at equal severity.
+     */
+    public function priorityScore(string $severity): string
+    {
+        return match ($this) {
+            self::Sos => match ($severity) {
+                'low' => '195.00',
+                'medium' => '295.00',
+                'high' => '395.00',
+                'critical' => '495.00',
+                default => throw new \ValueError("Unknown severity {$severity}."),
+            },
+        };
+    }
+
     /** Seed responsible authority (docs/seed-proposal.md); admins may change it later. */
     public function authority(): string
     {

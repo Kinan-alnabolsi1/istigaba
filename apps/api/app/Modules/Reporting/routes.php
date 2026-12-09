@@ -5,6 +5,7 @@ use App\Modules\Reporting\Http\Controllers\MyReportAttachmentController;
 use App\Modules\Reporting\Http\Controllers\MyReportsController;
 use App\Modules\Reporting\Http\Controllers\ReporterIdentityController;
 use App\Modules\Reporting\Http\Controllers\ReportTypeController;
+use App\Modules\Reporting\Http\Controllers\SosReportController;
 use App\Support\Http\AttachmentDownload;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +15,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/me/reports', [ManualReportController::class, 'store'])
     ->middleware(['auth:api', 'role:Citizen', 'throttle:manual-report']);
+
+// FR-006: SOS after the client-side countdown (D-09). `throttle:sos` does not count replays (D-10).
+Route::post('/me/reports/sos', [SosReportController::class, 'store'])
+    ->middleware(['auth:api', 'role:Citizen', 'throttle:sos']);
 
 // FR-010: own reports only (owner scope inside the query).
 Route::middleware(['auth:api', 'role:Citizen', 'throttle:authenticated'])->group(function (): void {

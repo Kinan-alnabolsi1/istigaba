@@ -20,6 +20,7 @@ return [
     'phone_taken' => 'رقم الهاتف هذا مسجّل مسبقاً.',
     'invalid_current_password' => 'كلمة المرور الحالية غير صحيحة.',
     'location_consent_required' => 'يجب السماح بمشاركة الموقع أولاً.',
+    'anonymous_sos_not_allowed' => 'لا يمكن إرسال بلاغ SOS بهوية مخفية.',
     'sos_type_not_allowed' => 'لا يمكن اختيار نوع SOS في البلاغ اليدوي.',
     'cannot_modify_self' => 'لا يمكنك تعطيل حسابك أو تغيير دورك أو وحدتك الميدانية بنفسك.',
     'report_type_taken' => 'يوجد نوع بلاغ بالاسم نفسه في هذا التصنيف.',
