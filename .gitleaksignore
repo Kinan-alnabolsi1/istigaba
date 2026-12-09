@@ -7,3 +7,7 @@
 # Reviewed synthetic Prism bearer labels in the historical S7 examples.
 6993f90e7e020097948902d468d87c838402d15a:docs/api/CONTRACT_NOTES_TRACK_B.md:curl-auth-header:282
 6993f90e7e020097948902d468d87c838402d15a:docs/api/CONTRACT_NOTES_TRACK_B.md:curl-auth-header:298
+
+# S5: fixed, made-up UUIDs used as Idempotency-Key values in two Pest constants named *_KEY. Not credentials.
+605cff172cae1f4beff2198e58f152d9b83b1d54:apps/api/tests/Unit/Support/IdempotencyStoreTest.php:generic-api-key:7
+605cff172cae1f4beff2198e58f152d9b83b1d54:apps/api/tests/Unit/Support/SosRateLimiterTest.php:generic-api-key:10

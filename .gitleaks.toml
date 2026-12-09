@@ -6,12 +6,6 @@ useDefault = true
 
 [allowlist]
 description = "Committed examples and generated lockfiles contain no secrets"
-# S5: two Pest constants hold fixed, made-up UUIDs used as Idempotency-Key values (not credentials).
-# Matched on the whole line so no other `*_KEY` assignment is excused.
-regexTarget = "line"
-regexes = [
-  '''^const (STORE|LIMITER)_KEY = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';$''',
-]
 paths = [
   '''(^|/)\.env\.example$''',
   '''(^|/)pnpm-lock\.yaml$''',
