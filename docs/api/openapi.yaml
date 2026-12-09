@@ -2866,6 +2866,16 @@ paths:
       description: |-
         The cancellation window is a client-side countdown whose length comes from `getPublicSettings` (default 5 s). **No report exists during the countdown, so there is nothing to cancel on the server**; the client simply does not call this endpoint if the user cancels (D-09). This call creates the report with `source = sos`, the seeded type "SOS عام", `is_anonymous = false` and **`severity = critical` set automatically** (D-11, approved). Any `is_anonymous` field in the body is rejected (422 `anonymous_sos_not_allowed`). Idempotent through the required `Idempotency-Key` header: a replay returns the original report with 200.
 
+        **Idempotency rules (D-10, S5)**
+        - Keys are scoped to the calling user and kept for 24 h after the report is created. The same key from another user is a different key.
+        - A missing or non-UUID `Idempotency-Key` is 400 `malformed_request`; nothing is created.
+        - The body is validated on every call. A replay with a valid body returns the original report with 200, even if the body differs from the first call; the new body is ignored.
+        - A replay returns the report's current state (its status may have moved on), never a second report.
+        - A second request with the same key while the first is still running waits for the first and then replays it. If it cannot wait long enough it gets 500 and a retry with the same key replays.
+        - Only successful creations are remembered. After a 4xx, 429 or 500 the same key can be used again.
+        - Replays do not count toward the SOS rate limit (3 per minute and 10 per hour per user).
+        - The report gets `priority_score = 495`, the highest value in the queue score table, so an open SOS is listed first in the dispatcher queue (FR-022).
+
         **Authorization**
         - Authentication required (Bearer JWT).
         - Allowed roles: Citizen.
@@ -2900,12 +2910,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CitizenReport"
+              examples:
+                withLocation:
+                  summary: SOS created with the device location
+                  value: {"id": "5d2e8f1a-3b4c-4d5e-9f60-7a8b9c0d1e2f", "source": "sos", "report_type": {"id": 13, "category": "طوارئ عامة", "name": "SOS عام"}, "status": "received", "created_at": "2026-12-09T10:00:00Z", "is_anonymous": false, "description": null, "location": {"latitude": 33.5138, "longitude": 36.2765}, "location_text": null, "severity": "critical", "timeline": [{"status": "received", "changed_at": "2026-12-09T10:00:00Z"}], "attachments": []}
+                withoutLocation:
+                  summary: SOS created without a location (D-09)
+                  value: {"id": "6e3f9a2b-4c5d-4e6f-8a71-8b9c0d1e2f30", "source": "sos", "report_type": {"id": 13, "category": "طوارئ عامة", "name": "SOS عام"}, "status": "received", "created_at": "2026-12-09T10:00:00Z", "is_anonymous": false, "description": null, "location": null, "location_text": null, "severity": "critical", "timeline": [{"status": "received", "changed_at": "2026-12-09T10:00:00Z"}], "attachments": []}
         "200":
           description: Idempotent replay of an already created SOS report.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CitizenReport"
+              examples:
+                replay:
+                  summary: Replay with the same Idempotency-Key returns the same report
+                  value: {"id": "5d2e8f1a-3b4c-4d5e-9f60-7a8b9c0d1e2f", "source": "sos", "report_type": {"id": 13, "category": "طوارئ عامة", "name": "SOS عام"}, "status": "received", "created_at": "2026-12-09T10:00:00Z", "is_anonymous": false, "description": null, "location": {"latitude": 33.5138, "longitude": 36.2765}, "location_text": null, "severity": "critical", "timeline": [{"status": "received", "changed_at": "2026-12-09T10:00:00Z"}], "attachments": []}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -2913,7 +2934,18 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "422":
-          $ref: "#/components/responses/ValidationFailed"
+          description: 422 - Field-level validation failed, or the body carries `is_anonymous` (anonymous SOS is forbidden, FR-009).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+              examples:
+                anonymousSosNotAllowed:
+                  summary: The body contains is_anonymous (any value)
+                  value: {"code": "anonymous_sos_not_allowed", "message": "An SOS report cannot be sent anonymously.", "request_id": "req_01", "errors": {"is_anonymous": ["An SOS report cannot be sent anonymously."]}}
+                validationFailed:
+                  summary: Invalid coordinates
+                  value: {"code": "validation_failed", "message": "The given data was invalid.", "request_id": "req_01", "errors": {"location.latitude": ["The location.latitude field must be between -90 and 90."]}}
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -5534,6 +5566,8 @@ components:
         sos_cancel_timeout_seconds:
           type: integer
           description: SOS cancellation countdown in seconds. SRS default is 5 (FR-006).
+      example:
+        sos_cancel_timeout_seconds: 5
     CreateReportTypeRequest:
       type: object
       required:

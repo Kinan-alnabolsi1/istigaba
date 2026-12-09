@@ -1196,6 +1196,16 @@ export interface paths {
          * [FR-006] Create an SOS report (after the cancellation countdown)
          * @description The cancellation window is a client-side countdown whose length comes from `getPublicSettings` (default 5 s). **No report exists during the countdown, so there is nothing to cancel on the server**; the client simply does not call this endpoint if the user cancels (D-09). This call creates the report with `source = sos`, the seeded type "SOS عام", `is_anonymous = false` and **`severity = critical` set automatically** (D-11, approved). Any `is_anonymous` field in the body is rejected (422 `anonymous_sos_not_allowed`). Idempotent through the required `Idempotency-Key` header: a replay returns the original report with 200.
          *
+         *     **Idempotency rules (D-10, S5)**
+         *     - Keys are scoped to the calling user and kept for 24 h after the report is created. The same key from another user is a different key.
+         *     - A missing or non-UUID `Idempotency-Key` is 400 `malformed_request`; nothing is created.
+         *     - The body is validated on every call. A replay with a valid body returns the original report with 200, even if the body differs from the first call; the new body is ignored.
+         *     - A replay returns the report's current state (its status may have moved on), never a second report.
+         *     - A second request with the same key while the first is still running waits for the first and then replays it. If it cannot wait long enough it gets 500 and a retry with the same key replays.
+         *     - Only successful creations are remembered. After a 4xx, 429 or 500 the same key can be used again.
+         *     - Replays do not count toward the SOS rate limit (3 per minute and 10 per hour per user).
+         *     - The report gets `priority_score = 495`, the highest value in the queue score table, so an open SOS is listed first in the dispatcher queue (FR-022).
+         *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: Citizen.
@@ -2116,7 +2126,12 @@ export interface components {
             /** @description Stored as text (`system_settings.value`); per-key validation is applied by the backend. */
             value: string;
         };
-        /** @description Whitelisted, non-sensitive settings the apps need (the whitelist and the key names are pending approval - D-12). */
+        /**
+         * @description Whitelisted, non-sensitive settings the apps need (the whitelist and the key names are pending approval - D-12).
+         * @example {
+         *       "sos_cancel_timeout_seconds": 5
+         *     }
+         */
         PublicSettings: {
             /** @description SOS cancellation countdown in seconds. SRS default is 5 (FR-006). */
             sos_cancel_timeout_seconds?: number;
@@ -4472,7 +4487,15 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["ValidationFailed"];
+            /** @description 422 - Field-level validation failed, or the body carries `is_anonymous` (anonymous SOS is forbidden, FR-009). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };

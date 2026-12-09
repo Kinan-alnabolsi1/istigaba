@@ -100,7 +100,7 @@ The contract types `Error.code` as a free string, so `packages/api-client/src/er
 | `email_taken`, `phone_taken` | 409 | openapi | yes (S1) |
 | `invalid_current_password` | 422 | openapi | yes (S1) |
 | `location_consent_required` | 409 | openapi | yes (S1) |
-| `anonymous_sos_not_allowed` | 422 | openapi | no (S5) |
+| `anonymous_sos_not_allowed` | 422 | openapi | yes (S5) |
 | `sos_type_not_allowed` | 422 | openapi | no (S3) |
 | `report_type_required` | 422 | openapi | no (S8) |
 | `report_closed` | 409 | openapi | no (S9) |
@@ -384,3 +384,21 @@ Track A closed S3. All six S3 report operations and both attachment downloads ar
 
 - `openapi.yaml`: `RevealIdentityRequest.reason` gains `maxLength: 1000` (owner decision S4 Q3). The operation `revealAnonymousReporterIdentity` is admin-only (web-admin); **no mobile impact**. `packages/api-types` regenerated in the same commit (doc comment only, the TypeScript shape is unchanged).
 - Nothing else in S4 changes a contract, `packages/api-client` or a `mobile.*` i18n namespace.
+
+## S5 — Contract Notes for Track B (2026-12-09)
+
+`POST /me/reports/sos` (`createSosReport`) is implemented in `apps/api` (answers S5-G4). Plan: `docs/plans/S5.md`.
+
+- **Idempotency rules (answers S5-G1, now in the operation description):**
+  - Keys are per user and kept 24 h after creation.
+  - Missing or non-UUID `Idempotency-Key` → **400 `malformed_request`**, nothing created.
+  - The body is validated on every call. A replay with a valid body returns the original report with **200**, even if the body differs (for example a location that arrived later); the new body is ignored.
+  - A replay returns the report's **current** state (status may have moved on).
+  - A second request with the same key while the first is still running waits and then replays. If it cannot wait long enough it gets 500; retry with the same key.
+  - Only successful creations are remembered: after 4xx, 429 or 500 the same key may be reused.
+  - Replays do not count toward the SOS limit (3 per minute, 10 per hour per user). 429 carries `Retry-After`.
+- **Body:** `{ "location": GeoPoint | null }` or `{}`. `is_anonymous` with any value (also `false`) → 422 `anonymous_sos_not_allowed` with `errors.is_anonymous`. Any other key → 422 `validation_failed`.
+- **Response:** `CitizenReport` with `source: "sos"`, type `SOS عام`, `is_anonymous: false`, `severity: "critical"`, `description: null`, `location_text: null`, `attachments: []`, one `received` timeline row.
+- **Examples added (answers S5-G2):** SOS 201 (with and without location), 200 replay, 422 `anonymous_sos_not_allowed`, and `PublicSettings` `{ "sos_cancel_timeout_seconds": 5 }`. Prism now returns these instead of generated values. No schema changed; `packages/api-types` regenerated (doc comments only).
+- **Not changed:** S5-G3 (`location` on `CitizenReportSummary`) stays open, as Track B chose S5 Q4 (a).
+- No change to `packages/api-client` or any `mobile.*` i18n key.
