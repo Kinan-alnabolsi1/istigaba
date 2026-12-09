@@ -651,3 +651,14 @@ Windows launcher integration requires approval of one native helper with per-req
 - Gates (`apps/api`, local `istigaba_test`): Pest 538 passed / 4,057 assertions, Pint passed, Larastan 0 errors.
 - `.codex/hooks.json` (Codex SessionStart hook for track sync) is committed so a Codex session finds the same setup.
 - Next: A05 (multipart storage and authenticated download).
+
+## S3 A05–A13 implemented by Claude Code (2026-12-09)
+
+- **A05:** multipart attachments stored on the private disk inside the report transaction (files removed on any failure), `downloadMyReportAttachment` and `downloadOperationsReportAttachment` (owner-approved contract addition, api-types regenerated). The local disk's public `serve` route is turned off.
+- **A06–A10:** citizen list/detail and dispatcher queue/map/detail, a raw-query parser for repeated `status` keys, strict RFC3339 date bounds, `bbox`, the advisory priority order and a privacy sweep for anonymous reports (`tests/Privacy/ReportSurfacesPrivacyTest.php`).
+- **A11–A13:** Web Ops live map + priority queue, reports list with filters and pagination, identified and anonymous details, authenticated attachment preview/download. Leaflet 1.9.4 and react-leaflet 5.0.0 added (as pinned in `docs/engineering/VERSIONS.md`), tile origins added to the CSP `img-src`.
+- **Fixes found on the way:** the contract test helper ignored OpenAPI 3.1 `const` (now mapped to `enum`); real multipart uploads failed with a 500 because PHP's Symfony upload objects were passed on unconverted (caught by a real HTTP check, now fixed with a regression test).
+- **Gates:** Pest 596 passed / 4,347 assertions, Pint, Larastan 0 errors, `pnpm typecheck` and `pnpm lint` clean, Web Ops Vitest 22 passed, OpenAPI lint 12 existing warnings, api-types check clean. `pnpm test` has one failure on `main` from a Track B file (`apps/mobile-citizen/design/INDEX.md` retired spelling); not changed here.
+- **Real HTTP (local dev DB, `php -S` with 51M/253M/6 upload limits):** JSON and multipart creation, anonymous flag, JPEG stored, owner download 200 `image/jpeg`, no Bearer 401, bracket query 400, repeated status keys filtered.
+- **Not verified:** Web Ops screens in a browser with a real dispatcher session (the Prism mock has no Dispatcher `/me`), Track B B01–B03.
+- **Commit attribution:** from 2026-12-09 commits carry no Claude co-author line (owner request; `CLAUDE.md` §8).
