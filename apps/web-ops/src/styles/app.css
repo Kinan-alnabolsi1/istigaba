@@ -9,3 +9,66 @@
 
 /* Scan shared components for utility classes. */
 @source '../../../../packages/web-ui/src';
+
+/* S3 live map markers (design p02). Colours come only from the semantic marker tokens; each marker also
+   has a glyph and an aria-label, so severity is never shown by colour alone. */
+.map-marker,
+.unit-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--marker-stroke);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  font-weight: 700;
+  line-height: 1;
+}
+.map-marker {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  font-size: 14px;
+}
+.map-marker--critical {
+  background: var(--marker-critical-fill);
+  color: var(--marker-critical-icon);
+  box-shadow: 0 0 0 6px var(--marker-critical-halo);
+}
+.map-marker--high {
+  background: var(--marker-high-fill);
+  color: var(--marker-high-icon);
+}
+.map-marker--medium {
+  background: var(--marker-medium-fill);
+  color: var(--marker-medium-icon, var(--marker-stroke));
+}
+.map-marker--low {
+  background: var(--sev-low-solid);
+  color: var(--marker-stroke);
+}
+.map-marker--none {
+  background: var(--muted-foreground);
+  color: var(--marker-stroke);
+}
+.map-marker--selected {
+  outline: 3px solid var(--marker-selected);
+  outline-offset: 2px;
+}
+.unit-marker {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--marker-stroke);
+}
+.unit-marker--available {
+  background: var(--avail-available-solid);
+  color: var(--avail-available-fg);
+}
+.unit-marker--busy {
+  background: var(--avail-busy-solid);
+  color: var(--avail-busy-fg);
+}
+.unit-marker--offline {
+  background: var(--avail-offline-solid);
+  color: var(--avail-offline-fg);
+}

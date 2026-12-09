@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 import { ChangePasswordPage, LoginPage, ProfilePage, RequireAuth } from '../../features/auth';
-import { HomePlaceholder } from '../layout/HomePlaceholder';
+import { LiveMapPage } from '../../features/map';
+import { ReportDetailPage, ReportsPage } from '../../features/reports';
 import { RootLayout, type RouteTitle } from '../layout/RootLayout';
 
 // Feature routes are added per slice, importing pages only from each feature's index.ts.
@@ -18,11 +19,24 @@ export function createAppRouter() {
           children: [
             {
               index: true,
-              element: <HomePlaceholder />,
+              element: <LiveMapPage />,
               handle: {
-                titleKey: 'web:shell.home',
-                subtitleKey: 'web:shell.homeSubtitle',
+                titleKey: 'web:ops.liveMap.title',
+                subtitleKey: 'web:ops.liveMap.subtitle',
               } satisfies RouteTitle,
+            },
+            {
+              path: 'reports',
+              element: <ReportsPage />,
+              handle: {
+                titleKey: 'web:ops.list.title',
+                subtitleKey: 'web:ops.list.subtitle',
+              } satisfies RouteTitle,
+            },
+            {
+              path: 'reports/:reportId',
+              element: <ReportDetailPage />,
+              handle: { titleKey: 'web:ops.detail.title' } satisfies RouteTitle,
             },
             {
               path: 'profile',

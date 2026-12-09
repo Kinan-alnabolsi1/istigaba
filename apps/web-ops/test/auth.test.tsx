@@ -38,7 +38,9 @@ describe('FR-002 login', () => {
 
     await signIn();
 
-    expect(await screen.findByText(ar.common.foundationReady)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: ar.web.ops.queue.title }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Dana Haddad')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
     expect(JSON.parse(mock.history.post[0]!.data)).toMatchObject({ application: 'web-ops' });
@@ -100,7 +102,9 @@ describe('FR-002 login', () => {
     mock.onGet('/me').reply(200, me());
     render(<App />);
 
-    expect(await screen.findByText(ar.common.foundationReady)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: ar.web.ops.queue.title }),
+    ).toBeInTheDocument();
     expect(sessionStorage.getItem(REFRESH_TOKEN_KEY)).toBe('refresh-2');
   });
 });
@@ -112,7 +116,7 @@ describe('FR-003 logout', () => {
     mock.onPost('/auth/logout').replyOnce(204);
     render(<App />);
     await signIn();
-    await screen.findByText(ar.common.foundationReady);
+    await screen.findByRole('heading', { name: ar.web.ops.queue.title });
 
     await userEvent.click(screen.getByRole('button', { name: ar.auth.signOut }));
 
@@ -135,7 +139,7 @@ describe('FR-003 logout', () => {
     mock.onGet('/me').replyOnce(200, me());
     render(<App />);
     await signIn();
-    await screen.findByText(ar.common.foundationReady);
+    await screen.findByRole('heading', { name: ar.web.ops.queue.title });
 
     mock.onPatch('/me').reply(401, { code: 'unauthenticated', message: 'x', request_id: 'r' });
     mock
@@ -156,7 +160,7 @@ describe('D-38 profile and password', () => {
     mock.onGet('/me').reply(200, me());
     render(<App />);
     await signIn();
-    await screen.findByText(ar.common.foundationReady);
+    await screen.findByRole('heading', { name: ar.web.ops.queue.title });
     await userEvent.click(screen.getByRole('link', { name: me().full_name }));
     if (page === ar.password.title)
       await userEvent.click(await screen.findByRole('link', { name: ar.password.title }));
