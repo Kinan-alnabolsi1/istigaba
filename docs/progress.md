@@ -778,6 +778,7 @@ Plan: [docs/plans/S5.md](plans/S5.md), approved by the owner. Q1: SOS score row 
 | `pnpm schema:drift`, `pnpm traceability` | Passed |
 | `pnpm test` | Web, packages and tooling passed. Mobile suites hit the known Windows Jest transform-cache `EPERM`; rerun with a separate cache: Citizen 637 passed (69 skipped), Field 219 passed + `missions.transitions` 26 passed in band |
 | Real HTTP (dev API, minted citizen token) | 201 with `critical`, type `SOS عام`, location; 200 replay with the same id; 400 without key; 422 for `is_anonymous: false`; 429 + `Retry-After` on the 4th attempt in a minute (400/422 count); a replay still 200 while limited. DB row `severity = critical`, `priority_score = 495.00`. Today's dev log has no SOS coordinates. |
+| GitHub Actions on `8438df1` | **Green**: API, JS, AI service and secret scan (run 48400414206). The first S5 push was red on the secret scan: two Pest constants named `*_KEY` hold made-up UUIDs (`generic-api-key`). A local gitleaks 8.30.1 run (checksum-verified, owner-approved download) confirmed the two findings; their fingerprints are in `.gitleaksignore`, as for the S0 and S7 cases. |
 
 ## Browser check (owner signed in, 2026-12-09)
 Real Laravel (dev DB), 1440 × 900, Arabic RTL dark, English LTR dark and light, Arabic RTL light; two SOS reports (with and without location).
