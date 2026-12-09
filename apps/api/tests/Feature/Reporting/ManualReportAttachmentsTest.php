@@ -4,11 +4,14 @@ use App\Modules\Identity\Models\Role;
 use App\Modules\Reporting\Models\ReportAttachment;
 use App\Modules\Reporting\Services\Media\ReportMediaProbe;
 use App\Support\Http\AttachmentDownload;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 
 uses(RefreshDatabase::class);
 
@@ -134,6 +137,23 @@ it('FR-007 JSON bodies still cannot carry attachments', function () {
         ->assertUnprocessable()->assertJsonValidationErrors(['attachments']);
 })->group('FR-007', 'NFR-013');
 
+it('FR-007 handles uploads as PHP delivers them (Symfony UploadedFile) without a server error', function () {
+    $path = tempnam(sys_get_temp_dir(), 'a05');
+    file_put_contents($path, a05JpegWithExif());
+    $request = Request::create(A05_URL, 'POST', $this->form, files: [
+        'attachments' => [new Symfony\Component\HttpFoundation\File\UploadedFile($path, 'p.jpg', 'image/jpeg', null, true)],
+    ], server: [
+        'HTTP_AUTHORIZATION' => 'Bearer '.accessTokenFor($this->citizen),
+        'HTTP_ACCEPT' => 'application/json',
+        'CONTENT_TYPE' => 'multipart/form-data; boundary=a05',
+    ]);
+
+    $response = TestResponse::fromBaseResponse(app(Kernel::class)->handle($request));
+
+    // Outside a real HTTP upload PHP's is_uploaded_file() is false, so Laravel reports the item as not uploaded.
+    // Before the fix this request crashed with a 500 TypeError. Real HTTP acceptance is in docs/progress.md.
+    $response->assertUnprocessable()->assertJsonPath('code', 'validation_failed')->assertJsonValidationErrors(['attachments.0']);
+})->group('FR-007');
 describe('downloads', function () {
     beforeEach(function () {
         $created = $this->post(A05_URL, $this->form + ['is_anonymous' => '1', 'attachments' => [

@@ -137,6 +137,7 @@ final class CreateManualReportRequest extends FormRequest
             }
         }
 
-        return [...$data, ...$this->files->all()];
+        // allFiles() converts PHP's raw Symfony uploads into Illuminate UploadedFile objects.
+        return [...$data, ...$this->allFiles()];
     }
 }
