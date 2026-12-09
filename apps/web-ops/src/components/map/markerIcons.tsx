@@ -43,6 +43,18 @@ export function reportMarkerIcon(
   });
 }
 
+/**
+ * Leaflet `zIndexOffset` for a report marker. Where markers overlap (zoomed out, or a unit parked at the
+ * incident), a critical report such as an SOS is drawn above high, other reports and units (offset 0);
+ * the selected marker stays on top of everything.
+ */
+export function reportMarkerZIndex(severity: MarkerSeverity | null, selected: boolean): number {
+  if (selected) return 3000;
+  if (severity === 'critical') return 2000;
+  if (severity === 'high') return 1000;
+  return 0;
+}
+
 export function unitMarkerIcon(availability: UnitAvailability): L.DivIcon {
   return L.divIcon({
     className: `ist-unit ist-unit--${availability}`,

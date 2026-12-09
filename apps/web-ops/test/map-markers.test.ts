@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { categoryIcon, reportMarkerIcon, unitMarkerIcon } from '../src/components/map';
+import {
+  categoryIcon,
+  reportMarkerIcon,
+  reportMarkerZIndex,
+  unitMarkerIcon,
+} from '../src/components/map';
 import { Car, CircleAlert, Flame, HeartPulse, Shield, Siren } from 'lucide-react';
 
 describe('FR-019 FR-021 map markers (DESIGN_TOKENS §10.2, §10.3)', () => {
@@ -20,6 +25,16 @@ describe('FR-019 FR-021 map markers (DESIGN_TOKENS §10.2, §10.3)', () => {
     expect(selected.className).toBe('ist-marker ist-marker--none is-selected');
     expect(selected.iconSize).toEqual([30, 30]);
     expect(String(selected.html)).toContain('<svg');
+  });
+
+  it('FR-006 FR-019 stacks a critical report (SOS) above high, other reports and units; the selection stays on top', () => {
+    const units = 0; // unit markers keep Leaflet's default offset
+    expect(reportMarkerZIndex('critical', false)).toBeGreaterThan(
+      reportMarkerZIndex('high', false),
+    );
+    expect(reportMarkerZIndex('high', false)).toBeGreaterThan(reportMarkerZIndex(null, false));
+    expect(reportMarkerZIndex('critical', false)).toBeGreaterThan(units);
+    expect(reportMarkerZIndex('low', true)).toBeGreaterThan(reportMarkerZIndex('critical', false));
   });
 
   it('FR-021 draws field units as availability-coloured squares, never as report circles', () => {

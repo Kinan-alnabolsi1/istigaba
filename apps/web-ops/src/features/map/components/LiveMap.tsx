@@ -9,7 +9,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Marker, Popup, useMap } from 'react-leaflet';
 import { Link } from 'react-router';
-import { BaseMap, labelMarker, reportMarkerIcon, unitMarkerIcon } from '../../../components/map';
+import {
+  BaseMap,
+  labelMarker,
+  reportMarkerIcon,
+  reportMarkerZIndex,
+  unitMarkerIcon,
+} from '../../../components/map';
 import {
   ReporterLabel,
   type ReportSummary,
@@ -113,7 +119,7 @@ export function LiveMap({ points, units, details, showUnits, selectedId, onSelec
                 position={[p.location.latitude, p.location.longitude]}
                 icon={reportMarkerIcon(p.report_type.category, p.severity, selected)}
                 title={label}
-                zIndexOffset={selected ? 1000 : 0}
+                zIndexOffset={reportMarkerZIndex(p.severity, selected)}
                 eventHandlers={{
                   add: (e) => {
                     markers.current.set(p.id, e.target as L.Marker);
