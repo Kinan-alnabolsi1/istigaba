@@ -125,7 +125,7 @@ CI additionally runs: secret scan, dependency audit, traceability script, AI Ope
 - Pre-push checklist = Definition of done above (no pre-push hook; CI is the backstop). `main` must stay green: if CI is red, whoever broke it fixes it before any new work.
 - Changes to shared packages, `openapi.yaml` or CI go in their own commit with a clear message, and the other developer is told.
 - Never commit `.env`, `CLAUDE.local.md`, model weights, audio, or generated caches.
-- Commit trailer (from the harness) is appended automatically; do not remove it.
+- No AI attribution in commits: never add a `Co-Authored-By: Claude` (or similar) trailer. Commits show only the developer as author (owner decision 2026-12-09).
 
 ## 9. Shared frontend rules (all four frontend apps)
 
