@@ -740,13 +740,16 @@ Plan: [docs/plans/S4.md](plans/S4.md), approved by the owner with decisions Q1�
 | web-admin build | Passed |
 | Real HTTP (local dev API, minted token) | 200 with the four identity fields and `no-store`; 409 named report; 422 blank and 1001-character reason; 403 Dispatcher; 401 no token — all `no-store`. Audit rows 20–24 in the dev DB hold reason and outcome, no identity. Today's dev log has no reporter identity value and no reason text. |
 
-## Not verified yet
-- **Browser comparison with pages 09–11** (ar RTL / en LTR, light / dark). Signing in to the local web-admin needs the owner (a local session could not be created for the browser pane in this session).
+## Browser check of pages 09–11 (owner signed in, 2026-12-09)
+Real Laravel (local dev DB) at 1440 × 900: Arabic RTL light and English LTR dark, with two real reveals of the dev anonymous report (audit rows #25 and #26 in the dev DB).
+- **Matches the designs:** restricted strip with `identity.reveal`, request card with the three facts and the end-aligned red button, "Restricted area" nav group with the lock, confirmation dialog (sensitive header, audit warning, facts table, 2 px justification border, statement, cancel/submit order), result card (confidential header, "Not stored in the browser", identity rows, report/time/audit entry, recorded reason, notice, two actions), "Previous disclosures" refreshed after each reveal, and "View entry in the audit log" opening the audit log filtered to the action and the report. Dark mode uses the dark sensitive tokens with readable contrast. No console errors.
+- **Fixed during the check:** English reasons in RTL (and Arabic in LTR) now keep their own direction (`dir="auto"`, the period was on the wrong side); the character counter read "1000 / 0" in RTL (now LTR-isolated); the statement checkbox now has `aria-labelledby` (the Vitest suite selects it by that name).
+- **After "Hide and close":** no identity value in the DOM, `localStorage` or `sessionStorage` (only theme, language and the refresh token).
+- **Remaining differences (accepted):** the IP row shows the server-recorded note instead of an address (owner decision Q2); the dialog keeps the corner close button (the design has none; kept for keyboard and screen readers); phone numbers are shown as stored, without the design's digit grouping; the demo admin's name is "System Administrator", so the actor line repeats the role.
 
 ## Open items
 - Manual report `description` (`text`) is unbounded in the contract and in validation (seen while choosing the Q3 bound). Needs a decision in a later slice; not changed in S4.
 - Privacy cases for WebSocket, notifications, chat, field and export arrive with S6, S7, S9 and S11; the P8 guard forces each new report route to add one.
 
 ## Next
-- Owner signs in to the local web-admin; then the visual check of 09–11 and any fixes.
 - S5 (SOS) plan.
