@@ -34,6 +34,7 @@ final class ErrorRenderer
         403 => 'forbidden',
         404 => 'not_found',
         409 => 'invalid_state_transition',
+        413 => 'payload_too_large',
         422 => 'validation_failed',
         429 => 'rate_limited',
     ];

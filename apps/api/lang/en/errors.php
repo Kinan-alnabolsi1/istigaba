@@ -2,6 +2,7 @@
 
 // English API error messages. Keys are the contract error codes and must match lang/ar/errors.php.
 return [
+    'payload_too_large' => 'The report upload exceeds the allowed request size.',
     'malformed_request' => 'The request could not be understood.',
     'unauthenticated' => 'Your session has ended. Please sign in again.',
     'forbidden' => 'You do not have permission to do this.',
@@ -19,6 +20,7 @@ return [
     'phone_taken' => 'This phone number is already registered.',
     'invalid_current_password' => 'The current password is incorrect.',
     'location_consent_required' => 'Please allow location sharing first.',
+    'sos_type_not_allowed' => 'The SOS type cannot be chosen for a manual report.',
     'cannot_modify_self' => 'You cannot deactivate your own account or change your own role or field unit.',
     'report_type_taken' => 'A report type with this name already exists in this category.',
     'protected_report_type' => 'The SOS type is protected: it cannot be renamed or moved, and its name cannot be used for another type.',

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Reporting\Http\Middleware\ValidateReportUploadSize;
 use App\Support\Exceptions\ErrorRenderer;
 use App\Support\Health\HealthController;
 use App\Support\Http\SecurityHeaders;
@@ -21,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Global, outermost first: every response gets a request id, security headers and a locale.
-        $middleware->prepend([RequestIdMiddleware::class, SecurityHeaders::class, SetLocaleFromAcceptLanguage::class]);
+        $middleware->prepend([RequestIdMiddleware::class, SecurityHeaders::class, SetLocaleFromAcceptLanguage::class, ValidateReportUploadSize::class]);
         // Passwords are never trimmed (the framework already skips `password`/`current_password`).
         $middleware->trimStrings(except: ['new_password']);
     })

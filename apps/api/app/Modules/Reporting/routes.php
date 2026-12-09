@@ -1,11 +1,15 @@
 <?php
 
+use App\Modules\Reporting\Http\Controllers\ManualReportController;
 use App\Modules\Reporting\Http\Controllers\ReportTypeController;
 use Illuminate\Support\Facades\Route;
 
 // Reporting module routes, loaded under /api/v1 with the api middleware group by ReportingServiceProvider.
 // Middleware must match each operation's x-required-roles / x-required-permissions
 // (tests/Feature/Security/RouteAuthorizationTest.php).
+
+Route::post('/me/reports', [ManualReportController::class, 'store'])
+    ->middleware(['auth:api', 'role:Citizen', 'throttle:manual-report']);
 
 // Every authenticated role (FR-008). `purpose=all` is limited to Dispatcher/Admin inside the action.
 Route::middleware(['auth:api', 'role:Citizen,Dispatcher,Field Unit Representative,System Administrator', 'throttle:authenticated'])

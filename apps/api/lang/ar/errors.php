@@ -2,6 +2,7 @@
 
 // Arabic API error messages (default locale). Keys are the contract error codes.
 return [
+    'payload_too_large' => 'يتجاوز حجم بيانات البلاغ الحد المسموح به للطلب.',
     'malformed_request' => 'تعذّر فهم الطلب.',
     'unauthenticated' => 'انتهت الجلسة. يرجى تسجيل الدخول مجدداً.',
     'forbidden' => 'لا تملك صلاحية تنفيذ هذا الإجراء.',
@@ -19,6 +20,7 @@ return [
     'phone_taken' => 'رقم الهاتف هذا مسجّل مسبقاً.',
     'invalid_current_password' => 'كلمة المرور الحالية غير صحيحة.',
     'location_consent_required' => 'يجب السماح بمشاركة الموقع أولاً.',
+    'sos_type_not_allowed' => 'لا يمكن اختيار نوع SOS في البلاغ اليدوي.',
     'cannot_modify_self' => 'لا يمكنك تعطيل حسابك أو تغيير دورك أو وحدتك الميدانية بنفسك.',
     'report_type_taken' => 'يوجد نوع بلاغ بالاسم نفسه في هذا التصنيف.',
     'protected_report_type' => 'نوع SOS محمي: لا يمكن إعادة تسميته أو نقله إلى تصنيف آخر، ولا استخدام اسمه لنوع آخر.',

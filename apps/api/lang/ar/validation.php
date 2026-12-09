@@ -3,6 +3,8 @@
 // Arabic validation messages (default locale). Only the rules the API uses; English comes from the
 // framework, merged with lang/en/validation.php.
 return [
+    'image' => 'يجب أن يكون الحقل :attribute صورة.',
+    'uploaded' => 'تعذّر رفع الحقل :attribute.',
     'array' => 'يجب أن يكون الحقل :attribute قائمة.',
     'between' => [
         'numeric' => 'يجب أن تكون قيمة :attribute بين :min و :max.',
@@ -24,9 +26,11 @@ return [
         'array' => 'يجب أن تحتوي :attribute على :min عناصر على الأقل.',
     ],
     'numeric' => 'يجب أن يكون :attribute رقماً.',
+    'not_regex' => 'صيغة :attribute غير صحيحة.',
     'present' => 'يجب إرسال الحقل :attribute.',
     'regex' => 'صيغة :attribute غير صحيحة.',
     'required' => 'الحقل :attribute مطلوب.',
+    'required_array_keys' => 'يجب أن يحتوي الحقل :attribute على :values.',
     'string' => 'يجب أن يكون :attribute نصاً.',
     'unknown_field' => 'الحقل :attribute غير مسموح به.',
     'empty_body' => 'يجب إرسال حقل واحد على الأقل.',
@@ -49,6 +53,10 @@ return [
         'location' => 'الموقع',
         'location.latitude' => 'خط العرض',
         'location.longitude' => 'خط الطول',
+        'report_type_id' => 'نوع البلاغ',
+        'description' => 'وصف البلاغ',
+        'location_text' => 'وصف الموقع',
+        'is_anonymous' => 'إخفاء الهوية',
         'permission_ids' => 'الصلاحيات',
         'permission_ids.*' => 'الصلاحية',
     ],

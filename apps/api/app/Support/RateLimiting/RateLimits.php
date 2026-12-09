@@ -19,6 +19,10 @@ final class RateLimits
         RateLimiter::for('register', fn (Request $r) => Limit::perHour(self::limit('register.per_hour'))->by(self::ip($r)));
         RateLimiter::for('refresh', fn (Request $r) => Limit::perMinute(self::limit('refresh.per_minute'))->by(self::ip($r)));
         RateLimiter::for('location', fn (Request $r) => Limit::perMinute(self::limit('location.per_minute'))->by(self::userOrIp($r)));
+        RateLimiter::for('manual-report', fn (Request $r) => [
+            Limit::perHour(self::limit('manual_report.per_hour'))->by('hour:'.self::userOrIp($r)),
+            Limit::perDay(self::limit('manual_report.per_day'))->by('day:'.self::userOrIp($r)),
+        ]);
         RateLimiter::for('authenticated', fn (Request $r) => Limit::perMinute(self::limit('authenticated.per_minute'))->by(self::userOrIp($r)));
         RateLimiter::for('unauthenticated', fn (Request $r) => Limit::perMinute(self::limit('unauthenticated.per_minute'))->by(self::ip($r)));
     }

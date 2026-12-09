@@ -17,6 +17,11 @@ return [
 
     'location' => ['per_minute' => (int) env('RATE_LOCATION_PER_MINUTE', 10)],
 
+    'manual_report' => [
+        'per_hour' => (int) env('RATE_MANUAL_REPORT_PER_HOUR', 10),
+        'per_day' => (int) env('RATE_MANUAL_REPORT_PER_DAY', 30),
+    ],
+
     'authenticated' => ['per_minute' => (int) env('RATE_AUTHENTICATED_PER_MINUTE', 120)],
 
     'unauthenticated' => ['per_minute' => (int) env('RATE_UNAUTHENTICATED_PER_MINUTE', 60)],
