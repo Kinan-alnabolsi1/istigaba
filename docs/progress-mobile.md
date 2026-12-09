@@ -2762,3 +2762,37 @@ Still open in the contract: `CitizenReportSummary` has no `location`/`has_locati
 - Laravel stopped right after the run (port 8000 free). One new citizen was registered in the dev DB by the test.
 
 - Sync baseline marked at `837e310` (`pnpm sync:mark`).
+
+## 2026-12-10 — S10 mobile planning: area alerts in mobile-citizen (FR-012, FR-005, FR-027, D-15, D-16, NFR-012, NFR-022) — Planning only, implementation not started (uncommitted)
+
+### Sync
+
+- `main` = `2364702`, tree clean at start. No `codex/*` or `claude/*` branches, empty stash. No new Track A commits since the S5 sync (baseline `837e310`), so `/sync-track-a` was not needed.
+
+### What was done
+
+- Plan written: `docs/plans/S10-mobile.md` (P0 11 tasks, P1 9 tasks, P2 12 tasks). Status: **approved by the owner** (see "Owner approval" below).
+- Read-only Prism probe (`pnpm mock:api`, started for the check and stopped after): `GET /me/area-alerts` → 200 with generated values only (`title: "string"`, `radius_m: 0`, 2019 date, `meta` all zeros); `page`/`per_page` accepted; `per_page=101` → Prism-generated 422 (not in the contract); no token → 401; `Prefer: code=403` → 403; `/me/notifications` ignores `type` and `is_read`.
+- Design pages: 01 (home card "My area alerts" with badge, Alerts tab), 04 (Alerts tab), 08 (area alert notification row). No list or detail page is exported; the PDF was not opened (root `CLAUDE.md` §9).
+
+### Key findings
+
+- Contract: `listMyAreaAlerts` takes only `page` / `per_page` (≤ 100); no filter, sort or `after_id`. `AreaAlert` = `id`, `title`, `hazard_description`, `center`, `radius_m`, `created_at`, all required; no severity, expiry, read state or sender. Errors: 401, 403, 500 only. `packages/api-types` matches the YAML.
+- No citizen single-alert endpoint: the detail uses the list cache, with one page-1 fallback.
+- The design 01 badge has no direct field; it comes from unread `geographic_alert` notifications (`type` + `is_read` filters).
+- `updateMyLocation` / `updateMyLocationConsent` are implemented (S1); the existing foreground sender (60 s) already makes a consenting citizen eligible. S10 only explains consent / permission state on the alerts screen.
+- No backend yet: `apps/api/app/Modules/Notifications` is empty and no route serves `/me/area-alerts`. `@maplibre/maplibre-react-native` and the realtime libraries are not in `apps/mobile-citizen/package.json`.
+
+### Open with Track A (new)
+
+S10-G1 (alerts and notifications backend; blocks the real-API run only), S10-G2 (400/422 and 429 not documented), S10-G3 (no `GET /me/area-alerts/{alertId}`), S10-G4 (`meta.total` with `type` + `is_read` filters; no `alert_id` filter), S10-G5 (alert visibility after its read notification is purged at 90 days), S10-G6 (D-16 still "open"), S10-G7 (no `AreaAlert` / notification examples for Prism), S10-G9 (language of alert text), S10-G10 (radius bound: contract "undefined" vs 50 000 in seeds and root `CLAUDE.md`). Deferred: S10-G8 (realtime, RT-G1..G5). N-G6 (field area alerts) unchanged.
+
+### Owner approval (2026-12-10, same session)
+
+- Owner reply: "Approve as recommended". `docs/plans/S10-mobile.md` is **approved**; Q1–Q12 take the recommended answers (plan §8.4): screens built as "no design, needs review" until the owner exports a page; home badge from unread `geographic_alert` notifications (`meta.total`, hidden on doubt); opening a detail marks its notification read; an area-alert notification opens its alert; one page-1 fallback for a missing detail; inline consent / permission / settings callouts; radius text only (no map, no coordinates); no distance; no timer; tab "Alerts" 3rd of 4; feature `src/features/area-alerts/`; page size 20.
+
+### Not done
+
+- No application code, tests or i18n keys written; S10 P0–P2 not started. P0 begins only on a separate instruction.
+- Real-API run waits for S10-G1. S6 (suspended at P3), S7, S8 and S9 open items unchanged.
+- Nothing committed, pushed or merged.
