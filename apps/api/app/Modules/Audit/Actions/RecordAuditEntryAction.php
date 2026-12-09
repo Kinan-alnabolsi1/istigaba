@@ -3,8 +3,10 @@
 namespace App\Modules\Audit\Actions;
 
 use App\Modules\Audit\DTOs\AuditEntryData;
+use App\Modules\Audit\DTOs\RecordedAuditEntryData;
 use App\Modules\Audit\Models\AuditLog;
 use App\Modules\Audit\Queries\ActorRoleQuery;
+use Carbon\CarbonImmutable;
 use LogicException;
 
 /**
@@ -15,7 +17,7 @@ final class RecordAuditEntryAction
 {
     public function __construct(private readonly ActorRoleQuery $roles) {}
 
-    public function handle(AuditEntryData $entry): void
+    public function handle(AuditEntryData $entry): RecordedAuditEntryData
     {
         if ($entry->actorId !== null
             && ! $entry->action->allowsCitizenActor()
@@ -23,7 +25,7 @@ final class RecordAuditEntryAction
             throw new LogicException("A Citizen cannot be the actor of audit action {$entry->action->value} (S2 Q9, H1).");
         }
 
-        AuditLog::query()->create([
+        $row = AuditLog::query()->create([
             'actor_id' => $entry->actorId,
             'action' => $entry->action->value,
             'entity_type' => $entry->entityType,
@@ -33,5 +35,7 @@ final class RecordAuditEntryAction
             'reason' => $entry->reason,
             'ip_address' => $entry->ipAddress,
         ]);
+
+        return new RecordedAuditEntryData($row->id, CarbonImmutable::instance($row->created_at ?? now()));
     }
 }

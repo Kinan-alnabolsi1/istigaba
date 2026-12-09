@@ -31,6 +31,8 @@ it('NFR-010 audit action values are stable', function () {
         'field_unit.create',
         'field_unit.update',
         'setting.update',
+        'identity.reveal',
+        'identity.reveal_failed',
     ]);
 })->group('NFR-010');
 

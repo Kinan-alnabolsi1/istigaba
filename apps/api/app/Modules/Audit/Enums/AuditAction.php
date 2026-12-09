@@ -21,6 +21,9 @@ enum AuditAction: string
     case FieldUnitCreate = 'field_unit.create';
     case FieldUnitUpdate = 'field_unit.update';
     case SettingUpdate = 'setting.update';
+    case IdentityReveal = 'identity.reveal';
+    /** D-29 (S4 Q1): a staff reveal attempt that failed; the outcome code is in `new_value`. */
+    case IdentityRevealFailed = 'identity.reveal_failed';
 
     /**
      * S2 Q9: a Citizen may be the actor only of account actions (user.*, auth.*), never of a row about a

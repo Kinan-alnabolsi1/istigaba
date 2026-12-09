@@ -4,6 +4,7 @@ use App\Modules\Audit\Models\AuditLog;
 use App\Modules\Identity\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Contract\Concerns\ContractValidator;
 
 /*
@@ -15,7 +16,7 @@ use Tests\Contract\Concerns\ContractValidator;
 uses(RefreshDatabase::class);
 
 /** Admin write operations that later slices implement (and cover with their own audit tests). */
-const ADMIN_WRITES_OF_LATER_SLICES = ['revealAnonymousReporterIdentity']; // S4
+const ADMIN_WRITES_OF_LATER_SLICES = []; // S4 implemented revealAnonymousReporterIdentity, the last one
 
 /**
  * operationId => [method, path (with {placeholders}), body, expected audit action]. Placeholders are filled
@@ -36,6 +37,7 @@ function admin_write_scenarios(): array
         'createFieldUnit' => ['post', '/admin/field-units', ['name' => 'إسعاف المزة 4', 'unit_type' => 'إسعاف'], 'field_unit.create'],
         'updateFieldUnit' => ['patch', '/admin/field-units/{fieldUnitId}', ['availability' => 'busy'], 'field_unit.update'],
         'updateSetting' => ['put', '/admin/settings/sos_cancel_timeout_seconds', ['value' => '7'], 'setting.update'],
+        'revealAnonymousReporterIdentity' => ['post', '/admin/reports/{anonymousReportId}/reporter-identity/reveal', ['reason' => 'False-report investigation.'], 'identity.reveal'],
     ];
 }
 
@@ -67,6 +69,13 @@ beforeEach(function () {
         'reportTypeId' => (int) DB::table('report_types')->insertGetId(['category' => 'الطوارئ المدنية', 'name' => 'حريق', 'responsible_authority' => 'الدفاع المدني']),
         'fieldUnitId' => newFieldUnit(),
     ];
+    $anonymousReportId = (string) Str::uuid();
+    DB::table('reports')->insert([
+        'id' => $anonymousReportId, 'reporter_id' => userWithRole(Role::CITIZEN)->id, 'report_type_id' => $this->fixtures['reportTypeId'],
+        'source' => 'manual', 'is_anonymous' => true, 'description' => 'Anonymous report', 'current_status' => 'received',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $this->fixtures['anonymousReportId'] = $anonymousReportId;
 });
 
 it('NFR-010 H4 every admin write operation writes exactly one audit row with its action', function (string $operationId) {

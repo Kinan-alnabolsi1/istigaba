@@ -1,11 +1,14 @@
 <?php
 
+use App\Modules\Reporting\Http\Middleware\RecordFailedRevealAttempt;
 use App\Modules\Reporting\Http\Middleware\ValidateReportUploadSize;
 use App\Support\Exceptions\ErrorRenderer;
 use App\Support\Health\HealthController;
+use App\Support\Http\NoStore;
 use App\Support\Http\SecurityHeaders;
 use App\Support\Http\SetLocaleFromAcceptLanguage;
 use App\Support\RequestId\RequestIdMiddleware;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -25,6 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend([RequestIdMiddleware::class, SecurityHeaders::class, SetLocaleFromAcceptLanguage::class, ValidateReportUploadSize::class]);
         // Passwords are never trimmed (the framework already skips `password`/`current_password`).
         $middleware->trimStrings(except: ['new_password']);
+        // FR-037 / D-29 (docs/plans/S4.md §1.1): `no-store` wraps authentication so 401 is covered too, and the
+        // failed-attempt recorder sits right after authentication, around throttle, role and permission.
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: NoStore::class);
+        $middleware->appendToPriorityList(after: AuthenticatesRequests::class, append: RecordFailedRevealAttempt::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         ErrorRenderer::register($exceptions);

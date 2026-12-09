@@ -3,6 +3,7 @@
 namespace App\Modules\Audit\Models;
 
 use App\Support\Database\AppendOnlyBuilder;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -21,6 +22,7 @@ use LogicException;
  * @property array<string, mixed>|null $new_value
  * @property string|null $reason
  * @property string|null $ip_address
+ * @property CarbonImmutable|null $created_at
  */
 #[UseEloquentBuilder(AppendOnlyBuilder::class)]
 final class AuditLog extends Model

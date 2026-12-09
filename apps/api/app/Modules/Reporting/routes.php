@@ -3,6 +3,7 @@
 use App\Modules\Reporting\Http\Controllers\ManualReportController;
 use App\Modules\Reporting\Http\Controllers\MyReportAttachmentController;
 use App\Modules\Reporting\Http\Controllers\MyReportsController;
+use App\Modules\Reporting\Http\Controllers\ReporterIdentityController;
 use App\Modules\Reporting\Http\Controllers\ReportTypeController;
 use App\Support\Http\AttachmentDownload;
 use Illuminate\Support\Facades\Route;
@@ -38,3 +39,9 @@ Route::middleware(['auth:api', 'role:System Administrator', 'permission:settings
         Route::post('/report-types', [ReportTypeController::class, 'store']);
         Route::patch('/report-types/{reportTypeId}', [ReportTypeController::class, 'update'])->whereNumber('reportTypeId');
     });
+
+// FR-037: the only route that returns an anonymous reporter's identity. `no-store` first so even 401 is
+// covered; `reveal-attempt` records failed attempts of authenticated callers (D-29). reportId is checked
+// in the action (404), not by a route constraint, so malformed ids are recorded too.
+Route::post('/admin/reports/{reportId}/reporter-identity/reveal', [ReporterIdentityController::class, 'reveal'])
+    ->middleware(['no-store', 'auth:api', 'reveal-attempt', 'role:System Administrator', 'permission:identity.reveal', 'throttle:identity-reveal']);

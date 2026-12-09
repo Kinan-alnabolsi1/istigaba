@@ -22,6 +22,9 @@ return [
         'per_day' => (int) env('RATE_MANUAL_REPORT_PER_DAY', 30),
     ],
 
+    // FR-037: identity reveal, per administrator (failed attempts count too).
+    'identity_reveal' => ['per_hour' => (int) env('RATE_IDENTITY_REVEAL_PER_HOUR', 10)],
+
     'authenticated' => ['per_minute' => (int) env('RATE_AUTHENTICATED_PER_MINUTE', 120)],
 
     'unauthenticated' => ['per_minute' => (int) env('RATE_UNAUTHENTICATED_PER_MINUTE', 60)],
