@@ -364,3 +364,18 @@ Once the reviewed files are available on `main`, Track B should pull the revisio
 | `getOperationsReport` | **Done** (A10). Fixed anonymous reporter, staff-only timeline actors, `ai_extraction` and `active_assignment` are `null` until S8/S7 | `OperationsReportsTest`, `tests/Privacy/ReportSurfacesPrivacyTest` |
 
 All six S3 report operations are reachable on Laravel under `/api/v1`. `administrative_area` stays `null` for new reports (automatic area matching is deferred), and manual reports have no severity or score until a later slice classifies them.
+
+## S3 close-out — Contract Notes for Track B (2026-12-09)
+
+Track A closed S3. All six S3 report operations and both attachment downloads are **Backend: done, Tested: Pest + real HTTP, Reachable on Laravel** under `/api/v1`. Please run `/sync-track-a` on this revision and record B01–B03 in `docs/progress-mobile.md`.
+
+**Changes that touch Track B:**
+- `packages/i18n` (`reports` namespace, additive only): `reports.severity.*`, `reports.source.*`, `reports.anonymousReporter`, `reports.fileType.*`. No existing key changed.
+- `packages/api-types`: two new download operations (additive). No existing type changed.
+- `apps/mobile-citizen/design/INDEX.md` line 23: the PDF title quote now reads "the same UI UX design PDF" (owner-approved one-line edit to make `tooling/brand-name.test.mjs` pass). Nothing else in Track B files changed.
+
+**What B01–B03 should verify on real Laravel:**
+- Multipart: `is_anonymous` `1`/`0`, `location[latitude]`/`location[longitude]`, repeated `attachments[]`. The server checks real bytes, so the part MIME and file name do not matter.
+- Errors: 422 `errors.attachments` (more than 5) and `errors.attachments.N` (bad item, localized), 413 `payload_too_large`, 429 after 10/hour or 30/day.
+- Reads: `status` as a comma list (`status=open` works), attachment metadata with `download_url` (Bearer still required, link valid 5 minutes).
+- Local dev server: start Laravel with the `api (dev DB)` entry in `.claude/launch.json` (`php -S` with 51M/253M/6). `php artisan serve` on Windows cannot stage uploads.

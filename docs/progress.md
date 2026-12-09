@@ -670,3 +670,29 @@ Real Laravel (local dev DB) with a dispatcher signed in by the owner, at 1440 ×
 - **Fixed during the check:** the map layer toggle overlapped Leaflet's zoom buttons (zoom moved to the bottom corner); Reports and Units are now two independent toggles, both on, as in p02; the anonymous badge and timeline status pill no longer stretch full width; English user text in RTL (and Arabic in LTR) keeps its own direction; p04/p05 "Incident and location" card with labelled rows, the image-metadata note and the timeline time at the row end; the detail header is start-aligned; the queue title isolates the Arabic type name so English shows "type · place".
 - **Verified:** queue in advisory order with chips, real report and unit markers with localized labels, `status=closed` filter request and empty state, pagination summary, anonymous detail with no identity, identified detail with name and phone, authenticated image preview (200 from the operations download route, Blob), no console errors.
 - **Remaining differences (later slices or data):** no Edit/Close/Assign buttons, assignment card or chat (S6/S7/S9); no "Live · Updated" indicator or notification bell (S6); the detail page has no mini map; priority shows "—" and severity "Unclassified" until a later slice classifies reports; dark mode uses the light OSM tiles because `VITE_MAP_TILE_URL_DARK` is empty; native date inputs follow the browser locale.
+
+# S3 close-out (A14), Track A, 2026-12-09
+
+**S3 is closed for Track A.** Track B verification (B01–B03) is handed off; see [S3 §0](plans/S3.md#0-status-review-2026-12-09) and the [Track B notes](api/CONTRACT_NOTES_TRACK_B.md#s3-close-out--contract-notes-for-track-b-2026-12-09).
+
+## Done
+- A01–A13 on `main`. A15 deferred and A16 left unscored by the owner-approved simplification.
+- Traceability: `S3` in `docs/traceability/implemented.json` registers FR-007, FR-009, FR-010, FR-019, FR-020, FR-021, FR-022, FR-023, NFR-013, NFR-016, NFR-017, NFR-019, NFR-020. Coverage that later slices complete: FR-009 (reveal S4, chat S9, field S7), FR-019 and FR-021 (live updates S6, unit writes S7), FR-022 (scores once severity is set in S5/S6), FR-020 area values (A15, deferred). NFR-001 timing and NFR-002/004 live performance stay open for B01 and S6.
+- Restored green CI: with the owner's approval, one line in Track B's `apps/mobile-citizen/design/INDEX.md` no longer quotes the retired product spelling (`tooling/brand-name.test.mjs`). CI on `main` had been red since `654e01b`.
+
+## Release gates (local, final commit)
+| Check | Result |
+| --- | --- |
+| Pest (`istigaba_test`) | 596 passed, 4,347 assertions |
+| Pint, Larastan | Passed, 0 errors |
+| `composer audit`, `pnpm audit --audit-level high` | No advisories / passed |
+| `pnpm lint`, `pnpm typecheck` | Passed |
+| `pnpm test` | Passed after the known Windows Jest transform-cache `EPERM` retry with a separate cache: Citizen 534 passed, Field 240 + profile suite 5 passed; web, packages and tooling passed |
+| `pnpm openapi:lint`, `pnpm api-types:check` | Passed, 12 existing warnings, no type diff |
+| `pnpm schema:drift`, `pnpm tokens:check`, `pnpm traceability` | Passed (29 declared IDs) |
+| `web-ops` and `web-admin` builds | Passed |
+| Real HTTP and browser | Recorded in the A05–A13 and visual-check sections above |
+
+## Next
+- Track B: B01–B03.
+- S4 (identity reveal and the complete report privacy suite): write `docs/plans/S4.md` for approval.
