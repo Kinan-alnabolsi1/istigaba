@@ -20,6 +20,7 @@ import {
 } from '@istigaba/web-ui';
 import { Lock } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Empty, LoadError, Loading } from '../../../components/QueryState';
 import { useRoles } from '../../roles';
@@ -45,12 +46,22 @@ const ENTITY_TYPES = [
   'field_unit',
   'system_setting',
   'login_identifier',
+  'report',
 ] as const;
 const SENSITIVE_ACTION = 'identity.reveal';
 
 function shortId(id: string | null | undefined): string {
   if (!id) return '—';
   return /^[0-9a-f-]{36}$/i.test(id) ? `#${id.slice(0, 8).toUpperCase()}` : id;
+}
+
+function initialFilters(params: URLSearchParams): AuditFilters {
+  const action = params.get('action') ?? '';
+  return {
+    ...EMPTY_AUDIT_FILTERS,
+    action: (AUDIT_ACTIONS as readonly string[]).includes(action) ? action : '',
+    entityId: params.get('entity_id') ?? '',
+  };
 }
 
 /** One line from the stored values, e.g. "role: Dispatcher · fields: email, phone". */
@@ -145,8 +156,10 @@ function Details({ entry }: { entry: AuditLogEntry | undefined }) {
 export function AuditLogsPage() {
   const { t } = useTranslation();
   const id = useId();
-  const [filters, setFilters] = useState<AuditFilters>(EMPTY_AUDIT_FILTERS);
-  const [entityIdText, setEntityIdText] = useState('');
+  // Deep links (e.g. "View entry in the audit log" after a reveal) preset the action and entity id.
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState<AuditFilters>(() => initialFilters(searchParams));
+  const [entityIdText, setEntityIdText] = useState(() => searchParams.get('entity_id') ?? '');
   const [fromText, setFromText] = useState('');
   const [toText, setToText] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);

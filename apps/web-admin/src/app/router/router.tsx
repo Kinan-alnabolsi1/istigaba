@@ -2,6 +2,7 @@ import { Navigate, createBrowserRouter } from 'react-router';
 import { ChangePasswordPage, LoginPage, ProfilePage, RequireAuth } from '../../features/auth';
 import { AuditLogsPage } from '../../features/audit-logs';
 import { FieldUnitsPage } from '../../features/field-units';
+import { IdentityRevealPage } from '../../features/identity-reveal';
 import { RolesPage } from '../../features/roles';
 import { SettingsPage } from '../../features/settings';
 import { UsersPage } from '../../features/users';
@@ -58,6 +59,11 @@ export function createAppRouter() {
                 subtitleKey: 'web:admin.audit.subtitle',
                 readOnly: true,
               } satisfies RouteTitle,
+            },
+            {
+              path: 'identity-reveal',
+              element: <IdentityRevealPage />,
+              handle: { titleKey: 'web:admin.identityReveal.title' } satisfies RouteTitle,
             },
             {
               path: 'profile',
