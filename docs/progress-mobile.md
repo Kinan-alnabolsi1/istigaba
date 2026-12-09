@@ -2482,3 +2482,44 @@ Limits come from `reports` through its `index.ts` (`ATTACHMENT_LIMITS`, `VOICE_N
 - Real API tests and NFR-003 (plan §16); S8-G1..G9 still unanswered. Observed on Prism: confirm answers 200 by default (the documented replay) and 201 only on request; draft 409s use `invalid_state_transition` (S8-G3 still asks Track A to confirm).
 - Client timeout vs network error still indistinguishable in `ApiError` (api-client, Track A).
 - S6 (suspended at P3) and S7 (P8a partial) unchanged; their open gaps stay open. No commit, push or merge.
+
+## 2026-12-09 — S9 mobile planning: chat with the operations room in mobile-citizen (FR-025, FR-009, FR-010, NFR-011, NFR-022) — Planning only, implementation not started (uncommitted)
+
+### Sync and CI
+
+- `git pull --rebase origin main`: fast-forward `654e01b` → `7d73b3b` (19 Track A commits, no local changes, no conflicts).
+- `/sync-track-a` (baseline `6993f90` → `7d73b3b`): S3 contract changes (multipart report, attachment downloads, query parsing), `payload_too_large` in `api-client`, web-ops i18n keys, `CLAUDE.md` §8 "no AI attribution in commits". Nothing touches chat. No Track B file needed a change (`payload_too_large` already mapped in `packages/mobile-auth/src/errors.ts`; the lockfile change is web-ops only, `pnpm install` not run). Checks green: typecheck + tests for mobile-citizen (534 passed, 43 skipped) and mobile-field (245 passed, 42 skipped), `@istigaba/ui`, `@istigaba/mobile-auth`, `@istigaba/api-client`, `@istigaba/i18n`, ESLint and Prettier on Track B paths. Baseline marked at `7d73b3b`.
+- CI (public Actions page, `gh` not installed, logs need sign-in): run #70 (`5dae1f3`) green; #71 (`7d73b3b`, HEAD) green (re-checked at the end of the session); #63/#64 (the S8 progress commits) failed on `tooling/brand-name.test.mjs` (retired product spelling in `apps/mobile-citizen/design/INDEX.md`), fixed by Track A in `2005b23`.
+
+### What was done
+
+- Plan written: `docs/plans/S9-mobile.md` (P0–P5, plus P4-RT kept outside local completion). Status: **draft, awaiting owner approval**.
+- Design page 12 exported from the UI UX design PDF, page 15 (ar) / 31 (en), Windows PDF renderer at 1x: `apps/mobile-citizen/design/12-chat.ar.png`, `12-chat.en.png`; `design/INDEX.md` gained row 12 and the export note. The entry-point buttons already exist on `05-report-tracking` (PDF 12/28) and `07-sos-sent` (PDF 5/21); not re-exported. The brief's page numbers for 05 and 07 were swapped (plan Q11).
+- Prism (read-only, temporary `pnpm mock:api`, stopped after): GET chat list 200 with schema-generated values only (no examples), `after_id` ignored, 401/403/404/400 as documented; `getMyReport` has only the `anonymous` example. No POST sent.
+
+### Key findings
+
+- Contract: `listMyReportChatMessages` (oldest first, `after_id`, `page`/`per_page` ≤ 100) and `sendMyReportChatMessage` (`message` 1..4000, 409 `report_closed`, 422, 429 30/min, no `Idempotency-Key`). `ChatMessageCitizen` = `id`, `report_id`, `sender_role` (`citizen` | `operations_room`), `is_mine`, `message`, `sent_at`. No read or delivery state.
+- Only `closed` blocks sending; the chat stays readable after closure (D-18). Report status and `is_anonymous` come from `getMyReport`.
+- No polling mechanism is documented (`after_id` is for reconnect catch-up) and S6 Q4 forbids timed polling; the plan defaults to refetch on open, focus, foreground, pull-to-refresh and after send (owner Q1). Realtime (`chat.message.created`) stays blocked by RT-G1..G5 and the new S9-G6.
+- No notification type opens the chat (D-22b): no notification entry point.
+- No chat backend yet (`apps/api/app/Modules/Chat/routes.php` has no routes).
+
+### Open with Track A (new)
+
+S9-G1 (chat backend), S9-G2 (chat examples for Prism), S9-G3 (`report_closed` 409 example), S9-G4 (pagination with oldest-first and `after_id`), S9-G5 (length unit, whitespace-only, 422 field), S9-G6 (citizen realtime channel), S9-G7 (no idempotency on send), S9-G8 (`getMyReport` closed / identified / SOS examples). RT-G1..G5 and N-G7 (S6) unchanged.
+
+### Owner decisions requested
+
+Q1–Q12 in `docs/plans/S9-mobile.md` §10 (refresh strategy, route, failed-send handling, trimming, length counting, new-message indicator, closed-report chat button, header label, optional 05 re-export, bubble reuse, PDF numbering, POST on Prism).
+
+### Not done
+
+- No application code, tests or i18n keys written; S9 P0–P5 not started. Real API integration deferred until Track A delivers S9-G1.
+- S6 (suspended at P3), S7 (open at P5b/P7/P8b) and S8 (P0–P5 on Jest + Prism; real API and emulator passes open) unchanged, with their open gaps.
+- Nothing committed, pushed or merged.
+
+### Owner approval (2026-12-09, same session)
+
+- Owner reply: "Approve as recommended". `docs/plans/S9-mobile.md` is **approved**; Q1–Q12 take the recommended answers (plan §10.1): no timed polling (S6 Q4 kept, refetch on open, focus, foreground, pull-to-refresh and after send), route `app/chat/[reportId].tsx`, no automatic send retry and no optimistic pending bubble, trim and block whitespace-only, code-point counting with a counter after 3800, a "new messages" button while reading older messages, chat button also for closed reports, `mobile.chat.typeReport` header label, no 05 re-export, separate `chat` components, actual PDF page mapping, POST on Prism allowed from P0.
+- Implementation not started: P0 begins only when the owner asks for it. S9-G1..G8 and RT-G1..G5 stay open. Nothing committed.
