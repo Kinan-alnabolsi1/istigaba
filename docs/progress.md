@@ -715,3 +715,38 @@ Owner request: close the visual gap to designs 02–05 (map, markers, details), 
 **Checks:** Web Ops Vitest 25 passed (new `map-markers.test.ts`), typecheck, lint, Prettier and build clean.
 
 **Remaining differences:** actions, assignment details, AI data and chat (S6/S7/S8/S9); live indicator, notification bell and sidebar count (S6); Field units, Geographic alerts and Statistics screens (S7/S10/S11); markers stay grey until reports get a severity (S5/S6); popup has no nearest-unit line (S7).
+
+# S4 — Identity reveal and the complete REST privacy suite, Track A (2026-12-09)
+
+Plan: [docs/plans/S4.md](plans/S4.md), approved by the owner with decisions Q1–Q3.
+
+## Done
+- **Owner decisions:** Q1 failed attempts → `identity.reveal_failed` audit rows for staff, one JSON log line (user id, status) for a Citizen; Q2 the confirmation dialog says the server records the IP (it does, from the request); Q3 `reason` is bounded at **1000 characters** (code points, after trimming) in `openapi.yaml`, the FormRequest and the web-admin schema. `packages/api-types` regenerated in the same commit; Track B told in `CONTRACT_NOTES_TRACK_B.md` (no mobile impact).
+- **A01 backend:** `POST /admin/reports/{reportId}/reporter-identity/reveal` (Reporting module). One transaction: anonymity check → `identity.reveal` audit row (actor, report, reason, IP; `old_value`/`new_value` null) → identity read. An audit-write failure returns 500 with nothing revealed and no SQL bindings in logs (`RevealNotRecorded`). `Cache-Control: no-store` on every response including 401 (`no-store` middleware ahead of auth in the priority list). Rate limit 10/hour per admin (`RATE_IDENTITY_REVEAL_PER_HOUR`). D-29 recorder wraps throttle, role and permission and records 403/404/409/422/429/500 outcomes. `AuditCoverageTest` now has no admin write left for a later slice.
+- **A02 privacy suite (P1–P9):** another citizen's access (P2), dispatcher error bodies (P3), audit log after a reveal (P4), every failed reveal response (P5), log output for success, Citizen attempt and audit failure (P6), events, queued jobs and cache (P7), a route coverage guard that fails when a later slice registers a report route without a privacy case (P8), and a contract guard that `RevealedIdentity` has exactly one user (P9).
+- **A03 shared packages:** `AUDIT_ACTIONS` mirrors the two new actions; i18n strings for pages 09–11 in ar/en, audit action labels and the `report` entity type. `packages/web-ui` `DialogContent` gained an optional `overlayClassName` (used for `bg-scrim-sensitive`).
+- **A04 web-admin:** `/identity-reveal` with the restricted strip, request card (UUID check), confirmation dialog (mandatory non-blank reason with a 1000-character counter, mandatory statement, server-recorded IP note), result card (shown once, dropped on "Hide and close", new request or leaving the page; mutation `gcTime: 0`, no retry, no store, no storage) and the "Previous disclosures" panel from `listAuditLogs?action=identity.reveal` (only with `audit.view`). "Restricted area" nav section only with `identity.reveal`. The audit log page reads `action` and `entity_id` from the URL ("View entry in the audit log").
+- **Traceability:** `S4: FR-037` in `docs/traceability/implemented.json`.
+
+## Checks (local)
+| Check | Result |
+| --- | --- |
+| Pest (`istigaba_test`) | 632 passed, 4,704 assertions (incl. 26 reveal feature tests and the privacy suite) |
+| Pint, Larastan | Passed, 0 errors |
+| `pnpm lint`, `pnpm typecheck` | Passed |
+| `pnpm test` | Passed: web-admin 54 (8 new), web-ops 25, packages, Citizen 637, Field 245 |
+| `pnpm openapi:lint`, `pnpm api-types:check` | Passed, 12 existing warnings, no type diff |
+| `pnpm schema:drift`, `pnpm tokens:check`, `pnpm traceability` | Passed (30 declared IDs) |
+| web-admin build | Passed |
+| Real HTTP (local dev API, minted token) | 200 with the four identity fields and `no-store`; 409 named report; 422 blank and 1001-character reason; 403 Dispatcher; 401 no token — all `no-store`. Audit rows 20–24 in the dev DB hold reason and outcome, no identity. Today's dev log has no reporter identity value and no reason text. |
+
+## Not verified yet
+- **Browser comparison with pages 09–11** (ar RTL / en LTR, light / dark). Signing in to the local web-admin needs the owner (a local session could not be created for the browser pane in this session).
+
+## Open items
+- Manual report `description` (`text`) is unbounded in the contract and in validation (seen while choosing the Q3 bound). Needs a decision in a later slice; not changed in S4.
+- Privacy cases for WebSocket, notifications, chat, field and export arrive with S6, S7, S9 and S11; the P8 guard forces each new report route to add one.
+
+## Next
+- Owner signs in to the local web-admin; then the visual check of 09–11 and any fixes.
+- S5 (SOS) plan.
