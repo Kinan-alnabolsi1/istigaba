@@ -2576,3 +2576,70 @@ Q1–Q12 in `docs/plans/S9-mobile.md` §10 (refresh strategy, route, failed-send
 - Prism ≠ backend: no chat routes in Laravel (S9-G1). Real API integration not verified. S9-G1..G8 and RT-G1..G5 unchanged.
 - Not visually checked on the emulator (05/07 buttons ar/en, light/dark).
 - S6, S7, S8 status unchanged. Nothing committed, pushed or merged.
+
+## 2026-12-09 — S3 Track B verification B01–B03 on real Laravel (FR-007, FR-008, FR-009, FR-010, D-23, D-24, D-25, NFR-020)
+
+### Sync and environment
+
+- `main` = `origin/main` = `564f53d`; `/sync-track-a` earlier this session (S4: admin-only, no mobile impact), baseline marked at `564f53d`.
+- Laravel served from `apps/api/public` with `php -S 127.0.0.1:8000` and the same upload limits as the `api (dev DB)` launch entry (51M/253M/6), but with **Herd PHP 8.4.28**: the PATH `php` is XAMPP 8.2.12, which fails `composer` platform check (`php ^8.4`). `GET /health` → 200.
+- Dev DB `istigaba` (PostgreSQL 18 service running): all migrations had run. Report types and system settings were missing, so `php artisan migrate --seed` was run (all seeders idempotent: Identity, FirstAdmin, ReportType, SystemSetting, Demo).
+- `apps/api/.env` (local, git-ignored) had no `DEMO_USER_PASSWORD`; a random 8+ character value was added so DemoSeeder creates the demo accounts. It is not written anywhere else. `REPORT_MEDIA_FFPROBE_PATH` is also missing and FFmpeg is not installed (see blockers).
+- mobile-citizen pointed at the real API only through its own script (`pnpm android:api` → `EXPO_PUBLIC_API_TARGET=api`, `.env` already `http://10.0.2.2:8000/api/v1`). No `.env` file of the app was edited.
+- Emulator `Pixel_8`: the snapshot boot froze the guest (clock stopped), so it was cold-booted (`-no-snapshot-load`). The existing local citizen debug APK (built 2026-12-08, after the last `package.json` change) was installed with `adb install -r`; Metro via `adb reverse tcp:8081`.
+
+### B01 + B02 — opt-in real-API suite (new)
+
+- `apps/mobile-citizen/test/real-api.reports.test.ts`: the app's own `reportsApi`, `myReportsApi`, shared client and `toFormErrors` against Laravel (no API mocks). Skipped unless `REAL_API_URL` is set:
+  `REAL_API_URL=http://127.0.0.1:8000/api/v1 pnpm --filter mobile-citizen exec jest test/real-api.reports.test.ts`
+- The RN multipart builder runs unchanged on Node's spec `FormData` (same `deviceFormData` pattern as the S8 Prism suites), with each `{ uri, name, type }` descriptor replaced by the file's real bytes. Registers a fresh citizen per run and uses up its hourly manual-report budget (last case).
+- Result: **11/11 passed** (two runs).
+
+| Check | Result |
+|---|---|
+| FR-008 D-25 type list grouped, authority present, no SOS type | pass |
+| FR-007 FR-009 JSON `is_anonymous: true` → 201 `received`, `source: manual` | pass |
+| FR-007 JSON `is_anonymous: false` with `location` echoed | pass |
+| FR-007 FR-009 D-24 multipart `is_anonymous=1`, `location[latitude]`/`[longitude]`, `attachments[]` PNG → 1 image attachment, upload progress reaches 100 | pass |
+| FR-007 multipart `is_anonymous=0`, PNG bytes in a part named `.jpg`/`image/jpeg` (bytes decide) | pass |
+| D-24 six attachments → 422 `errors.attachments` (Arabic), mapped by `toFormErrors` | pass |
+| D-24 non-media bytes as item 2 → 422 `errors["attachments.1"]` only, localized | pass |
+| FR-010 list `status=open` and `status=received,closed` (comma serializer) contain the new reports; `closed` empty | pass |
+| FR-010 FR-009 detail: timeline `[received]`, attachment `image/png` + absolute `download_url`; download with Bearer → 200 PNG bytes, without Bearer → 401 | pass |
+| FR-010 unknown id → 404 | pass |
+| NFR-020 11th manual report in the hour → 429 `rate_limited` with `retryAfterSeconds` > 0 | pass |
+
+- No automatic replay: `useCreateReport` is a mutation with TanStack's default `retry: 0` (unchanged, covered by existing Jest).
+- 413 `payload_too_large` not exercised (needs a body over `post_max_size` 253 MB); the client blocks oversize files before upload.
+
+### B03 — native app on the emulator against real Laravel
+
+Signed in as `citizen1@demo.istigaba.test`; dev badge "API: Real API".
+
+| Step | Result |
+|---|---|
+| Login, `/me`, home greeting with the seeded name | pass |
+| Type picker (step 1) shows the 4 seeded categories with authorities, no SOS | pass |
+| Manual report: description, Hide my identity on, photo from the Android system photo picker (282 KB PNG), Send | pass: "Your report was sent"; server row `is_anonymous = true`, `source = manual`, 1 attachment `image/png` 289,052 bytes |
+| Home active-report card "Received"; My reports list with "Identity hidden"; "In progress" filter (comma status) | pass |
+| Detail: timeline Received + 6 pending steps, photo metadata | pass |
+| Arabic RTL + Dark (language reload keeps the session) on home and detail | pass |
+
+- Laravel request log for the session: `POST /me/reports` 201, `GET /me/reports` 200, `GET /me/reports/{id}` 200. `GET /me/notifications` → 404: S6 is contract-only, expected.
+- Minor (dev builds only): in RTL the `DevApiTargetBadge` text renders as "واجهة API: الخادم الحقيقي" with the colon on the wrong side (bidi). Not app UI; not changed.
+
+### Gates
+
+| Gate | Result |
+|---|---|
+| mobile-citizen Jest (default, real-API suites skipped) | 637 passed, 69 skipped (57 suites: 50 passed, 7 skipped) |
+| mobile-citizen `typecheck` (16 routes) | pass |
+| ESLint + Prettier `apps/mobile-citizen` | pass |
+
+### Blockers / open
+
+- **Video and voice note uploads are not verifiable on this machine:** FFmpeg/`ffprobe` is not installed, and `REPORT_MEDIA_FFPROBE_PATH` is not set in `apps/api/.env`. A valid 1 s WAV voice note returned 422 `attachments.0` ("not a supported … or the file is damaged"). The server log does not record the reason (by design); the probe code (`ReportMediaProbe`) throws `InvalidReportMedia` when the decoder cannot run. Installing FFmpeg is a developer decision (new local tool). Images are fully verified.
+- Environment note for Track A: the `api (dev DB)` launch entry runs the PATH `php`; on this machine that is PHP 8.2 and Laravel refuses to boot. Herd PHP 8.4 was used directly.
+- Observation for Track A (no mobile impact; axios sends `Accept: application/json`): an unauthenticated request **without** `Accept: application/json` (e.g. plain `curl /api/v1/report-types`) returns 500 `internal_error` (`Route [login] not defined`) instead of 401.
+- Not verified: "My current location" on the emulator (no GPS fix set), video/voice note (FFmpeg), 413, iOS.
+- Left running for the developer: Laravel on `127.0.0.1:8000`, Metro (`android:api`) on 8081, emulator `Pixel_8` with the citizen app signed in (Arabic, Dark). Nothing committed.
