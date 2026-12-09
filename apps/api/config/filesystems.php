@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Report attachments live here. Only the authenticated download routes may serve them (S3 A05).
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

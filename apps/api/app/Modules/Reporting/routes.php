@@ -1,7 +1,9 @@
 <?php
 
 use App\Modules\Reporting\Http\Controllers\ManualReportController;
+use App\Modules\Reporting\Http\Controllers\MyReportAttachmentController;
 use App\Modules\Reporting\Http\Controllers\ReportTypeController;
+use App\Support\Http\AttachmentDownload;
 use Illuminate\Support\Facades\Route;
 
 // Reporting module routes, loaded under /api/v1 with the api middleware group by ReportingServiceProvider.
@@ -10,6 +12,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/me/reports', [ManualReportController::class, 'store'])
     ->middleware(['auth:api', 'role:Citizen', 'throttle:manual-report']);
+
+// S3 A05: the Bearer JWT is checked before the 5-minute signature (signed:relative).
+Route::get('/me/reports/{reportId}/attachments/{attachmentId}', [MyReportAttachmentController::class, 'show'])
+    ->middleware(['auth:api', 'role:Citizen', 'throttle:authenticated', 'signed:relative'])
+    ->name(AttachmentDownload::CITIZEN_ROUTE);
 
 // Every authenticated role (FR-008). `purpose=all` is limited to Dispatcher/Admin inside the action.
 Route::middleware(['auth:api', 'role:Citizen,Dispatcher,Field Unit Representative,System Administrator', 'throttle:authenticated'])

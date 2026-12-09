@@ -2,7 +2,9 @@
 
 namespace App\Modules\Reporting\Http\Resources;
 
+use App\Modules\Reporting\DTOs\AttachmentData;
 use App\Modules\Reporting\DTOs\CitizenReportData;
+use App\Support\Http\AttachmentDownload;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -31,7 +33,14 @@ final class CitizenReportResource extends JsonResource
             'severity' => null,
             'created_at' => $report->createdAt->toISOString(),
             'timeline' => [['status' => $report->status, 'changed_at' => $report->changedAt->toISOString()]],
-            'attachments' => [],
+            'attachments' => array_map(static fn (AttachmentData $a): array => [
+                'id' => $a->id,
+                'file_type' => $a->fileType,
+                'mime_type' => $a->mimeType,
+                'size_bytes' => $a->sizeBytes,
+                'uploaded_at' => $a->uploadedAt->toISOString(),
+                'download_url' => AttachmentDownload::link(AttachmentDownload::CITIZEN_ROUTE, $a->reportId, $a->id),
+            ], $report->attachments),
         ];
     }
 }
