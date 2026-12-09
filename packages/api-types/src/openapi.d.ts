@@ -2584,7 +2584,7 @@ export interface components {
             created_at: string;
         };
         RevealIdentityRequest: {
-            /** @description Mandatory justification (security necessity / false-report investigation). Stored in `audit_logs.reason`. Whitespace-only is rejected. */
+            /** @description Mandatory justification (security necessity / false-report investigation). Stored in `audit_logs.reason`. Whitespace-only is rejected. At most 1000 characters after trimming (owner decision S4 Q3). */
             reason: string;
         };
         /** @description The ONLY schema in the API that returns an anonymous reporter's identity. Response header `Cache-Control - no-store`. */

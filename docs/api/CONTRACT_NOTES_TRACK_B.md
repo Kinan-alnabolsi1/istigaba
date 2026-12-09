@@ -379,3 +379,8 @@ Track A closed S3. All six S3 report operations and both attachment downloads ar
 - Errors: 422 `errors.attachments` (more than 5) and `errors.attachments.N` (bad item, localized), 413 `payload_too_large`, 429 after 10/hour or 30/day.
 - Reads: `status` as a comma list (`status=open` works), attachment metadata with `download_url` (Bearer still required, link valid 5 minutes).
 - Local dev server: start Laravel with the `api (dev DB)` entry in `.claude/launch.json` (`php -S` with 51M/253M/6). `php artisan serve` on Windows cannot stage uploads.
+
+## S4 — Contract Notes for Track B (2026-12-09)
+
+- `openapi.yaml`: `RevealIdentityRequest.reason` gains `maxLength: 1000` (owner decision S4 Q3). The operation `revealAnonymousReporterIdentity` is admin-only (web-admin); **no mobile impact**. `packages/api-types` regenerated in the same commit (doc comment only, the TypeScript shape is unchanged).
+- Nothing else in S4 changes a contract, `packages/api-client` or a `mobile.*` i18n namespace.

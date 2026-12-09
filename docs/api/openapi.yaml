@@ -6665,9 +6665,10 @@ components:
         reason:
           type: string
           minLength: 1
+          maxLength: 1000
           description:
             Mandatory justification (security necessity / false-report investigation). Stored in `audit_logs.reason`.
-            Whitespace-only is rejected.
+            Whitespace-only is rejected. At most 1000 characters after trimming (owner decision S4 Q3).
     RevealedIdentity:
       type: object
       description:
