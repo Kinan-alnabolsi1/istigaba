@@ -99,17 +99,29 @@ export function useOperationsReport(reportId: string) {
   });
 }
 
-/** Every type, SOS included, for the category filter (S2 `purpose=all`). */
+const REPORT_TYPES_QUERY = {
+  queryKey: ['report-types', 'all'],
+  queryFn: async () =>
+    (await api.request('get', '/report-types', { query: { purpose: 'all' } })).data,
+  staleTime: 5 * 60_000,
+};
+
+/** Every type, SOS included (S2 `purpose=all`): the category filter and the suggested authority. */
 export function useReportCategories() {
   return useQuery({
-    queryKey: ['report-types', 'all'],
-    queryFn: async () =>
-      (await api.request('get', '/report-types', { query: { purpose: 'all' } })).data,
-    staleTime: 5 * 60_000,
+    ...REPORT_TYPES_QUERY,
     select: (types) => [...new Set(types.map((type) => type.category))],
   });
 }
 
+/** Suggested authority for a type id (FR-008), from the same cached catalog. */
+export function useSuggestedAuthority(typeId: number | undefined) {
+  return useQuery({
+    ...REPORT_TYPES_QUERY,
+    enabled: typeId !== undefined,
+    select: (types) => types.find((type) => type.id === typeId)?.responsible_authority ?? null,
+  });
+}
 /**
  * Fetches an attachment through the authenticated client (Bearer + signed link). Refuses any URL
  * outside the API origin and the expected audience path, so the token never leaves the API (S3 Q5).

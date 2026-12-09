@@ -2,7 +2,7 @@
 // dispatcher's choice always wins. Chips narrow the already-loaded open reports on the client.
 import { cn } from '@istigaba/web-ui';
 import { Clock, Info } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { type ReportSummary } from '../api/reports.api';
@@ -31,6 +31,15 @@ export function PriorityQueue({ reports, total, selectedId, onSelect }: Priority
   const { t, i18n } = useTranslation();
   const [chip, setChip] = useState<Chip>('all');
   const visible = reports.filter(MATCH[chip]);
+  const listRef = useRef<HTMLOListElement>(null);
+
+  // A marker picked on the map brings its card into view (design p02: one shared selection).
+  useEffect(() => {
+    if (!selectedId) return;
+    listRef.current
+      ?.querySelector(`[data-report-id="${CSS.escape(selectedId)}"]`)
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedId]);
 
   return (
     <section aria-labelledby="queue-title" className="flex min-h-0 flex-col gap-3">
@@ -73,12 +82,12 @@ export function PriorityQueue({ reports, total, selectedId, onSelect }: Priority
           {t('web:ops.queue.empty')}
         </p>
       ) : (
-        <ol className="flex min-h-0 flex-col gap-3 overflow-y-auto pe-1">
+        <ol ref={listRef} className="flex min-h-0 flex-col gap-3 overflow-y-auto pe-1">
           {visible.map((report) => {
             const score = formatScore(report.priority_score, i18n.language);
             const waiting = formatWaiting(report.waiting_seconds);
             return (
-              <li key={report.id}>
+              <li key={report.id} data-report-id={report.id}>
                 <Link
                   to={`/reports/${report.id}`}
                   onMouseEnter={() => onSelect?.(report.id)}

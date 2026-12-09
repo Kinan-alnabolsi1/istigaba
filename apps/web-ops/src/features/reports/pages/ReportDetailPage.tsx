@@ -1,16 +1,20 @@
 // Report details (design p04 identified, p05 anonymous; FR-009, FR-023). Opening it is a safe GET: no
-// review starts and nothing is written. Review, edit, assign and close arrive in S6/S7.
+// review starts and nothing is written. The action buttons (edit, assign, close) and chat arrive with
+// their slices (S6, S7, S9), so S3 shows the read-only parts of the same layout.
 import { isApiError } from '@istigaba/api-client';
 import { Alert, Card, CardHeader, CardTitle } from '@istigaba/web-ui';
-import { ArrowLeft, ArrowRight, EyeOff, MapPin, Phone } from 'lucide-react';
+import { ArrowLeft, ArrowRight, EyeOff, User } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { useOperationsReport } from '../api/reports.api';
+import { MapPreview } from '../../../components/map';
+import { type ReportDetail, useOperationsReport, useSuggestedAuthority } from '../api/reports.api';
 import { AttachmentList } from '../components/AttachmentList';
 import { ReporterLabel } from '../components/ReporterLabel';
+import { ReportTimeline } from '../components/ReportTimeline';
 import { SeverityBadge } from '../components/SeverityBadge';
 import { StatusBadge } from '../components/StatusBadge';
-import { formatDateTime, formatScore, formatWaiting, shortRef } from '../lib/format';
+import { formatScore, formatTime, formatWaiting, shortRef } from '../lib/format';
 
 export function ReportDetailPage() {
   const { reportId = '' } = useParams();
@@ -20,10 +24,10 @@ export function ReportDetailPage() {
   const back = (
     <Link
       to="/reports"
-      className="inline-flex items-center gap-2 text-sm font-bold text-primary hover:underline"
+      aria-label={t('web:ops.detail.back')}
+      className="grid size-11 shrink-0 place-items-center rounded-lg border border-border bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <Back className="size-4" aria-hidden />
-      {t('web:ops.detail.back')}
+      <Back className="size-5" aria-hidden />
     </Link>
   );
 
@@ -41,34 +45,20 @@ export function ReportDetailPage() {
   }
 
   const r = query.data;
-  const waiting = formatWaiting(r.waiting_seconds);
   return (
     <div className="flex flex-col gap-4">
-      {back}
-      <Card className="flex flex-row flex-wrap items-center gap-3 p-4 text-start">
-        <h2 className="text-xl font-bold">{r.report_type.name}</h2>
-        <span className="text-sm text-muted-foreground">
-          {r.report_type.category} ·{' '}
-          <bdi>{t('web:ops.detail.reference', { id: shortRef(r.id) })}</bdi>
-        </span>
-        <span className="ms-auto flex flex-wrap items-center gap-2">
-          <SeverityBadge severity={r.severity} />
-          <StatusBadge status={r.status} />
-          <span className="text-sm text-muted-foreground">{t(`reports:source.${r.source}`)}</span>
-        </span>
-      </Card>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="flex flex-col gap-4 lg:col-span-2">
-          {/* Design p04/p05 "Incident and location": description, then labelled location rows. */}
+      <DetailHeader report={r} back={back} />
+      <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+        <div className="flex flex-col gap-4">
           <Card>
             <CardHeader>
               <CardTitle>{t('web:ops.detail.incident')}</CardTitle>
             </CardHeader>
-            <div className="flex flex-col gap-4 px-6 pb-6">
-              <p dir="auto" className="text-start whitespace-pre-wrap">
+            <div className="flex flex-col gap-4">
+              <p dir="auto" className="text-base text-start whitespace-pre-wrap">
                 {r.description ?? t('web:ops.list.none')}
               </p>
-              <dl className="grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-6 gap-y-3 text-sm">
+              <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6 gap-y-3 text-sm">
                 <dt className="font-bold">{t('web:ops.detail.locationText')}</dt>
                 <dd>{r.location_text ? <bdi>{r.location_text}</bdi> : t('web:ops.list.none')}</dd>
                 <dt className="font-bold">{t('web:ops.list.area')}</dt>
@@ -76,24 +66,30 @@ export function ReportDetailPage() {
                 <dt className="font-bold">{t('web:ops.detail.coordinates')}</dt>
                 <dd>
                   {r.location ? (
-                    <span className="inline-flex items-center gap-2">
-                      <MapPin className="size-4 text-muted-foreground" aria-hidden />
-                      <bdi dir="ltr">
-                        {r.location.latitude.toFixed(5)}, {r.location.longitude.toFixed(5)}
-                      </bdi>
-                    </span>
+                    <bdi dir="ltr" className="tabular-nums">
+                      {r.location.latitude.toFixed(4)}, {r.location.longitude.toFixed(4)}
+                    </bdi>
                   ) : (
                     <span className="text-muted-foreground">{t('web:ops.detail.noLocation')}</span>
                   )}
                 </dd>
               </dl>
+              {r.location ? (
+                <MapPreview
+                  latitude={r.location.latitude}
+                  longitude={r.location.longitude}
+                  category={r.report_type.category}
+                  severity={r.severity}
+                  label={t('web:ops.detail.mapPreview')}
+                />
+              ) : null}
             </div>
           </Card>
           <Card>
             <CardHeader>
               <CardTitle>{t('web:ops.detail.attachments')}</CardTitle>
             </CardHeader>
-            <div className="flex flex-col gap-3 px-6 pb-6">
+            <div className="flex flex-col gap-3">
               <AttachmentList reportId={r.id} attachments={r.attachments} />
               {r.attachments.some((a) => a.file_type === 'image') ? (
                 <p className="text-sm text-muted-foreground">{t('web:ops.detail.metadataNote')}</p>
@@ -106,80 +102,105 @@ export function ReportDetailPage() {
             <CardHeader>
               <CardTitle>{t('web:ops.detail.reporter')}</CardTitle>
             </CardHeader>
-            <div className="flex flex-col gap-2 px-6 pb-6">
-              <ReporterLabel reporter={r.reporter} />
+            <div className="flex flex-col gap-3">
               {r.reporter.is_anonymous ? (
-                <p className="flex gap-2 text-sm text-muted-foreground">
-                  <EyeOff className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  {t('web:ops.detail.anonymousNote')}
-                </p>
-              ) : r.reporter.phone ? (
-                <span className="inline-flex items-center gap-2 text-sm">
-                  <Phone className="size-4 text-muted-foreground" aria-hidden />
-                  <span className="sr-only">{t('web:ops.detail.phone')}</span>
-                  <bdi dir="ltr">{r.reporter.phone}</bdi>
-                </span>
-              ) : null}
+                <>
+                  <ReporterLabel reporter={r.reporter} />
+                  <p className="flex gap-2 text-sm text-muted-foreground">
+                    <EyeOff className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    {t('web:ops.detail.anonymousNote')}
+                  </p>
+                </>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                    <User className="size-5" aria-hidden />
+                  </span>
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-base font-bold">
+                      <bdi>{r.reporter.display_name}</bdi>
+                    </span>
+                    {r.reporter.phone ? (
+                      <span className="text-sm text-muted-foreground">
+                        <span className="sr-only">{t('web:ops.detail.phone')}: </span>
+                        <bdi dir="ltr">{r.reporter.phone}</bdi>
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              )}
             </div>
           </Card>
-          <Card>
-            <dl className="grid grid-cols-2 gap-3 p-6 text-sm">
-              <dt className="text-muted-foreground">{t('web:ops.list.colPriority')}</dt>
-              <dd className="font-bold tabular-nums">
-                {formatScore(r.priority_score, i18n.language) ?? t('web:ops.list.none')}
-              </dd>
-              <dt className="text-muted-foreground">{t('web:ops.list.colWaiting')}</dt>
-              <dd className="tabular-nums">{waiting ?? t('web:ops.list.none')}</dd>
-              <dt className="text-muted-foreground">{t('web:ops.detail.created')}</dt>
-              <dd>{formatDateTime(r.created_at, i18n.language)}</dd>
-              {r.close_reason ? (
-                <>
-                  <dt className="text-muted-foreground">{t('web:ops.detail.closeReason')}</dt>
-                  <dd dir="auto" className="text-start whitespace-pre-wrap">
-                    {r.close_reason}
-                  </dd>
-                </>
-              ) : null}
-            </dl>
-          </Card>
+          <AssignmentCard report={r} />
           <Card>
             <CardHeader>
               <CardTitle>{t('web:ops.detail.timeline')}</CardTitle>
             </CardHeader>
-            <ol className="flex flex-col gap-3 px-6 pb-6">
-              {r.timeline.map((entry, index) => (
-                <li
-                  key={`${entry.changed_at}-${index}`}
-                  className="flex flex-col gap-1 border-s-2 border-border ps-3"
-                >
-                  {/* Design p04/p05: status first, time at the end of the row, actor below. */}
-                  <div className="flex items-center justify-between gap-2">
-                    <StatusBadge status={entry.status} />
-                    <time
-                      dateTime={entry.changed_at}
-                      className="text-xs text-muted-foreground tabular-nums"
-                    >
-                      {formatDateTime(entry.changed_at, i18n.language)}
-                    </time>
-                  </div>
-                  <span className="text-xs text-muted-foreground">
-                    {entry.changed_by ? (
-                      <bdi>{entry.changed_by.full_name}</bdi>
-                    ) : (
-                      t('web:ops.detail.system')
-                    )}
-                  </span>
-                  {entry.note ? (
-                    <span dir="auto" className="text-sm whitespace-pre-wrap">
-                      {entry.note}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ol>
+            <div>
+              <ReportTimeline entries={r.timeline} />
+            </div>
           </Card>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Design p04/p05 header bar: back, type, reference, severity and status, then one line of facts. */
+function DetailHeader({ report: r, back }: { report: ReportDetail; back: ReactNode }) {
+  const { t, i18n } = useTranslation();
+  const authority = useSuggestedAuthority(r.report_type.id);
+  const waiting = formatWaiting(r.waiting_seconds);
+  const score = formatScore(r.priority_score, i18n.language);
+  const facts = [
+    r.report_type.category,
+    authority.data ? t('web:ops.detail.suggestedAuthority', { name: authority.data }) : null,
+    t('web:ops.detail.sourceValue', { source: t(`reports:source.${r.source}`) }),
+    t('web:ops.detail.createdAt', { time: formatTime(r.created_at, i18n.language) }),
+    score ? t('web:ops.detail.priorityValue', { value: score }) : null,
+    waiting ? t('web:ops.detail.waitingValue', { time: waiting }) : null,
+  ].filter((fact): fact is string => fact !== null);
+
+  return (
+    <div className="flex items-start gap-4 border-b border-border pb-4">
+      {back}
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 className="text-2xl font-bold">
+            <bdi>{r.report_type.name}</bdi>
+          </h2>
+          <bdi className="text-base text-muted-foreground tabular-nums">{shortRef(r.id)}</bdi>
+          <SeverityBadge severity={r.severity} />
+          <StatusBadge status={r.status} />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {facts.map((fact, i) => (
+            <span key={fact}>
+              {i > 0 ? ' · ' : null}
+              <bdi>{fact}</bdi>
+            </span>
+          ))}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Design p04/p05 assignment card. S3 shows the unassigned state; assignment details arrive in S7. */
+function AssignmentCard({ report: r }: { report: ReportDetail }) {
+  const { t } = useTranslation();
+  const authority = useSuggestedAuthority(r.report_type.id);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('web:ops.detail.assignment')}</CardTitle>
+      </CardHeader>
+      <p className="text-sm text-muted-foreground">
+        {t('web:ops.detail.notAssigned')}
+        {authority.data ? (
+          <> {t('web:ops.detail.authorityForType', { name: authority.data })}</>
+        ) : null}
+      </p>
+    </Card>
   );
 }

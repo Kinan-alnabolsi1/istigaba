@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { categoryIcon, reportMarkerIcon, unitMarkerIcon } from '../src/components/map';
+import { Car, CircleAlert, Flame, HeartPulse, Shield, Siren } from 'lucide-react';
+
+describe('FR-019 FR-021 map markers (DESIGN_TOKENS §10.2, §10.3)', () => {
+  it('FR-019 picks the report icon from the seeded category, with a neutral fallback', () => {
+    expect(categoryIcon('الطوارئ المدنية')).toBe(Flame);
+    expect(categoryIcon('الحوادث المرورية')).toBe(Car);
+    expect(categoryIcon('البلاغات الأمنية')).toBe(Shield);
+    expect(categoryIcon('المخاطر الصحية')).toBe(HeartPulse);
+    expect(categoryIcon('طوارئ عامة')).toBe(Siren);
+    expect(categoryIcon('renamed category')).toBe(CircleAlert);
+  });
+
+  it('FR-019 keeps severity (fill class and size) apart from selection (ring class)', () => {
+    const critical = reportMarkerIcon('الطوارئ المدنية', 'critical', false).options;
+    expect(critical.className).toBe('ist-marker ist-marker--critical');
+    expect(critical.iconSize).toEqual([34, 34]);
+    const selected = reportMarkerIcon('الحوادث المرورية', null, true).options;
+    expect(selected.className).toBe('ist-marker ist-marker--none is-selected');
+    expect(selected.iconSize).toEqual([30, 30]);
+    expect(String(selected.html)).toContain('<svg');
+  });
+
+  it('FR-021 draws field units as availability-coloured squares, never as report circles', () => {
+    const unit = unitMarkerIcon('busy').options;
+    expect(unit.className).toBe('ist-unit ist-unit--busy');
+    expect(unit.iconSize).toEqual([28, 28]);
+  });
+});

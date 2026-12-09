@@ -10,65 +10,112 @@
 /* Scan shared components for utility classes. */
 @source '../../../../packages/web-ui/src';
 
-/* S3 live map markers (design p02). Colours come only from the semantic marker tokens; each marker also
-   has a glyph and an aria-label, so severity is never shown by colour alone. */
-.map-marker,
-.unit-marker {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--marker-stroke);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
-  font-weight: 700;
-  line-height: 1;
+/* Maps (DESIGN_TOKENS §10). Leaflet chrome follows the console tokens in both themes. */
+.ist-map .leaflet-container {
+  background: var(--map-ground);
+  font: inherit;
 }
-.map-marker {
-  width: 32px;
-  height: 32px;
+.ist-map .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface-raised) 85%, transparent);
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.ist-map .leaflet-control-attribution a {
+  color: inherit;
+}
+.ist-map .leaflet-bar a {
+  background: var(--surface-raised);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.ist-map .leaflet-popup-content-wrapper,
+.ist-map .leaflet-popup-tip {
+  background: var(--surface-raised);
+  color: var(--foreground);
+  box-shadow: var(--shadow-marker);
+}
+.ist-map .leaflet-popup-content-wrapper {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.ist-map .leaflet-popup-content {
+  margin: 16px;
+  width: 300px;
+  line-height: 1.4;
+}
+.ist-map .leaflet-container a.leaflet-popup-close-button {
+  color: var(--muted-foreground);
+}
+
+/* Report marker (§10.2): circle; fill = severity, icon = category, ring = selected. */
+.ist-marker {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
   border-radius: 9999px;
-  font-size: 14px;
+  border: 3px solid var(--marker-stroke);
+  box-shadow: var(--shadow-marker);
+  cursor: pointer;
 }
-.map-marker--critical {
+.ist-marker--critical {
   background: var(--marker-critical-fill);
   color: var(--marker-critical-icon);
-  box-shadow: 0 0 0 6px var(--marker-critical-halo);
+  box-shadow:
+    0 0 0 6px var(--marker-critical-halo),
+    var(--shadow-marker);
 }
-.map-marker--high {
+.ist-marker--high {
   background: var(--marker-high-fill);
   color: var(--marker-high-icon);
 }
-.map-marker--medium {
+.ist-marker--medium {
   background: var(--marker-medium-fill);
-  color: var(--marker-medium-icon, var(--marker-stroke));
+  color: var(--marker-medium-icon);
 }
-.map-marker--low {
-  background: var(--sev-low-solid);
-  color: var(--marker-stroke);
+.ist-marker--low {
+  background: var(--marker-low-fill);
+  color: var(--marker-low-icon);
 }
-.map-marker--none {
+/* Not classified yet (no severity): neutral, never mistaken for a severity colour. */
+.ist-marker--none {
   background: var(--muted-foreground);
-  color: var(--marker-stroke);
+  color: var(--surface-raised);
 }
-.map-marker--selected {
+.ist-marker.is-selected {
   outline: 3px solid var(--marker-selected);
-  outline-offset: 2px;
+  outline-offset: 3px;
+  z-index: 1000 !important;
 }
-.unit-marker {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  font-size: 12px;
-  color: var(--marker-stroke);
+.ist-marker:focus-visible,
+.ist-unit:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
 }
-.unit-marker--available {
-  background: var(--avail-available-solid);
-  color: var(--avail-available-fg);
+
+/* Unit marker (§10.3): rounded square with a car icon; fill = availability. */
+.ist-unit {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border-radius: 7px;
+  border: 3px solid var(--unit-marker-stroke);
+  box-shadow: var(--shadow-marker);
 }
-.unit-marker--busy {
-  background: var(--avail-busy-solid);
-  color: var(--avail-busy-fg);
+.ist-unit--available {
+  background: var(--unit-available-fill);
+  color: var(--unit-available-icon);
 }
-.unit-marker--offline {
-  background: var(--avail-offline-solid);
-  color: var(--avail-offline-fg);
+.ist-unit--busy {
+  background: var(--unit-busy-fill);
+  color: var(--unit-busy-icon);
+}
+.ist-unit--offline {
+  background: var(--unit-offline-fill);
+  color: var(--unit-offline-icon);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ist-map .leaflet-zoom-anim .leaflet-zoom-animated {
+    transition: none;
+  }
 }
