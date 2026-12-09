@@ -20,7 +20,7 @@ Pages 06–07 were exported (2026-12-06) from the original citizen mockup PDF: p
 
 Page 08 was exported (2026-12-06) from the same PDF: page 13 (ar) and page 29 (en), rendered at 1x. Page 01 (home) also shows the S6 notification bell with its unread badge (top end of the header).
 
-Pages 09–11 were exported (2026-12-08) from the same PDF ("Estijaba (استجابة) — UI UX", 32 pages: Arabic 1–16, English 17–32) with the Windows built-in PDF renderer at 1x (488 × 1055): page 8 / 24 → 09, page 9 / 25 → 10, page 10 / 26 → 11 (ar / en). PDF pages 1 / 17 are Login and 2 / 18 Create account, not home: the S8 AI assistant home card is the one already shown on `01-home` (owner decision Q1, `docs/plans/S8-mobile.md` §7.1, §19.3).
+Pages 09–11 were exported (2026-12-08) from the same UI UX design PDF (32 pages: Arabic 1–16, English 17–32) with the Windows built-in PDF renderer at 1x (488 × 1055): page 8 / 24 → 09, page 9 / 25 → 10, page 10 / 26 → 11 (ar / en). PDF pages 1 / 17 are Login and 2 / 18 Create account, not home: the S8 AI assistant home card is the one already shown on `01-home` (owner decision Q1, `docs/plans/S8-mobile.md` §7.1, §19.3).
 
 S7 (assignments and field missions) adds no citizen page: the original citizen PDF has no S7-only screen. The mission statuses the field unit sets ("Unit en route", "On site", "Mission completed") already appear on pages 01 (active report card), 04 (report cards), 05 (status timeline) and 08 (notification rows), reused as they are (`docs/plans/S7-mobile.md` §7).
 
