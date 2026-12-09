@@ -352,3 +352,15 @@ Once the reviewed files are available on `main`, Track B should pull the revisio
 - `download_url` is an absolute signed URL. Send it unchanged with the usual Bearer header. On 403 after the link aged out, refetch the report detail for a fresh link. S3 mobile shows attachment metadata only, so no mobile change is required now.
 - Server-side media rules: JPEG, PNG and WebP up to 10 MiB (EXIF/GPS removed, original pixels kept, no rotation); MP4 up to 50 MiB; M4A, MP3 and WAV up to 5 MiB and exactly 60 s or less; at most 5 files. The server checks the actual bytes, so the file name and part MIME do not matter.
 - Local Laravel needs PHP upload limits large enough for real files (`upload_max_filesize=51M`, `post_max_size=253M`, `max_file_uploads=6`) and FFprobe for audio/video (`REPORT_MEDIA_FFPROBE_PATH`, see `apps/api/.env.example`).
+
+### Update — A06–A10 backend done (2026-12-09)
+
+| Operation | Backend | Tested (Pest) |
+| --- | --- | --- |
+| `listMyReports` | **Done** (A06). Raw query parser: repeated and comma `status`, `open` alias, 400 for malformed queries, 422 for empty/unknown status and unsupported filters | `MyReportsTest` |
+| `getMyReport` | **Done** (A07). Full status timeline (status and time only), close data when closed, attachment links | `MyReportsTest` |
+| `listOperationsReports` | **Done** (A08). `sort=priority` default: scored open reports, then unclassified open reports oldest first, then closed reports. Strict RFC3339 dates in UTC, inclusive | `OperationsReportsTest` |
+| `getOperationsMapReports` | **Done** (A09). Reporter-free points, `bbox` min_lon,min_lat,max_lon,max_lat, reports without a location omitted | `OperationsReportsTest` |
+| `getOperationsReport` | **Done** (A10). Fixed anonymous reporter, staff-only timeline actors, `ai_extraction` and `active_assignment` are `null` until S8/S7 | `OperationsReportsTest`, `tests/Privacy/ReportSurfacesPrivacyTest` |
+
+All six S3 report operations are reachable on Laravel under `/api/v1`. `administrative_area` stays `null` for new reports (automatic area matching is deferred), and manual reports have no severity or score until a later slice classifies them.
