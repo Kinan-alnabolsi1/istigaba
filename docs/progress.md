@@ -692,6 +692,7 @@ Real Laravel (local dev DB) with a dispatcher signed in by the owner, at 1440 ×
 | `pnpm schema:drift`, `pnpm tokens:check`, `pnpm traceability` | Passed (29 declared IDs) |
 | `web-ops` and `web-admin` builds | Passed |
 | Real HTTP and browser | Recorded in the A05–A13 and visual-check sections above |
+| GitHub Actions on `5dae1f3` | **Green**: API, JS, AI service and secret scan (run 48299199773). First green `main` since `654e01b`. |
 
 ## Next
 - Track B: B01–B03.
