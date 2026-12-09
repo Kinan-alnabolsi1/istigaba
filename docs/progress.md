@@ -753,3 +753,47 @@ Real Laravel (local dev DB) at 1440 × 900: Arabic RTL light and English LTR dar
 
 ## Next
 - S5 (SOS) plan.
+
+# S5 — SOS report, Track A (2026-12-09)
+
+Plan: [docs/plans/S5.md](plans/S5.md), approved by the owner. Q1: SOS score row 195 / 295 / 395 / 495 (checked against D-11, D-25, I-10: a gap, not a conflict). Q2–Q5 as recommended.
+
+## Done
+- **Contract (own commit):** `createSosReport` description now states the idempotency rules (per user, 24 h, missing/non-UUID key → 400, replay ignores a different body and returns the current state, parallel request waits, only successes remembered, replays not rate-counted, score 495). Examples: SOS 201 with/without location, 200 replay, 422 `anonymous_sos_not_allowed`, `PublicSettings` `{ "sos_cancel_timeout_seconds": 5 }`. No schema change; `packages/api-types` regenerated. Track B told in `CONTRACT_NOTES_TRACK_B.md` (answers S5-G1, G2, G4; G3 stays open).
+- **Support:** `IdempotencyStore` (cache only, stores the report id only, per-user scope, lower-cased key, cache lock 15 s / wait 10 s, `config/idempotency.php`); named limiter `sos` (3/min, 10/hour per user, `Limit::none()` for a stored key).
+- **Reporting:** `POST /me/reports/sos` → `CreateSosReportRequest` (JSON object → 400, key → 400, `is_anonymous` → 422 `anonymous_sos_not_allowed`, strict GeoPoint) → `CreateSosReportAction` (seeded type by name, `is_anonymous = false`, `severity = critical`, `priority_score = 495.00`, first timeline row, internal `ReportCreated`) → `CitizenReportResource` (201 / 200). `anonymous_sos_not_allowed` added to `lang/{ar,en}/errors.php`.
+- **H6 central fix (owner decision during S5):** P10 showed that a failed `reports` INSERT logged the SQL with its values: `reporter_id`, description, and the coordinates, which the spatial cast writes into the SQL text itself. Manual reports, anonymous ones included, had the same leak. `QueryFailureReport` now logs `database.query_failed` with SQLSTATE, connection and the SQL template with every quoted literal and number masked; the driver message is dropped. `tests/Privacy/QueryFailureLogTest.php` covers the anonymous manual report.
+- **Privacy:** P10 (`SosPrivacyTest`): SOS identified to the dispatcher; a key reused by another citizen never returns the first citizen's report; no SOS body or coordinates in the key cache or logs (also on a failed insert). P8 map entry for `createSosReport`.
+- **Web Ops (found in the browser check):** when markers overlap, a unit marker could hide a critical SOS. `reportMarkerZIndex` now stacks selected > critical > high > other reports and units (Vitest).
+- **Traceability:** `S5: FR-006` in `docs/traceability/implemented.json`.
+
+## Checks (local)
+| Check | Result |
+| --- | --- |
+| Pest (`istigaba_test`, `memory_limit=512M`) | 679 passed, 4,977 assertions (incl. 31 SOS feature, 2 queue, 9 store/limiter unit, P10 and the H6 log case) |
+| Pint, Larastan | Passed, 0 errors |
+| `pnpm lint`, `pnpm typecheck` | Passed |
+| Web Ops Vitest, build | 26 passed; build passed |
+| `pnpm openapi:lint`, `pnpm api-types:check` | Passed, 12 existing warnings, no type diff |
+| `pnpm schema:drift`, `pnpm traceability` | Passed |
+| `pnpm test` | Web, packages and tooling passed. Mobile suites hit the known Windows Jest transform-cache `EPERM`; rerun with a separate cache: Citizen 637 passed (69 skipped), Field 219 passed + `missions.transitions` 26 passed in band |
+| Real HTTP (dev API, minted citizen token) | 201 with `critical`, type `SOS عام`, location; 200 replay with the same id; 400 without key; 422 for `is_anonymous: false`; 429 + `Retry-After` on the 4th attempt in a minute (400/422 count); a replay still 200 while limited. DB row `severity = critical`, `priority_score = 495.00`. Today's dev log has no SOS coordinates. |
+
+## Browser check (owner signed in, 2026-12-09)
+Real Laravel (dev DB), 1440 × 900, Arabic RTL dark, English LTR dark and light, Arabic RTL light; two SOS reports (with and without location).
+- **Queue:** both SOS first with 495.0, "Critical"/"حرجة" pill (text), source SOS, reporter name; unclassified manual reports after them.
+- **Map:** the SOS with location is a critical marker (siren icon, red fill, halo, 34 px, label "SOS عام · Critical"); the SOS without location is not on the map. Popup: type, Critical, Received, waiting, reporter, coordinates, Open report; selection syncs with the queue.
+- **Detail (no location):** header `SOS عام #A36C1D40`, Critical, Received, source SOS, priority 495.0, "No incident location was sent.", identified reporter with name and phone, timeline Received · System.
+- **Fixed during the check:** a unit marker drew over the critical SOS when markers overlapped (see Done).
+- **Remaining (later slices):** no live update when an SOS arrives; the dispatcher sees it on reload, refocus or "Refresh" (`report.created` broadcast, S6, owner decision Q4).
+
+## Open items
+- Manual report `description` maximum length: still open, to decide in S6 with `updateOperationsReport` (owner decision Q5).
+- S5-G3 (`location` on `CitizenReportSummary`): open on Track B's side (their S5 Q4 (a)).
+- The 12 manual-type priority rows: S6, when dispatcher classification sets severity.
+- Local Pest needs `memory_limit` above 128M for the S3 media tests.
+- Uncommitted local changes in Track B files (`apps/mobile-citizen/package.json`, `pnpm-lock.yaml`) were present during this session; not touched or committed by Track A.
+
+## Next
+- Track B: wire the mobile SOS flow to the real endpoint (contract notes S5).
+- S6 (operations workflow, notifications, realtime): write `docs/plans/S6.md` for approval.
