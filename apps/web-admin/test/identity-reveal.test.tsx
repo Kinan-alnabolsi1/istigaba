@@ -129,7 +129,7 @@ describe('FR-037 identity reveal', () => {
     const reason = within(dialog).getByLabelText(rv.confirm.reason);
     await userEvent.click(reason);
     await userEvent.paste('ع'.repeat(1001));
-    await userEvent.click(within(dialog).getByRole('checkbox'));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: rv.confirm.acknowledge }));
     await userEvent.click(within(dialog).getByRole('button', { name: rv.confirm.submit }));
 
     expect(
@@ -155,7 +155,7 @@ describe('FR-037 identity reveal', () => {
     expect(await screen.findByText('تهديد مباشر ورد في نص البلاغ.')).toBeInTheDocument();
     const dialog = await openConfirmation();
     await userEvent.type(within(dialog).getByLabelText(rv.confirm.reason), `  ${REASON}  `);
-    await userEvent.click(within(dialog).getByRole('checkbox'));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: rv.confirm.acknowledge }));
     await userEvent.click(within(dialog).getByRole('button', { name: rv.confirm.submit }));
 
     expect(await screen.findByText(IDENTITY.reporter.full_name)).toBeInTheDocument();
@@ -191,7 +191,7 @@ describe('FR-037 identity reveal', () => {
     });
     const dialog = await openConfirmation();
     await userEvent.type(within(dialog).getByLabelText(rv.confirm.reason), REASON);
-    await userEvent.click(within(dialog).getByRole('checkbox'));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: rv.confirm.acknowledge }));
     await userEvent.click(within(dialog).getByRole('button', { name: rv.confirm.submit }));
 
     expect(

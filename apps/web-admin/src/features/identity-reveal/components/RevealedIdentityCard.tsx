@@ -81,7 +81,9 @@ export function RevealedIdentityCard({ identity, reason, onHide }: Props) {
         </dl>
         <div className="flex flex-col gap-2">
           <p className="text-sm font-bold text-muted-foreground">{k('reason')}</p>
-          <p className="rounded-lg bg-muted px-4 py-3 text-sm whitespace-pre-wrap">{reason}</p>
+          <p className="rounded-lg bg-muted px-4 py-3 text-sm whitespace-pre-wrap">
+            <span dir="auto">{reason}</span>
+          </p>
         </div>
         <Alert tone="danger" className="flex items-start gap-2.5">
           <Lock className="mt-0.5 size-[18px] shrink-0" aria-hidden />

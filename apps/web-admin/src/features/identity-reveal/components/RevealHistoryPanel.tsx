@@ -54,7 +54,9 @@ export function RevealHistoryPanel() {
                   </p>
                 </div>
                 {entry.reason ? (
-                  <p className="text-sm text-muted-foreground">{entry.reason}</p>
+                  <p className="text-sm text-muted-foreground">
+                    <span dir="auto">{entry.reason}</span>
+                  </p>
                 ) : null}
               </li>
             );

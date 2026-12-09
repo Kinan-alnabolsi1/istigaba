@@ -142,6 +142,7 @@ export function RevealConfirmDialog({
                 id={`${id}-reason`}
                 rows={4}
                 autoComplete="off"
+                dir="auto"
                 value={reason}
                 aria-invalid={errors.reason ? true : undefined}
                 aria-describedby={`${id}-reason-hint ${id}-reason-count${errors.reason ? ` ${id}-reason-error` : ''}`}
@@ -152,6 +153,7 @@ export function RevealConfirmDialog({
                 <p id={`${id}-reason-hint`}>{t('web:admin.identityReveal.confirm.reasonHint')}</p>
                 <p
                   id={`${id}-reason-count`}
+                  dir="ltr"
                   className={cn(
                     'num shrink-0',
                     length > REASON_MAX && 'font-bold text-danger-text',
@@ -172,12 +174,15 @@ export function RevealConfirmDialog({
             <div className="flex flex-col gap-1.5">
               <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-4 text-sm font-bold">
                 <Checkbox
+                  aria-labelledby={`${id}-acknowledge`}
                   checked={acknowledged}
                   aria-invalid={errors.acknowledged ? true : undefined}
                   onChange={(e) => setAcknowledged(e.target.checked)}
                   className="mt-0.5"
                 />
-                <span>{t('web:admin.identityReveal.confirm.acknowledge')}</span>
+                <span id={`${id}-acknowledge`}>
+                  {t('web:admin.identityReveal.confirm.acknowledge')}
+                </span>
               </label>
               {errors.acknowledged ? (
                 <p className="text-xs font-bold text-danger-text">{errors.acknowledged}</p>
