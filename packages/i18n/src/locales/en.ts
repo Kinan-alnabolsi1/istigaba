@@ -726,6 +726,8 @@ export const en = {
       closed: 'This report is closed. You can only read the chat.',
       uncertain:
         'We could not confirm that your message was sent. Check the chat before sending it again.',
+      olderError: 'Older messages could not be loaded.',
+      refreshError: 'New messages could not be checked.',
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).

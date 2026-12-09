@@ -699,6 +699,8 @@ export const ar = {
       invalidLink: 'لا يمكن فتح هذه المحادثة.',
       closed: 'هذا البلاغ مغلق. يمكنك قراءة المحادثة فقط.',
       uncertain: 'لم نتأكد من وصول رسالتك. راجع المحادثة قبل إرسالها مرة أخرى.',
+      olderError: 'تعذّر تحميل الرسائل الأقدم.',
+      refreshError: 'تعذّر التحقق من الرسائل الجديدة.',
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).
