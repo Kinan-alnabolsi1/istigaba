@@ -56,7 +56,8 @@ final class ContractValidator
             $path = '/'.ltrim((string) preg_replace('#^api/v1#', '', $route->uri()), '/');
         }
 
-        self::$validator ??= ValidatorBuilder::fromYamlFile(self::path())->getValidator();
+        // The validator implements OpenAPI 3.0 and ignores the 3.1 `const` keyword, so the Boolean-constant`n        // reporter branches (`ReporterIdentified` / `ReporterAnonymous`) would both match. `enum: [x]` is equivalent.
+        self::$validator ??= ValidatorBuilder::fromJson((string) json_encode(self::constToEnum(self::document()), JSON_THROW_ON_ERROR))->getValidator();
 
         try {
             self::$validator->validate($response->baseResponse, $path, $method);
@@ -65,5 +66,23 @@ final class ContractValidator
         }
 
         Assert::assertTrue(true);
+    }
+
+    private static function constToEnum(mixed $node): mixed
+    {
+        if (! is_array($node)) {
+            return $node;
+        }
+        $out = [];
+        foreach ($node as $key => $value) {
+            if ($key === 'const' && ! array_key_exists('enum', $node)) {
+                $out['enum'] = [$value];
+
+                continue;
+            }
+            $out[$key] = self::constToEnum($value);
+        }
+
+        return $out;
     }
 }
