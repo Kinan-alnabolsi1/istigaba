@@ -125,6 +125,10 @@ describe('NFR-002 NFR-004 Reverb client', () => {
     expect(sockets[0]!.sent[0]).toMatchObject({ data: { channel: 'private-operations' } });
   });
 
+  it('S6-D23 the test environment never connects to a real Reverb', () => {
+    expect(reverbUrl(import.meta.env)).toBeNull();
+  });
+
   it('S6-D23 builds the Reverb URL only when the key and host are configured', () => {
     expect(reverbUrl({})).toBeNull();
     expect(

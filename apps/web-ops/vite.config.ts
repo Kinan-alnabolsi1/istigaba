@@ -45,6 +45,8 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['./test/setup.ts'],
+      // Tests never open a real socket, whatever the local .env holds (S6 realtime).
+      env: { VITE_REVERB_APP_KEY: '' },
     },
   };
 });
