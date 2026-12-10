@@ -68,6 +68,14 @@
       "port": 5174,
       "url": "http://localhost:5174",
       "autoPort": false
+    },
+    {
+      "name": "reverb",
+      "runtimeExecutable": "C:\\Program Files\\Git\\usr\\bin\\bash.exe",
+      "runtimeArgs": ["-c", "cd apps/api && php artisan reverb:start --host=127.0.0.1 --port=8080"],
+      "port": 8080,
+      "url": "http://127.0.0.1:8080",
+      "autoPort": false
     }
   ]
 }

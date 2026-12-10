@@ -26,7 +26,7 @@ Evidence (2026-11-25/26): npm registry, Packagist `p2` metadata, `nodejs/Release
 | matanyadaev/laravel-eloquent-spatial | ^4.8 | 4.8.0, **verified on PG 18.7 + PostGIS 3.7.0** (see below) |
 | laravel/telescope | ^5.29 (dev, local only) | 5.29.0 |
 | osteel/openapi-httpfoundation-testing | ^0.15 (dev) | 0.15 (league/openapi-psr7-validator 0.24), **loads the OpenAPI 3.1 contract** |
-| laravel/reverb | ^1.14 | recorded; installed in S6 |
+| laravel/reverb | ^1.14 | 1.15.0, installed in S6 (pulls pusher/pusher-php-server); client events refused, origins from `REVERB_ALLOWED_ORIGINS` |
 | php-open-source-saver/jwt-auth | ^2.10 | recorded; installed in S1 |
 | intervention/image | ^4.4 | recorded; installed in S3 |
 
@@ -69,7 +69,7 @@ Evidence (2026-11-25/26): npm registry, Packagist `p2` metadata, `nodejs/Release
 
 Security overrides (owner decision 2026-11-26): `lodash` 4.18.1 and `decode-uri-component` 0.5.1. `@react-native/metro-config` is pinned to 0.86.3, the RN 0.86 peer. Ignored audit advisory: GHSA-qxc2-j82w-r537 (@faker-js/faker 5 inside Prism, dev-only; its fix is a breaking major).
 
-Recorded for later slices: `@maplibre/maplibre-react-native` 11.5.1 (S3), `leaflet` 1.9.4 / `react-leaflet` 5.0.0 (S3), `laravel-echo` 2.6.3 / `pusher-js` 8.6.0 (S6).
+Recorded for later slices: `@maplibre/maplibre-react-native` 11.5.1 (S3), `leaflet` 1.9.4 / `react-leaflet` 5.0.0 (S3), `laravel-echo` 2.6.3 / `pusher-js` 8.6.0 (S6, Track B mobile). Web Ops does **not** install them in S6 (S6-D23): it uses its own small Pusher-protocol client on the browser WebSocket (`apps/web-ops/src/lib/realtime`), because adding a package would have rewritten `pnpm-lock.yaml`, which held uncommitted Track B changes. Switching Web Ops to Echo later is optional and isolated to that folder.
 
 ## Python (apps/ai-service, S0 skeleton)
 

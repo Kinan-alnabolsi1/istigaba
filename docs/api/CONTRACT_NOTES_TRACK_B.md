@@ -402,3 +402,40 @@ Track A closed S3. All six S3 report operations and both attachment downloads ar
 - **Examples added (answers S5-G2):** SOS 201 (with and without location), 200 replay, 422 `anonymous_sos_not_allowed`, and `PublicSettings` `{ "sos_cancel_timeout_seconds": 5 }`. Prism now returns these instead of generated values. No schema changed; `packages/api-types` regenerated (doc comments only).
 - **Not changed:** S5-G3 (`location` on `CitizenReportSummary`) stays open, as Track B chose S5 Q4 (a).
 - No change to `packages/api-client` or any `mobile.*` i18n key.
+
+## S6 — Contract Notes for Track B (2026-12-10)
+
+Operations workflow, notifications and the realtime foundation are implemented in `apps/api`. Plan and every
+decision (S6-D1 … S6-D23): `docs/plans/S6.md`.
+
+| Operation / surface | Contract | Backend | Tested |
+|---|---|---|---|
+| `listMyNotifications`, `markNotificationRead`, `markAllNotificationsRead` | yes | yes | yes |
+| `startReportReview`, `updateOperationsReport`, `closeReport` (Web Ops; they create your notifications) | yes | yes | yes |
+| `POST /broadcasting/auth` + Reverb channels `user.{id}`, `field-unit.{id}`, `operations` | transport, not in `openapi.yaml` (S6-D5) | yes | yes |
+| Events `report.status_changed` (reporter form), `notification.created` | `REALTIME_EVENTS.md` | yes | yes |
+
+**Contract changes (non-breaking, `packages/api-types` regenerated):**
+- `CreateManualReportRequest.description`: **max 4000 characters**, trimmed (S6-D2, answers S4/S5 Q5). Over 4000 → 422 on `description`. Please bound the citizen form at 4000.
+- `CloseReportRequest.close_reason`: max 1000 (Web Ops only). The reason is the **body of your `closure` notification** and `close_reason` on your report (D-26).
+- `listMyNotifications`: `meta.unread_count` is **always** sent (answers N-G2), counts all unread, independent of filters. Invalid filter values → **400** (the operation documents no 422).
+- `markNotificationRead`: already read → **204** (idempotent); another user's id or a non-UUID → 404. `read-all` → 204 even with nothing unread (answers N-G3).
+- `report_already_closed` is now listed with the contract error codes in `@istigaba/api-client`.
+
+**Notifications (FR-011, FR-038):**
+- Created today: `status_update` when a dispatcher starts the review (`received` → `under_review`), `closure` when the report is closed. Assignment and mission notifications arrive with S7, area alerts with S10. Anonymous reports are notified exactly the same.
+- **Language (answers N-G1):** `title`/`body` are stored **in Arabic** when the row is created (`users` has no language column). Show them as returned (your Q8).
+- Field reps get no notification before S7; their list is empty on the real API.
+
+**Realtime (answers RT-G1 … RT-G5, N-G7):**
+- **Auth (RT-G1):** `POST <API origin>/broadcasting/auth` — outside `/api/v1`, e.g. `http://10.0.2.2:8000/broadcasting/auth`. Bearer access token, JSON `{ "socket_id", "channel_name" }`, response `{ "auth": "<key>:<signature>" }`; 401 no/expired token, 403 not your channel. Only `private-` names are signed. Use `authorizeChannel(api.http, { socketId, channelName })` and `broadcastingAuthUrl()` from `@istigaba/api-client` (your interceptors add the token and refresh it).
+- **Channels (N-G7: yes):** `private-user.{yourUserId}` for every role (citizen and field rep); `private-field-unit.{fieldUnitId}` for an active representative of that unit (events from S7); `private-operations` is Dispatcher only. Names are exported as `REALTIME_CHANNELS` (Echo adds `private-`).
+- **Wire format (RT-G3):** event name = `broadcastAs`, e.g. `report.status_changed` (with Echo listen to `.report.status_changed`). The WebSocket `data` is the **whole envelope** `{ event, event_id, occurred_at, data }`; de-duplicate by `event_id`. Types: `ReporterReportStatusChangedEvent`, `NotificationCreatedEvent`, `RealtimeEnvelope` in `@istigaba/api-client` (RT-G4).
+- **Reporter payloads:** `report.status_changed` → `{ report_id, status, changed_at }`; `notification.created` → the contract `Notification`. No staff identity is ever sent to you.
+- **Connection (RT-G2):** Reverb speaks the Pusher protocol v7. Local: `ws://<host>:8080/app/<REVERB_APP_KEY>`; from the Android emulator host `10.0.2.2`, port 8080, scheme `http`. Production: `wss`, port 443. Suggested env names `EXPO_PUBLIC_REVERB_APP_KEY`, `EXPO_PUBLIC_REVERB_HOST`, `EXPO_PUBLIC_REVERB_PORT`, `EXPO_PUBLIC_REVERB_SCHEME` (your naming decision). The app key is public; the secret never leaves the server. Origins default to `*` because React Native sends no `Origin` header; subscriptions still need a server signature.
+- **Token expiry (RT-G5):** checked **at subscription time only**. An open socket is not closed when the 15-minute token expires; on every reconnect the client must re-authorize (pusher-js does this through your authorizer, which refreshes the token). A deactivated user cannot re-subscribe.
+- **Client events** are refused by the server (`accept_client_events_from = none`).
+- **Local trigger (RT-G4):** run the API, `php artisan reverb:start` and `php artisan queue:work --queue=broadcasts,notifications,alerts,default`, then start a review and close a report of your test citizen in Web Ops (`pnpm dev:web-ops`): you receive `report.status_changed` twice and `notification.created` twice.
+- Still open on your side: N-G4 (field notification target, S7) and N-G6 (area alerts for field reps, S10).
+
+No `mobile.*` i18n key and no Track B file was changed.

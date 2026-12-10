@@ -16,6 +16,19 @@ Labels: **[C]** required by the SRS/ERD explanation, **[R]** design recommendati
 | Envelope | `{ "event": "<name>", "event_id": "<uuid>", "occurred_at": "<RFC3339 UTC>", "data": { ... } }` |
 | Payload policy | Minimal: identifiers, status, and the **audience-specific projection** of the entity. Never a field the audience could not obtain from the corresponding REST schema. |
 
+### 1.1 Implementation (S6, `docs/plans/S6.md`)
+
+| Item | Implemented |
+|---|---|
+| Server | Laravel Reverb (Pusher protocol v7). Local `ws://127.0.0.1:8080/app/<key>`; production `wss` on 443 behind the reverse proxy. Client events are refused. |
+| Channel authorization | `POST /broadcasting/auth` at the API origin, **outside `/api/v1` and outside `openapi.yaml`** (a transport endpoint, S6-D5). Bearer access token; body `socket_id` + `channel_name`; 200 `{auth}`; 401 without a valid token; 403 for any channel the caller may not join or a name without `private-`. Rate limit: the authenticated default. |
+| Re-authorization | At every subscription (also after a reconnect). An open socket is not closed when the access token expires (S6-D8). |
+| Event name | `broadcastAs()` = the dotted name below (Echo: listen with a leading dot, e.g. `.report.created`). |
+| Wire data | The whole envelope `{event, event_id, occurred_at, data}` (S6-D7). |
+| Delivery | `ShouldDispatchAfterCommit`, queue `broadcasts` (`php artisan queue:work --queue=broadcasts,...`). |
+| Client helpers | `authorizeChannel`, `broadcastingAuthUrl`, `REALTIME_CHANNELS`, `REALTIME_EVENTS` and the payload types in `@istigaba/api-client`. |
+| Implemented events (S6) | `report.created` (manual, SOS), `report.status_changed` (review, close, edits; operations and reporter forms), `notification.created`. The others arrive with S7 (assignments, units), S9 (chat) and S10 (alerts). |
+
 ### Private channels
 
 | Channel | Who may subscribe | Purpose |
@@ -43,7 +56,7 @@ There is no public channel. Administrators subscribe to no operational channel (
 | Trigger | A report row is committed: `createManualReport`, `createSosReport` or `confirmAiDraft` |
 | Recipients | `private-operations` |
 | Payload | `data: OperationsReportSummary` (id, source, report_type, reporter object, severity, priority_score, status=`received`, administrative_area, location, location_text, waiting_seconds, created_at) |
-| Privacy | Anonymous reports carry `ReporterAnonymous` only |
+| Privacy | Anonymous reports carry `ReporterAnonymous` only. **S6-D4:** rule 2 of section 2 wins over the summary shape: an identified reporter is sent as `{"is_anonymous": false}` only (no `display_name`, no `phone`); clients read the name over REST. |
 | Related REST | `getOperationsReport`, `listOperationsReports`, `getOperationsMapReports` |
 | FR/NFR | FR-019, FR-023, NFR-002, NFR-004 |
 

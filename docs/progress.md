@@ -798,3 +798,50 @@ Real Laravel (dev DB), 1440 × 900, Arabic RTL dark, English LTR dark and light,
 ## Next
 - Track B: wire the mobile SOS flow to the real endpoint (contract notes S5).
 - S6 (operations workflow, notifications, realtime): write `docs/plans/S6.md` for approval.
+
+# S6 — Operations workflow, notifications and realtime, Track A (2026-12-10)
+
+Plan: [docs/plans/S6.md](plans/S6.md). The owner delegated the whole slice for one unattended session ("plan, choose the suitable decisions, fix what is wrong, finish S6"). Every decision is recorded in S6.md §1 (S6-D1 … S6-D25) for review.
+
+## Done
+- **Contract (own commit):** manual and operator `description` ≤ 4000 characters (S5 Q5 → S6-D2); `close_reason` ≤ 1000; documented 409 codes (`invalid_state_transition`, `report_closed`, `report_already_closed`), idempotent review and mark-read, `unread_count` always sent, Arabic stored notification text. `packages/api-types` regenerated.
+- **Notifications module:** `/me/notifications` list (own only, newest first, `is_read`/`type` filters with 400 on bad values, `meta.unread_count`), mark read (idempotent, 404 for another user's id), read all; `CreateNotificationAction` (row + `notification.created` on `private-user.{id}` after commit); `notifications:purge-read` scheduled daily (read rows older than 90 days, from `created_at`: the DBML has no `read_at`).
+- **Workflow (Operations):** `POST …/review` (received → under_review; under_review is a 200 no-op; else 409), `PATCH …` (changed fields only, recalculated priority, one `report.edit` audit row with old/new values, `report_closed` 409, SOS type 422), `POST …/close` (every open state, reason 1–1000, `report.close` audit row with the reason, closure notification whose body is the reason, `report_already_closed` 409). Row lock per transition; a failed audit write rolls back report, timeline and notification and nothing is broadcast. D-03 (cancel the active assignment) stays with S7 (S6-D11).
+- **Priority (FR-022):** the approved 12 × 4 table (S3 G-02) in `config/priority.php`, keyed by `report_types.id` (dev DB ids 1–12 verified), env-overridable per deployment; SOS keeps its own row; unmapped type → unclassified.
+- **Realtime:** `laravel/reverb` 1.15.0; `POST /broadcasting/auth` outside `/api/v1` (Bearer JWT, `private-` names only); channels `operations` (active Dispatcher with `report.view`), `user.{id}` (own, every role), `field-unit.{id}` (own unit); events `report.created` (manual and SOS, via the internal `ReportCreated`), `report.status_changed` (operations and reporter projections), `notification.created`; envelope `{event, event_id, occurred_at, data}`, queue `broadcasts`, after commit. Events never carry a reporter name or phone, also for identified reports (S6-D4). Client events refused.
+- **Privacy:** P11 `RealtimePrivacyTest` (every S6 WebSocket payload and its serialized job, channel targeting, no staff identity to the reporter) and P12 `WorkflowNotificationPrivacyTest` (review/edit/close success and error bodies, notifications reach only the reporter, audit rows) — the SLICES exit criterion "privacy suite covers WebSocket + notifications". P8 map entries for the three new routes; channel authorization tests (`ChannelAuthorizationTest`).
+- **Shared packages (own commit):** `@istigaba/api-client` `authorizeChannel`, `broadcastingAuthUrl`, channel and event names, typed envelopes; `report_already_closed` moved to the contract codes; `@istigaba/config` `AUDIT_ACTIONS` + `report.edit`/`report.close`; `@istigaba/i18n` Web Ops strings (live indicator, bell, actions, edit and close dialogs) and audit labels, ar + en.
+- **Web Ops:** live connection on `private-operations` and the dispatcher's own channel (events invalidate report, map and notification queries; refetch after reconnecting); top bar live indicator ("مباشر · آخر تحديث …", dot + text) and notification bell (unread badge, panel, mark read / all); detail header actions: Start review (received only), Edit data (design 07, changed fields only, previous severity), Close report (design 08, common reasons, reporter-visible reason, warning); close reason shown on closed reports; sidebar open-report count. Gated by `/me` permissions; 409/422 localized.
+- **No new frontend dependency (S6-D23):** installing `laravel-echo`/`pusher-js` would have rewritten `pnpm-lock.yaml`, which holds uncommitted Track B changes; the stash route was refused by the safety guard. Web Ops uses its own Pusher-protocol client on the browser WebSocket (tested). Switching to Echo later is optional.
+- **Docs:** REALTIME_EVENTS §1.1 (implementation), CONTRACT_NOTES_TRACK_B S6 (answers RT-G1…G5, N-G1…G3, N-G7), API_ENVIRONMENTS (Reverb + queue worker, emulator), VERSIONS, design index, `.claude/launch.json` `reverb` entry; traceability `S6: FR-011, FR-024, FR-028, FR-038, NFR-002, NFR-004`.
+
+## Checks (local)
+| Check | Result |
+| --- | --- |
+| Pest (`istigaba_test`, `memory_limit=1G`) | 774 passed, 5,780 assertions |
+| Pint, Larastan | Passed, 0 errors |
+| Web Ops Vitest, typecheck, build | 43 passed (17 new: workflow, bell, realtime client); typecheck and build passed |
+| web-admin Vitest; api-client, config, i18n | Passed (api-client 35 incl. 4 realtime) |
+| `pnpm lint`, `pnpm typecheck` | Passed |
+| `pnpm openapi:lint`, `pnpm api-types:check`, `pnpm schema:drift`, `pnpm traceability`, `pnpm tokens:check` | Passed (12 existing lint warnings; 37 declared IDs) |
+| Root scripts Vitest (error-code catalog drift) | 59 passed |
+| `pnpm test` (whole workspace) | Passed: web-ops 43, web-admin 54, web-ui 83, api-client 35, config 21, i18n 8, mobile-auth 64, Citizen 709 (78 skipped), Field 245 (42 skipped); no Jest EPERM this run |
+
+## Browser check (real Laravel + Reverb + queue worker, dev DB, dispatcher test account, 2026-12-10)
+- **Live:** with Web Ops open on the live map, a citizen report created over the API appeared in the queue and the sidebar count went 6 → 7 within ~2 s, no reload (NFR-002/004). The indicator showed "مباشر · آخر تحديث" and moved with each event.
+- **Workflow on an anonymous gas-leak report:** Start review → "قيد المراجعة" + timeline row by the dispatcher; Edit (severity High, area) → priority 390.0 (300 + 90), orange marker, "تم حفظ التعديلات"; Close with "مكرر" → "أُغلق", actions hidden, timeline row. Citizen side over the API: two notifications (status update, closure with body "مكرر"), report closed with the reason. Queue worker log shows each event broadcast in < 10 ms after commit.
+- Checked in Arabic RTL dark and English LTR light; bell panel open/close (Escape).
+- **Fixed during the check (own commits):** `/broadcasting/auth` had no CORS headers (preflight failed; Pest case added); the close reason was not shown on a closed report; the sidebar count was invisible on the active item; the live time used Latin digits.
+- **Fixed in review:** the transition row lock (`FOR UPDATE` on a join) also locked the report type row; now `FOR UPDATE OF r`.
+- **Remaining differences (accepted / later):** Start review has no design page (S6-D18, needs review); the bell panel has no design (needs review); chat column (S9) and "Assign to unit" (S7) not shown; selected severity buttons use the badge tokens with a solid border instead of the design's solid fill (contrast in dark mode).
+
+## Open items
+- **D-03** early close cancelling the active assignment, and unit notifications: S7 (S6-D11).
+- **S6-D8 residual risk:** an open WebSocket of a user deactivated mid-session stays open until it drops (re-subscription is refused; payloads are identity-free).
+- **Local `.env` (not committed):** `apps/api/.env` now has `BROADCAST_CONNECTION=reverb` and generated `REVERB_*` values; `apps/web-ops/.env` has the matching `VITE_REVERB_*`. Without `reverb:start` + `queue:work` the API still works; events wait in the `jobs` table.
+- Track B's uncommitted `apps/mobile-citizen/package.json` / `pnpm-lock.yaml` were left untouched and never staged.
+- Optional: replace the Web Ops Pusher client with `laravel-echo` + `pusher-js` once the lockfile is clean (owner call).
+
+## Next
+- Track B: wire realtime and notifications to the real API (Contract Notes S6).
+- S7 (assignments and field module) plan.

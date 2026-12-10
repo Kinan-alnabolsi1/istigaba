@@ -73,7 +73,14 @@ Native apps are not subject to CORS. The Laravel rate limits are keyed by IP whe
 4. `pnpm dev:api` (or `dev:api:lan`).
 
    Check it with `GET <base>/health`. That route is outside `/api/v1`, e.g. `http://127.0.0.1:8000/health`.
-5. From S6, also `php artisan reverb:start` and `php artisan queue:work`. From S8, also `pnpm dev:ai`.
+5. From S6, also Reverb and the queue worker (realtime events are broadcast from the `broadcasts` queue):
+   - `apps/api/.env`: `BROADCAST_CONNECTION=reverb` and `REVERB_APP_ID/KEY/SECRET` (generate your own key and secret), `REVERB_HOST=127.0.0.1`, `REVERB_PORT=8080`, `REVERB_SCHEME=http`;
+   - `cd apps/api && php artisan reverb:start --host=127.0.0.1 --port=8080` (or `--host=0.0.0.0` for devices on the LAN);
+   - `cd apps/api && php artisan queue:work --queue=broadcasts,notifications,alerts,default --sleep=1`;
+   - Web Ops: `VITE_REVERB_APP_KEY` (same key), `VITE_REVERB_HOST/PORT/SCHEME` in `apps/web-ops/.env`. Empty key = no live updates (Prism mode);
+   - Mobile: Android emulator `10.0.2.2:8080`, scheme `http`; production `wss` on 443. Channel auth is `POST <API origin>/broadcasting/auth`, outside `/api/v1`.
+
+   From S8, also `pnpm dev:ai`.
 
 A feature is ready for real-API testing only when `docs/api/CONTRACT_NOTES_TRACK_B.md` marks it **Backend** and **Tested**, *and* the steps above are running on a host your device can reach. "Contract: yes" alone means Prism only.
 
