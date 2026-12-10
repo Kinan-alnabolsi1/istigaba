@@ -15,7 +15,7 @@ import { ReporterLabel } from '../components/ReporterLabel';
 import { ReportTimeline } from '../components/ReportTimeline';
 import { SeverityBadge } from '../components/SeverityBadge';
 import { StatusBadge } from '../components/StatusBadge';
-import { formatScore, formatTime, formatWaiting, shortRef } from '../lib/format';
+import { formatDateTime, formatScore, formatTime, formatWaiting, shortRef } from '../lib/format';
 
 export function ReportDetailPage() {
   const { reportId = '' } = useParams();
@@ -74,6 +74,27 @@ export function ReportDetailPage() {
                     <span className="text-muted-foreground">{t('web:ops.detail.noLocation')}</span>
                   )}
                 </dd>
+                {r.status === 'closed' && r.close_reason ? (
+                  <>
+                    <dt className="font-bold">{t('web:ops.detail.closeReason')}</dt>
+                    <dd>
+                      <p dir="auto" className="text-start whitespace-pre-wrap">
+                        {r.close_reason}
+                      </p>
+                      {r.closed_at ? (
+                        <p className="text-muted-foreground">
+                          {formatDateTime(r.closed_at, i18n.language)}
+                          {r.closed_by ? (
+                            <>
+                              {' · '}
+                              <bdi>{r.closed_by.full_name}</bdi>
+                            </>
+                          ) : null}
+                        </p>
+                      ) : null}
+                    </dd>
+                  </>
+                ) : null}
               </dl>
               {r.location ? (
                 <MapPreview

@@ -30,14 +30,27 @@ export function OpsNav() {
               )
             }
           >
-            <Icon className="size-[18px] shrink-0" aria-hidden />
-            <span className="truncate">{t(labelKey)}</span>
-            {to === '/reports' && openCount !== undefined && openCount > 0 ? (
-              <span className="ms-auto rounded-full bg-sidebar-badge px-2 py-0.5 text-xs font-bold text-sidebar-foreground tabular-nums">
-                <span aria-hidden>{openCount}</span>
-                <span className="sr-only">{t('web:ops.nav.openCount', { count: openCount })}</span>
-              </span>
-            ) : null}
+            {({ isActive }) => (
+              <>
+                <Icon className="size-[18px] shrink-0" aria-hidden />
+                <span className="truncate">{t(labelKey)}</span>
+                {to === '/reports' && openCount !== undefined && openCount > 0 ? (
+                  <span
+                    className={cn(
+                      'ms-auto rounded-full px-2 py-0.5 text-xs font-bold tabular-nums',
+                      isActive
+                        ? 'bg-sidebar-accent-foreground text-sidebar-accent'
+                        : 'bg-sidebar-badge text-sidebar-foreground',
+                    )}
+                  >
+                    <span aria-hidden>{openCount}</span>
+                    <span className="sr-only">
+                      {t('web:ops.nav.openCount', { count: openCount })}
+                    </span>
+                  </span>
+                ) : null}
+              </>
+            )}
           </NavLink>
         </li>
       ))}

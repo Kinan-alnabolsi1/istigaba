@@ -47,9 +47,10 @@ export function NotificationBell() {
   }, [open]);
 
   const time = (iso: string) =>
-    new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short', timeStyle: 'short' }).format(
-      new Date(iso),
-    );
+    new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-SY' : 'en-GB', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(new Date(iso));
 
   const onRow = (n: AppNotification) => {
     if (!n.is_read) markRead.mutate(n.id);

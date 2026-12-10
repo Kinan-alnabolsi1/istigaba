@@ -20,7 +20,7 @@ export function LiveIndicator() {
           : t('web:ops.live.connecting');
   const time =
     connected && lastUpdatedAt !== null
-      ? new Intl.DateTimeFormat(i18n.language, {
+      ? new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-SY' : 'en-GB', {
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
