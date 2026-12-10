@@ -424,7 +424,7 @@ decision (S6-D1 … S6-D23): `docs/plans/S6.md`.
 
 **Notifications (FR-011, FR-038):**
 - Created today: `status_update` when a dispatcher starts the review (`received` → `under_review`), `closure` when the report is closed. Assignment and mission notifications arrive with S7, area alerts with S10. Anonymous reports are notified exactly the same.
-- **Language (answers N-G1):** `title`/`body` are stored **in Arabic** when the row is created (`users` has no language column). Show them as returned (your Q8).
+- **Language (answers N-G1, owner decision 2026-12-11):** rows are stored in Arabic, but `GET /me/notifications` returns system texts in the request's `Accept-Language` (`ar` default, `en`); `@istigaba/api-client` already sends it. Staff-written text (the close reason in a `closure` body) comes back as written. The `notification.created` event carries the stored Arabic text, so on that event refetch the list instead of rendering the event text. Show what the list returns (your Q8).
 - Field reps get no notification before S7; their list is empty on the real API.
 
 **Realtime (answers RT-G1 … RT-G5, N-G7):**

@@ -2498,7 +2498,7 @@ paths:
       operationId: listMyNotifications
       summary: "[FR-011, FR-012, FR-038] List my notifications"
       description: |-
-        In-app notification centre (status updates, assignment, closure, geographic alerts). Delivery in real time is through the `notification.created` event; this endpoint is the source of truth and supports reconnection. Newest first. `meta.unread_count` is always present: the caller's unread notifications, independent of the filters. `title` and `body` are returned as stored, in Arabic (S6-D9).
+        In-app notification centre (status updates, assignment, closure, geographic alerts). Delivery in real time is through the `notification.created` event; this endpoint is the source of truth and supports reconnection. Newest first. `meta.unread_count` is always present: the caller's unread notifications, independent of the filters. System texts (`title`, and `body` when the system wrote it) follow `Accept-Language` (`ar` default, `en`); text written by staff, such as the close reason in a `closure` body, is returned as written (S6-D9). The `notification.created` event carries the stored Arabic text; refetch this list to show it in the user's language.
 
         **Authorization**
         - Authentication required (Bearer JWT).
