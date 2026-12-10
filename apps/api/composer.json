@@ -87,6 +87,12 @@
         },
         "platform": {
             "php": "8.4.22"
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-8qx3-n5y5-vvnd": "CVE-2025-27515 (fixed in 11.44.1 and 12.1.1). The published range '<11.44.1|>=12|<12.1.1' is malformed and matches every release >= 12, so no Laravel 13 can resolve. We run 13.46.x, which contains the fix. Remove once the advisory range is corrected upstream.",
+                "PKSA-4hy6-m98j-dz9f": "Unauthorized Data Destruction, fixed in 13.27.0. The published range '>=12.45.0|<13.27.0' is malformed and matches every release >= 12.45, so no Laravel 13 can resolve. We run 13.46.x, which contains the fix. Remove once the advisory range is corrected upstream."
+            }
         }
     },
     "minimum-stability": "stable",
