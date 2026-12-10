@@ -24,6 +24,10 @@ enum AuditAction: string
     case IdentityReveal = 'identity.reveal';
     /** D-29 (S4 Q1): a staff reveal attempt that failed; the outcome code is in `new_value`. */
     case IdentityRevealFailed = 'identity.reveal_failed';
+    /** FR-024: changed operational fields of a report, old and new values (S6-D12). */
+    case ReportEdit = 'report.edit';
+    /** FR-028: report closed, with the reason (S6-D13). */
+    case ReportClose = 'report.close';
 
     /**
      * S2 Q9: a Citizen may be the actor only of account actions (user.*, auth.*), never of a row about a

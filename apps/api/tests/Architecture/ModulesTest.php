@@ -99,11 +99,11 @@ arch('NFR-021 env() is read only in config files')
     ->not->toBeUsedIn('App')
     ->group('NFR-021');
 
-/** Audience prefixes from the contract path scopes; Public = unauthenticated reads (owner decision Q1). */
+/** Audience prefixes from the contract path scopes; Public = unauthenticated reads (owner decision Q1); Me = the caller's own data, same shape for every role (S6-D22). */
 it('NFR-021 every resource is audience-specific (<Audience><Noun>Resource)', function () {
     $files = glob(dirname(__DIR__, 2).'/app/Modules/*/Http/Resources/*.php') ?: [];
     $bad = array_filter($files, fn (string $f) => ! preg_match(
-        '/^(Citizen|Operations|Field|Admin|Public)[A-Z]\w*Resource$/',
+        '/^(Citizen|Operations|Field|Admin|Public|Me)[A-Z]\w*Resource$/',
         basename($f, '.php'),
     ));
 

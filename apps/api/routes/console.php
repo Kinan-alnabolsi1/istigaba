@@ -1,8 +1,12 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
+use App\Modules\Notifications\Actions\PurgeReadNotificationsAction;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Retention (CLAUDE.md §4, S6-D16): read notifications older than the configured days.
+Artisan::command('notifications:purge-read', function (PurgeReadNotificationsAction $action) {
+    $this->info('Purged '.$action->handle().' read notifications.');
+})->purpose('Delete read notifications past the retention period');
+
+Schedule::command('notifications:purge-read')->dailyAt('03:15')->withoutOverlapping();

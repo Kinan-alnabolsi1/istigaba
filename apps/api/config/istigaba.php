@@ -25,4 +25,9 @@ return [
     // characters: the demo seeder skips. Never set in production (the seeder refuses to run there).
     'demo_user_password' => env('DEMO_USER_PASSWORD'),
 
+    // Retention (CLAUDE.md §4). Read notifications are purged daily after this many days (S6-D16).
+    'retention' => [
+        'read_notifications_days' => (int) env('RETENTION_READ_NOTIFICATIONS_DAYS', 90),
+    ],
+
 ];
