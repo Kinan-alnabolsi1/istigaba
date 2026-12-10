@@ -127,6 +127,8 @@ export const en = {
       // S7 P1: field app tabs (design 02, owner Q1).
       missions: 'Missions',
       unit: 'Unit',
+      // S10 P1: citizen Alerts tab, 3rd of 4 (designs 01, 04; owner Q10).
+      alerts: 'Alerts',
     },
     auth: {
       loginTitle: 'Sign in',
@@ -728,6 +730,47 @@ export const en = {
         'We could not confirm that your message was sent. Check the chat before sending it again.',
       olderError: 'Older messages could not be loaded.',
       refreshError: 'New messages could not be checked.',
+    },
+    // S10 (docs/plans/S10-mobile.md): citizen area alerts (FR-012, FR-005, FR-027). Home card copy
+    // from design 01; list, detail, states and callouts have no design (needs review).
+    areaAlerts: {
+      homeTitle: 'My area alerts',
+      homeBody: 'Hazards near your location',
+      // Accessible name of the home card with the unread count (the badge itself is hidden).
+      // English uses only _zero/_one/_other.
+      homeUnread_zero: 'My area alerts, none unread',
+      homeUnread_one: 'My area alerts, {{count}} unread',
+      homeUnread_two: 'My area alerts, {{count}} unread',
+      homeUnread_few: 'My area alerts, {{count}} unread',
+      homeUnread_many: 'My area alerts, {{count}} unread',
+      homeUnread_other: 'My area alerts, {{count}} unread',
+      badgeMax: '9+',
+      title: 'Area alerts',
+      kind: 'Area alert',
+      cardLabel: 'Area alert: {{title}}, {{time}}',
+      cardHint: 'Opens the alert details',
+      detailTitle: 'Area alert',
+      sentAt: 'Sent: {{time}}',
+      radius: 'Affected area: within {{radius}}',
+      radiusM: '{{value}} m',
+      radiusKm: '{{value}} km',
+      whyNote:
+        'This alert was sent to you because your last known location was inside the area when it was sent.',
+      loading: 'Loading area alerts…',
+      loadingMore: 'Loading more…',
+      emptyTitle: 'No area alerts',
+      emptyBody: 'Alerts the operations room sends to your area will appear here.',
+      loadError: 'Area alerts could not be loaded',
+      refreshError: 'Could not refresh. Showing the last loaded alerts.',
+      moreError: 'More alerts could not be loaded.',
+      notFound: 'This alert is no longer available.',
+      backToList: 'Back to area alerts',
+      consentOff: 'Location sharing is off. You will not receive new alerts for your area.',
+      turnOn: 'Turn on',
+      permissionNeeded:
+        'Allow location access so we can send you alerts for your area. It is used only while the app is open.',
+      allow: 'Allow',
+      permissionBlocked: 'Location access is blocked in your device settings.',
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).

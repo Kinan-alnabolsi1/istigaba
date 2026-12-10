@@ -122,6 +122,8 @@ export const ar = {
       // S7 P1: field app tabs (design 02, owner Q1).
       missions: 'المهام',
       unit: 'الوحدة',
+      // S10 P1: citizen Alerts tab, 3rd of 4 (designs 01, 04; owner Q10).
+      alerts: 'التنبيهات',
     },
     auth: {
       loginTitle: 'تسجيل الدخول',
@@ -701,6 +703,45 @@ export const ar = {
       uncertain: 'لم نتأكد من وصول رسالتك. راجع المحادثة قبل إرسالها مرة أخرى.',
       olderError: 'تعذّر تحميل الرسائل الأقدم.',
       refreshError: 'تعذّر التحقق من الرسائل الجديدة.',
+    },
+    // S10 (docs/plans/S10-mobile.md): citizen area alerts (FR-012, FR-005, FR-027). Home card copy
+    // from design 01; list, detail, states and callouts have no design (needs review).
+    areaAlerts: {
+      homeTitle: 'تنبيهات منطقتي',
+      homeBody: 'مخاطر قريبة من موقعك',
+      // Accessible name of the home card with the unread count (the badge itself is hidden).
+      homeUnread_zero: 'تنبيهات منطقتي، لا تنبيهات غير مقروءة',
+      homeUnread_one: 'تنبيهات منطقتي، تنبيه واحد غير مقروء',
+      homeUnread_two: 'تنبيهات منطقتي، تنبيهان غير مقروءين',
+      homeUnread_few: 'تنبيهات منطقتي، {{count}} تنبيهات غير مقروءة',
+      homeUnread_many: 'تنبيهات منطقتي، {{count}} تنبيهاً غير مقروء',
+      homeUnread_other: 'تنبيهات منطقتي، {{count}} تنبيه غير مقروء',
+      badgeMax: '9+',
+      title: 'تنبيهات المنطقة',
+      kind: 'تنبيه منطقة',
+      cardLabel: 'تنبيه منطقة: {{title}}، {{time}}',
+      cardHint: 'يفتح تفاصيل التنبيه',
+      detailTitle: 'تنبيه منطقة',
+      sentAt: 'وقت الإرسال: {{time}}',
+      radius: 'المنطقة المتأثرة: ضمن {{radius}}',
+      radiusM: '{{value}} م',
+      radiusKm: '{{value}} كم',
+      whyNote: 'وصلك هذا التنبيه لأن آخر موقع معروف لك كان داخل المنطقة عند إرساله.',
+      loading: 'جارٍ تحميل تنبيهات المنطقة…',
+      loadingMore: 'جارٍ تحميل المزيد…',
+      emptyTitle: 'لا توجد تنبيهات للمنطقة',
+      emptyBody: 'ستظهر هنا التنبيهات التي ترسلها غرفة العمليات إلى منطقتك.',
+      loadError: 'تعذّر تحميل تنبيهات المنطقة',
+      refreshError: 'تعذّر التحديث. تُعرض آخر التنبيهات المحمّلة.',
+      moreError: 'تعذّر تحميل المزيد من التنبيهات.',
+      notFound: 'هذا التنبيه لم يعد متاحاً.',
+      backToList: 'العودة إلى تنبيهات المنطقة',
+      consentOff: 'مشاركة الموقع متوقفة. لن تصلك تنبيهات جديدة لمنطقتك.',
+      turnOn: 'تفعيل',
+      permissionNeeded:
+        'اسمح بالوصول إلى الموقع لنتمكن من إرسال تنبيهات منطقتك. لا يُستخدم إلا أثناء فتح التطبيق.',
+      allow: 'السماح',
+      permissionBlocked: 'الوصول إلى الموقع محظور في إعدادات جهازك.',
     },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).
