@@ -1,7 +1,7 @@
 // Realtime connection state (UI state only, CLAUDE.md §9): status of the Reverb socket and the time of the
 // last live update. Never holds server data; events only invalidate TanStack Query caches.
 import { create } from 'zustand';
-import type { RealtimeStatus } from '../lib/realtime/pusherClient';
+import type { RealtimeStatus } from '../lib/realtime/echoOptions';
 
 interface RealtimeState {
   status: RealtimeStatus;

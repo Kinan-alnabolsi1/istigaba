@@ -1,24 +1,53 @@
-// The app's single realtime connection (S6): created after sign-in, closed on sign-out.
+// The app's realtime connection (S6): laravel-echo + pusher-js against Reverb, created after sign-in and
+// closed on sign-out. Private channels only; events only invalidate TanStack Query caches.
 import { authorizeChannel } from '@istigaba/api-client';
+import Echo from 'laravel-echo';
+import Pusher from 'pusher-js';
 import { useRealtimeStore } from '../../stores/realtime.store';
 import { api } from '../api';
-import { PusherClient, reverbUrl } from './pusherClient';
+import { reverbConnection, toRealtimeStatus } from './echoOptions';
 
-export type { ChannelHandler, RealtimeStatus } from './pusherClient';
+export type { RealtimeStatus } from './echoOptions';
 
-let client: PusherClient | null = null;
+export type RealtimeEcho = Echo<'reverb'>;
 
-/** Null when VITE_REVERB_* is not set (mock mode): the console then works from REST only. */
-export function realtimeClient(): PusherClient | null {
-  if (client) return client;
-  const url = reverbUrl(import.meta.env);
-  if (!url) return null;
-  client = new PusherClient({
-    url,
-    authorize: async (socketId, channelName) =>
-      (await authorizeChannel(api.http, { socketId, channelName })).auth,
-    onStatus: (status) => useRealtimeStore.getState().setStatus(status),
-    onEvent: () => useRealtimeStore.getState().touch(),
+/** A connected Echo, or null when VITE_REVERB_* is not set. Call `stop()` to disconnect. */
+export function startRealtime(): { echo: RealtimeEcho; stop: () => void } | null {
+  const connection = reverbConnection(import.meta.env);
+  if (!connection) return null;
+
+  const echo = new Echo({
+    broadcaster: 'reverb',
+    ...connection,
+    enabledTransports: ['ws', 'wss'],
+    Pusher,
+    channelAuthorization: {
+      endpoint: '',
+      transport: 'ajax',
+      customHandler: ({ socketId, channelName }, callback) => {
+        authorizeChannel(api.http, { socketId, channelName }).then(
+          (auth) => callback(null, auth),
+          (error: unknown) => callback(error instanceof Error ? error : new Error('refused'), null),
+        );
+      },
+    },
   });
-  return client;
+
+  let wasConnected = false;
+  const store = useRealtimeStore.getState();
+  store.setStatus('connecting');
+  const offStatus = echo.connector.onConnectionChange((status) => {
+    const next = toRealtimeStatus(status, wasConnected);
+    if (next === 'connected') wasConnected = true;
+    useRealtimeStore.getState().setStatus(next);
+  });
+
+  return {
+    echo,
+    stop: () => {
+      offStatus();
+      echo.disconnect();
+      useRealtimeStore.getState().setStatus('idle');
+    },
+  };
 }
