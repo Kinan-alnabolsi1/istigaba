@@ -68,6 +68,6 @@
     "jest-expo": "~57.0.6",
     "tailwindcss": "catalog:mobile",
     "test-renderer": "1.2.0",
-    "typescript": "catalog:"
+    "typescript": "~6.0.3"
   }
 }
