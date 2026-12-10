@@ -26,4 +26,6 @@ return [
     'report_type_taken' => 'A report type with this name already exists in this category.',
     'protected_report_type' => 'The SOS type is protected: it cannot be renamed or moved, and its name cannot be used for another type.',
     'report_not_anonymous' => 'This report is not anonymous, so there is no hidden identity to reveal.',
+    'report_closed' => 'This report is closed and can no longer be changed.',
+    'report_already_closed' => 'This report is already closed.',
 ];

@@ -22,12 +22,15 @@ final class CreateManualReportRequest extends FormRequest
 
     public const MAX_ATTACHMENTS = 5;
 
+    /** S6-D2 (S5 Q5): characters after trimming, the same bound as the operator edit. */
+    public const MAX_DESCRIPTION = 4000;
+
     /** @return array<string, list<string>> */
     public function rules(): array
     {
         $rules = [
             'report_type_id' => ['bail', 'required', 'integer:strict', 'between:-2147483648,2147483647'],
-            'description' => ['required', 'string', 'not_regex:/\x00/'],
+            'description' => ['required', 'string', 'max:'.self::MAX_DESCRIPTION, 'not_regex:/\x00/'],
             'is_anonymous' => ['sometimes', 'required', 'boolean:strict'],
             'location' => ['sometimes', 'array:latitude,longitude', 'required_array_keys:latitude,longitude'],
             'location.latitude' => ['sometimes', 'bail', 'required', 'numeric:strict', 'between:-90,90'],
@@ -64,6 +67,10 @@ final class CreateManualReportRequest extends FormRequest
         $typeId = $data['report_type_id'] ?? null;
         if (is_float($typeId) && $typeId >= -2147483648 && $typeId <= 2147483647 && floor($typeId) === $typeId) {
             $data['report_type_id'] = (int) $typeId;
+        }
+        // The JSON body bypasses the global TrimStrings middleware (multipart fields are already trimmed).
+        if (is_string($data['description'] ?? null)) {
+            $data['description'] = trim($data['description']);
         }
 
         return $data;

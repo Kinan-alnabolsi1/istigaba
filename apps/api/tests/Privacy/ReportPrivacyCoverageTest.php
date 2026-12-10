@@ -24,6 +24,10 @@ const REPORT_PRIVACY_CASES = [
     'getOperationsMapReports' => 'ReportSurfacesPrivacyTest P1',
     'getOperationsReport' => 'ReportSurfacesPrivacyTest P1 and RevealAndReportPrivacyTest P3',
     'downloadOperationsReportAttachment' => 'ReportSurfacesPrivacyTest P1 and RevealAndReportPrivacyTest P3',
+    // S6 dispatcher workflow: responses, notifications and audit rows (P12); WebSocket payloads (P11).
+    'startReportReview' => 'WorkflowNotificationPrivacyTest P12 and RealtimePrivacyTest P11',
+    'updateOperationsReport' => 'WorkflowNotificationPrivacyTest P12 and RealtimePrivacyTest P11',
+    'closeReport' => 'WorkflowNotificationPrivacyTest P12 and RealtimePrivacyTest P11',
     // Admin: the only identity path, and the audit trail that records it.
     'revealAnonymousReporterIdentity' => 'RevealReporterIdentityTest and RevealAndReportPrivacyTest P4–P7',
 ];

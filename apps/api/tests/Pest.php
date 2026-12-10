@@ -5,6 +5,7 @@ use Database\Factories\UserFactory;
 use Database\Seeders\IdentitySeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 use Tests\TestCase;
 
@@ -59,4 +60,33 @@ function tokenPairFor(object $test, string $email, string $password = UserFactor
 function newFieldUnit(string $name = 'Mazzeh Police 2', string $type = 'شرطة'): int
 {
     return (int) DB::table('field_units')->insertGetId(['name' => $name, 'unit_type' => $type]);
+}
+
+/**
+ * A report row with its first timeline row (S6 workflow tests). `point` = [latitude, longitude].
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function insertReport(User $owner, int $typeId, array $attributes = []): string
+{
+    $id = (string) Str::uuid();
+    $point = $attributes['point'] ?? null;
+    unset($attributes['point']);
+    DB::table('reports')->insert($attributes + [
+        'id' => $id, 'reporter_id' => $owner->id, 'report_type_id' => $typeId, 'source' => 'manual',
+        'is_anonymous' => false, 'description' => 'Report body', 'current_status' => 'received',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    if ($point !== null) {
+        DB::update('UPDATE reports SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE id = ?', [$point[1], $point[0], $id]);
+    }
+    DB::table('report_timeline')->insert(['report_id' => $id, 'status' => 'received', 'changed_at' => $attributes['created_at'] ?? now()]);
+
+    return $id;
+}
+
+/** A report type row (S6 workflow tests). */
+function insertReportType(string $name = 'حريق', string $category = 'الطوارئ المدنية', string $authority = 'الدفاع المدني'): int
+{
+    return (int) DB::table('report_types')->insertGetId(['category' => $category, 'name' => $name, 'responsible_authority' => $authority]);
 }

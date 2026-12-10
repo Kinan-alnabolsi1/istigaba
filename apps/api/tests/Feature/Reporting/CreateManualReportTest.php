@@ -108,6 +108,7 @@ it('FR-007 validates JSON values and incident position', function (array $change
     'long location text' => [['location_text' => str_repeat('a', 256)], 'location_text'],
     'numbered object field' => [[0 => 'unexpected'], 'body'],
     'NUL in description' => [['description' => "Smoke\0here"], 'description'],
+    'description over 4000 characters' => [['description' => str_repeat('د', 4001)], 'description'],
 ])->group('FR-007', 'FR-008', 'FR-009', 'NFR-012');
 
 it('FR-008 rejects absent, unknown and SOS type IDs with a localized field error', function () {
@@ -192,3 +193,10 @@ it('NFR-011 enforces independent configurable hourly and daily limits per Citize
     $this->postJson(MANUAL_REPORT_URL, $this->body, bearer($this->citizen))->assertCreated()->assertMatchesContract();
     $this->assertDatabaseCount('reports', 4);
 })->group('FR-007', 'NFR-011');
+
+it('FR-007 accepts a description of 4000 characters after trimming and stores it trimmed (S6-D2)', function () {
+    $this->postJson(MANUAL_REPORT_URL, array_replace($this->body, ['description' => '  '.str_repeat('د', 4000).'  ']), bearer($this->citizen))
+        ->assertCreated()->assertMatchesContract();
+
+    expect(DB::table('reports')->value('description'))->toBe(str_repeat('د', 4000));
+})->group('FR-007');

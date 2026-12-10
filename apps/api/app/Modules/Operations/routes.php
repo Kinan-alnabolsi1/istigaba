@@ -2,6 +2,7 @@
 
 use App\Modules\Operations\Http\Controllers\OperationsReportAttachmentController;
 use App\Modules\Operations\Http\Controllers\OperationsReportsController;
+use App\Modules\Operations\Http\Controllers\ReportWorkflowController;
 use App\Support\Http\AttachmentDownload;
 use Illuminate\Support\Facades\Route;
 
@@ -21,4 +22,13 @@ Route::middleware(['auth:api', 'role:Dispatcher', 'permission:report.view', 'thr
         Route::get('/', [OperationsReportsController::class, 'index']);
         Route::get('/map', [OperationsReportsController::class, 'map']);
         Route::get('/{reportId}', [OperationsReportsController::class, 'show']);
+    });
+
+// S6 workflow (FR-023, FR-024, FR-028): one route per transition, each with its own D-34 permission.
+Route::middleware(['auth:api', 'role:Dispatcher', 'throttle:authenticated'])
+    ->prefix('operations/reports')
+    ->group(function (): void {
+        Route::post('/{reportId}/review', [ReportWorkflowController::class, 'review'])->middleware('permission:report.review');
+        Route::patch('/{reportId}', [ReportWorkflowController::class, 'update'])->middleware('permission:report.edit');
+        Route::post('/{reportId}/close', [ReportWorkflowController::class, 'close'])->middleware('permission:report.close');
     });
