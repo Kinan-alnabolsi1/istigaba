@@ -69,7 +69,7 @@ Evidence (2026-11-25/26): npm registry, Packagist `p2` metadata, `nodejs/Release
 
 Security overrides (owner decision 2026-11-26): `lodash` 4.18.1 and `decode-uri-component` 0.5.1. `@react-native/metro-config` is pinned to 0.86.3, the RN 0.86 peer. Ignored audit advisory: GHSA-qxc2-j82w-r537 (@faker-js/faker 5 inside Prism, dev-only; its fix is a breaking major).
 
-Recorded for later slices: `@maplibre/maplibre-react-native` 11.5.1 (S3), `leaflet` 1.9.4 / `react-leaflet` 5.0.0 (S3), `laravel-echo` 2.6.3 / `pusher-js` 8.6.0 (S6, Track B mobile). Web Ops does **not** install them in S6 (S6-D23): it uses its own small Pusher-protocol client on the browser WebSocket (`apps/web-ops/src/lib/realtime`), because adding a package would have rewritten `pnpm-lock.yaml`, which held uncommitted Track B changes. Switching Web Ops to Echo later is optional and isolated to that folder.
+Recorded for later slices: `@maplibre/maplibre-react-native` 11.5.1 (S3), `leaflet` 1.9.4 / `react-leaflet` 5.0.0 (S3), `laravel-echo` 2.6.3 / `pusher-js` 8.6.0: **installed in `apps/web-ops`** (2026-12-11, owner decision on S6-D23; brings `tweetnacl` 1.0.3); recorded for the mobile apps (Track B, S6-mobile Q2).
 
 ## Python (apps/ai-service, S0 skeleton)
 

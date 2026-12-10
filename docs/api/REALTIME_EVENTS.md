@@ -55,7 +55,7 @@ There is no public channel. Administrators subscribe to no operational channel (
 |---|---|
 | Trigger | A report row is committed: `createManualReport`, `createSosReport` or `confirmAiDraft` |
 | Recipients | `private-operations` |
-| Payload | `data: OperationsReportSummary` (id, source, report_type, reporter object, severity, priority_score, status=`received`, administrative_area, location, location_text, waiting_seconds, created_at) |
+| Payload | `data`: the `OperationsReportSummary` fields (id, source, report_type, severity, priority_score, status=`received`, administrative_area, location, location_text, waiting_seconds, created_at) with a reduced `reporter` object: `{"is_anonymous": true, "display_name": "Anonymous Reporter"}` or `{"is_anonymous": false}` (no name, no phone; section 2 rule 2, S6-D4, owner-confirmed 2026-12-11). Clients read the reporter's name over REST. |
 | Privacy | Anonymous reports carry `ReporterAnonymous` only. **S6-D4:** rule 2 of section 2 wins over the summary shape: an identified reporter is sent as `{"is_anonymous": false}` only (no `display_name`, no `phone`); clients read the name over REST. |
 | Related REST | `getOperationsReport`, `listOperationsReports`, `getOperationsMapReports` |
 | FR/NFR | FR-019, FR-023, NFR-002, NFR-004 |
@@ -147,7 +147,7 @@ There is no public channel. Administrators subscribe to no operational channel (
 |---|---|
 | Trigger | A `notifications` row is committed (status update, assignment, closure, geographic alert) |
 | Recipients | `private-user.{notification.user_id}` only |
-| Payload | `data: Notification` (id, type, report_id, alert_id, title, body, is_read=false, created_at) |
+| Payload | `data: Notification` (id, type, report_id, alert_id, title, body, is_read=false, created_at), with the stored Arabic text; `listMyNotifications` returns system texts in the request language (S6-D9) |
 | Privacy | Reporter notifications reach only the reporter, also for anonymous reports (FR-038); bodies contain no identity and no staff names |
 | Related REST | `listMyNotifications`, `markNotificationRead` |
 | FR | FR-011, FR-038 |

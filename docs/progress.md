@@ -847,6 +847,13 @@ Plan: [docs/plans/S6.md](plans/S6.md). The owner delegated the whole slice for o
 - Track B's uncommitted `apps/mobile-citizen/package.json` / `pnpm-lock.yaml` were left untouched and never staged.
 - Optional: replace the Web Ops Pusher client with `laravel-echo` + `pusher-js` once the lockfile is clean (owner call).
 
+## Owner decisions after review (2026-12-11)
+- **Echo now (S6-D23):** Track B had committed its lockfile change (`1963607`), so `laravel-echo` 2.6.3 + `pusher-js` 8.6.0 went into Web Ops on a clean lock (diff: those two plus `tweetnacl`). The interim client is gone; channel auth still goes through `@istigaba/api-client` (`channelAuthorization.customHandler`); `onConnectionChange` drives the indicator. Browser check against Reverb: a new report reached the queue (6 → 7) without reload.
+- **Events without name or phone (S6-D4):** confirmed; REALTIME_EVENTS §3.1 now says so.
+- **Notification language (S6-D9):** translate on read. Rows stay Arabic; `GET /me/notifications` returns system texts in `Accept-Language` (verified on yesterday's rows: en "Your report was closed", ar "تم إغلاق بلاغك"); the close reason stays as written; events carry the stored text. Contract description updated, `packages/api-types` regenerated, Track B told (N-G1). Note: Symfony test requests default to `Accept-Language: en-us`, so Arabic expectations in Pest send `ar` explicitly.
+- **Start review button:** kept as is.
+- Checks: Pest 776, Pint, Larastan, Web Ops Vitest 43, typecheck, lint, build; `pnpm audit --audit-level high` clean.
+
 ## Next
 - Track B: wire realtime and notifications to the real API (Contract Notes S6).
 - S7 (assignments and field module) plan.
