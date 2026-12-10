@@ -1,6 +1,6 @@
-// Dispatcher report reads (FR-019, FR-020, FR-022, FR-023) as server state. Read only in S3.
+// Dispatcher report reads (FR-019, FR-020, FR-022, FR-023) and the S6 workflow mutations.
 import type { Schema } from '@istigaba/api-types';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import { commaParams } from '../../../lib/query';
 
@@ -139,4 +139,60 @@ export async function fetchAttachment(downloadUrl: string, reportId: string): Pr
     baseURL: '',
   });
   return response.data;
+}
+
+// ---- S6 workflow (FR-023, FR-024, FR-028). Each success refreshes every report query (list, queue, detail,
+// map); a 409 refreshes too, so the page shows the report's current state.
+
+export type ReportUpdate = Schema<'UpdateReportRequest'>;
+
+function useReportMutation<TVariables>(
+  reportId: string,
+  run: (variables: TVariables) => Promise<ReportDetail>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (report) => {
+      queryClient.setQueryData([...REPORTS_KEY, 'detail', reportId], report);
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: REPORTS_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['operations', 'map'] }),
+      ]);
+    },
+  });
+}
+
+export function useStartReview(reportId: string) {
+  return useReportMutation<void>(reportId, () =>
+    api.request('post', '/operations/reports/{reportId}/review', { path: { reportId } }),
+  );
+}
+
+export function useUpdateReport(reportId: string) {
+  return useReportMutation<ReportUpdate>(reportId, (body) =>
+    api.request('patch', '/operations/reports/{reportId}', { path: { reportId }, body }),
+  );
+}
+
+export function useCloseReport(reportId: string) {
+  return useReportMutation<string>(reportId, (closeReason) =>
+    api.request('post', '/operations/reports/{reportId}/close', {
+      path: { reportId },
+      body: { close_reason: closeReason },
+    }),
+  );
+}
+
+/** Manual report types (no SOS, D-25) for the edit dialog's type select. */
+export function useManualReportTypes(enabled: boolean) {
+  return useQuery({
+    queryKey: ['report-types', 'manual_report'],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () =>
+      (await api.request('get', '/report-types', { query: { purpose: 'manual_report' } })).data,
+  });
 }

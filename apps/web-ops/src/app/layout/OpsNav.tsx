@@ -3,6 +3,7 @@ import { cn } from '@istigaba/web-ui';
 import { FileText, MapPin, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
+import { useOpenQueue } from '../../features/reports';
 
 const ITEMS: readonly { to: string; labelKey: string; icon: LucideIcon; end?: boolean }[] = [
   { to: '/', labelKey: 'web:ops.nav.liveMap', icon: MapPin, end: true },
@@ -11,6 +12,8 @@ const ITEMS: readonly { to: string; labelKey: string; icon: LucideIcon; end?: bo
 
 export function OpsNav() {
   const { t } = useTranslation();
+  // S6-D20: open reports, from the live queue query (refreshed by realtime events).
+  const openCount = useOpenQueue().data?.meta.total;
   return (
     <ul className="flex flex-col gap-1">
       {ITEMS.map(({ to, labelKey, icon: Icon, end }) => (
@@ -29,6 +32,12 @@ export function OpsNav() {
           >
             <Icon className="size-[18px] shrink-0" aria-hidden />
             <span className="truncate">{t(labelKey)}</span>
+            {to === '/reports' && openCount !== undefined && openCount > 0 ? (
+              <span className="ms-auto rounded-full bg-sidebar-badge px-2 py-0.5 text-xs font-bold text-sidebar-foreground tabular-nums">
+                <span aria-hidden>{openCount}</span>
+                <span className="sr-only">{t('web:ops.nav.openCount', { count: openCount })}</span>
+              </span>
+            ) : null}
           </NavLink>
         </li>
       ))}

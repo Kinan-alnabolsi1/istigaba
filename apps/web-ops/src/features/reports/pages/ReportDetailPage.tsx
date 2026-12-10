@@ -1,6 +1,6 @@
 // Report details (design p04 identified, p05 anonymous; FR-009, FR-023). Opening it is a safe GET: no
-// review starts and nothing is written. The action buttons (edit, assign, close) and chat arrive with
-// their slices (S6, S7, S9), so S3 shows the read-only parts of the same layout.
+// review starts and nothing is written. S6 adds the header actions (start review, edit, close); assign and
+// chat arrive with S7 and S9.
 import { isApiError } from '@istigaba/api-client';
 import { Alert, Card, CardHeader, CardTitle } from '@istigaba/web-ui';
 import { ArrowLeft, ArrowRight, EyeOff, User } from 'lucide-react';
@@ -10,6 +10,7 @@ import { Link, useParams } from 'react-router';
 import { MapPreview } from '../../../components/map';
 import { type ReportDetail, useOperationsReport, useSuggestedAuthority } from '../api/reports.api';
 import { AttachmentList } from '../components/AttachmentList';
+import { ReportActions } from '../components/ReportActions';
 import { ReporterLabel } from '../components/ReporterLabel';
 import { ReportTimeline } from '../components/ReportTimeline';
 import { SeverityBadge } from '../components/SeverityBadge';
@@ -162,9 +163,9 @@ function DetailHeader({ report: r, back }: { report: ReportDetail; back: ReactNo
   ].filter((fact): fact is string => fact !== null);
 
   return (
-    <div className="flex items-start gap-4 border-b border-border pb-4">
+    <div className="flex flex-wrap items-start gap-4 border-b border-border pb-4">
       {back}
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h2 className="text-2xl font-bold">
             <bdi>{r.report_type.name}</bdi>
@@ -182,6 +183,7 @@ function DetailHeader({ report: r, back }: { report: ReportDetail; back: ReactNo
           ))}
         </p>
       </div>
+      <ReportActions report={r} />
     </div>
   );
 }

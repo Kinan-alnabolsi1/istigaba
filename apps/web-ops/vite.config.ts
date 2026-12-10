@@ -21,12 +21,24 @@ export default defineConfig(({ mode }) => {
         ),
       ),
   ];
+  // CSP connect-src for the Reverb WebSocket (S6), from VITE_REVERB_* (absent in mock mode).
+  const realtimeOrigins =
+    env.VITE_REVERB_APP_KEY && env.VITE_REVERB_HOST
+      ? [
+          `${(env.VITE_REVERB_SCHEME ?? 'https') === 'https' ? 'wss' : 'ws'}://${env.VITE_REVERB_HOST}:${
+            env.VITE_REVERB_PORT || ((env.VITE_REVERB_SCHEME ?? 'https') === 'https' ? '443' : '80')
+          }`,
+        ]
+      : [];
   return {
     plugins: [
       react(),
       tailwindcss(),
       apiTargetPlugin(api),
-      istigabaHead({ connectSrc: apiOrigins(api), imgSrc: [...new Set(tileOrigins)] }),
+      istigabaHead({
+        connectSrc: [...apiOrigins(api), ...realtimeOrigins],
+        imgSrc: [...new Set(tileOrigins)],
+      }),
     ],
     server: { host: 'localhost', port: 5173, strictPort: true },
     preview: { host: 'localhost', port: 4173, strictPort: true },

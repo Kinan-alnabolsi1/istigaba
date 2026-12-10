@@ -1,10 +1,13 @@
 // Signed-in shell (design: Ops p02/p13): AppShell with the brand block, the S3 navigation,
-// the user block, and a top bar whose title/subtitle come from the matched route's `handle`.
+// the user block, and a top bar whose title/subtitle come from the matched route's `handle`. S6 adds the
+// live indicator, the notification bell and the realtime subscription.
 import { AppShell } from '@istigaba/web-ui';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useMatches } from 'react-router';
 import { PreferenceControls } from '../../components/PreferenceControls';
-import { ShellUser } from '../../features/auth';
+import { ShellUser, useCurrentUser } from '../../features/auth';
+import { NotificationBell } from '../../features/notifications';
+import { LiveIndicator, useOperationsRealtime } from '../../features/realtime';
 import { APP_ID } from '../../lib/api';
 import { OpsNav } from './OpsNav';
 
@@ -19,6 +22,9 @@ function isRouteTitle(value: unknown): value is RouteTitle {
 
 export function RootLayout() {
   const { t } = useTranslation();
+  const me = useCurrentUser();
+  // S6: one realtime connection for the signed-in dispatcher (live queue, map and notifications).
+  useOperationsRealtime(me.data?.id);
   const handle = useMatches()
     .map((m) => m.handle)
     .filter(isRouteTitle)
@@ -35,7 +41,13 @@ export function RootLayout() {
       nav={<OpsNav />}
       title={handle ? t(handle.titleKey) : t(`web:${APP_ID}.title`)}
       {...(handle?.subtitleKey ? { subtitle: t(handle.subtitleKey) } : {})}
-      actions={<PreferenceControls />}
+      actions={
+        <>
+          <LiveIndicator />
+          <PreferenceControls />
+          <NotificationBell />
+        </>
+      }
       user={<ShellUser />}
     >
       <Outlet />
