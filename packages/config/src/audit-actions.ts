@@ -18,6 +18,8 @@ export const AUDIT_ACTIONS = [
   'setting.update',
   'identity.reveal',
   'identity.reveal_failed',
+  'report.edit',
+  'report.close',
 ] as const;
 
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];

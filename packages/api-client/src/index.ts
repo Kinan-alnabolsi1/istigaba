@@ -19,3 +19,22 @@ export type {
   SuccessBody,
 } from './types';
 export type { AxiosProgressEvent as UploadProgressEvent } from 'axios';
+export {
+  REALTIME_CHANNELS,
+  REALTIME_EVENTS,
+  authorizeChannel,
+  broadcastingAuthUrl,
+} from './realtime';
+export type {
+  ChannelAuthorization,
+  NotificationCreatedData,
+  NotificationCreatedEvent,
+  OperationsReportCreatedData,
+  OperationsReportCreatedEvent,
+  OperationsReportStatusChangedData,
+  OperationsReportStatusChangedEvent,
+  RealtimeEnvelope,
+  RealtimeEventName,
+  ReporterReportStatusChangedData,
+  ReporterReportStatusChangedEvent,
+} from './realtime';

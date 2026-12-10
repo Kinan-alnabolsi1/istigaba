@@ -27,6 +27,7 @@ export const CONTRACT_ERROR_CODES = [
   'sos_type_not_allowed',
   'report_type_required',
   'report_closed',
+  'report_already_closed',
   'report_not_anonymous',
   'protected_report_type',
   'active_assignment_exists',
@@ -39,7 +40,6 @@ export const STATE_TRANSITION_ERROR_CODES = [
   'same_unit',
   'concurrent_assignment',
   'assignment_not_active',
-  'report_already_closed',
 ] as const;
 
 /** Produced by the client itself (no response, or a body that is not a contract error). */
