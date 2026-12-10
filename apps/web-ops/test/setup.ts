@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
 afterEach(() => cleanup());
+
+// CI runners render the first page (session bootstrap, /me, data) slower than the 1 s default.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has no matchMedia: default to a light OS theme.
 if (!window.matchMedia) {
