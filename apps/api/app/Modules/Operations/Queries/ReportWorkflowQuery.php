@@ -21,7 +21,8 @@ final class ReportWorkflowQuery
         }
         $row = DB::table('reports as r')->join('report_types as t', 't.id', '=', 'r.report_type_id')
             ->where('r.id', $reportId)
-            ->lockForUpdate()
+            // Lock the report row only, not the joined report type (other reports of that type stay free).
+            ->lock('for update of r')
             ->select(['r.id', 'r.reporter_id', 'r.report_type_id', 't.name as type_name', 'r.current_status', 'r.severity', 'r.priority_score', 'r.description', 'r.location_text', 'r.administrative_area'])
             ->selectRaw('ST_Y(r.location::geometry) AS latitude, ST_X(r.location::geometry) AS longitude')
             ->first();
