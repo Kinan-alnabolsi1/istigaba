@@ -33,7 +33,7 @@ it('FR-011 lists only my notifications, newest first, with the unread count', fu
     $new = s6Notification($this->citizen, ['type' => 'closure', 'title' => 'تم إغلاق بلاغك', 'body' => 'مكرر']);
     s6Notification($this->other);
 
-    $response = $this->getJson('/api/v1/me/notifications', bearer($this->citizen))->assertOk()->assertMatchesContract();
+    $response = $this->getJson('/api/v1/me/notifications', bearer($this->citizen) + ['Accept-Language' => 'ar'])->assertOk()->assertMatchesContract();
 
     expect(array_column($response->json('data'), 'id'))->toBe([$new, $old])
         ->and($response->json('meta.unread_count'))->toBe(1)
@@ -118,4 +118,28 @@ it('FR-011 the purge removes read notifications older than 90 days and keeps the
 
     expect(DB::table('notifications')->pluck('id')->all())->toEqualCanonicalizing([$oldUnread, $recentRead])
         ->and(DB::table('notifications')->where('id', $oldRead)->exists())->toBeFalse();
+})->group('FR-011');
+
+it('FR-011 S6-D9 system notification text follows Accept-Language; dispatcher text stays as written', function () {
+    s6Notification($this->citizen, [
+        'type' => 'status_update', 'created_at' => now()->subMinute(),
+        'title' => trans('notifications.status_update.under_review.title', [], 'ar'),
+        'body' => trans('notifications.status_update.under_review.body', [], 'ar'),
+    ]);
+    s6Notification($this->citizen, ['type' => 'closure', 'title' => trans('notifications.closure.title', [], 'ar'), 'body' => 'مكرر']);
+
+    $en = $this->getJson('/api/v1/me/notifications', bearer($this->citizen) + ['Accept-Language' => 'en'])->assertOk()->assertMatchesContract();
+    expect($en->json('data.0'))->toMatchArray(['title' => 'Your report was closed', 'body' => 'مكرر'])
+        ->and($en->json('data.1'))->toMatchArray(['title' => 'Your report is under review', 'body' => 'The operations room has started reviewing your report.']);
+
+    $ar = $this->getJson('/api/v1/me/notifications', bearer($this->citizen) + ['Accept-Language' => 'ar'])->assertOk();
+    expect($ar->json('data.0.title'))->toBe('تم إغلاق بلاغك')
+        ->and($ar->json('data.1.body'))->toBe('بدأت غرفة العمليات مراجعة بلاغك.');
+})->group('FR-011', 'NFR-022');
+
+it('FR-011 an unknown stored text is returned unchanged in every language', function () {
+    s6Notification($this->citizen, ['title' => 'نص مخزّن قديم', 'body' => 'نص']);
+
+    $this->getJson('/api/v1/me/notifications', bearer($this->citizen) + ['Accept-Language' => 'en'])
+        ->assertOk()->assertJsonPath('data.0.title', 'نص مخزّن قديم')->assertJsonPath('data.0.body', 'نص');
 })->group('FR-011');

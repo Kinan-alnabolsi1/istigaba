@@ -7,6 +7,7 @@ use App\Modules\Audit\DTOs\AuditEntryData;
 use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\Notifications\Actions\CreateNotificationAction;
 use App\Modules\Notifications\DTOs\NewNotificationData;
+use App\Modules\Notifications\Enums\NotificationText;
 use App\Modules\Notifications\Enums\NotificationType;
 use App\Modules\Operations\DTOs\OperationsReportData;
 use App\Modules\Operations\Events\ReporterReportStatusChanged;
@@ -56,7 +57,7 @@ final readonly class CloseReportAction
             $this->notify->handle(new NewNotificationData(
                 userId: $report->reporterId,
                 type: NotificationType::Closure,
-                title: (string) trans('notifications.closure.title', [], 'ar'),
+                title: NotificationText::Closure->title(),
                 body: $reason,
                 reportId: $report->id,
             ));

@@ -4,6 +4,7 @@ namespace App\Modules\Operations\Actions;
 
 use App\Modules\Notifications\Actions\CreateNotificationAction;
 use App\Modules\Notifications\DTOs\NewNotificationData;
+use App\Modules\Notifications\Enums\NotificationText;
 use App\Modules\Notifications\Enums\NotificationType;
 use App\Modules\Operations\DTOs\OperationsReportData;
 use App\Modules\Operations\Events\ReporterReportStatusChanged;
@@ -39,8 +40,8 @@ final readonly class StartReportReviewAction
                 $this->notify->handle(new NewNotificationData(
                     userId: $report->reporterId,
                     type: NotificationType::StatusUpdate,
-                    title: (string) trans('notifications.status_update.under_review.title', [], 'ar'),
-                    body: (string) trans('notifications.status_update.under_review.body', [], 'ar'),
+                    title: NotificationText::StatusUnderReview->title(),
+                    body: NotificationText::StatusUnderReview->body(),
                     reportId: $report->id,
                 ));
                 $changedAt = $at->toIso8601ZuluString();
