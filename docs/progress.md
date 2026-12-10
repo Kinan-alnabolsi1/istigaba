@@ -835,6 +835,11 @@ Plan: [docs/plans/S6.md](plans/S6.md). The owner delegated the whole slice for o
 - **Fixed in review:** the transition row lock (`FOR UPDATE` on a join) also locked the report type row; now `FOR UPDATE OF r`.
 - **Remaining differences (accepted / later):** Start review has no design page (S6-D18, needs review); the bell panel has no design (needs review); chat column (S9) and "Assign to unit" (S7) not shown; selected severity buttons use the badge tokens with a solid border instead of the design's solid fill (contrast in dark mode).
 
+## CI and dependencies
+- `main` was already red before S6 was pushed: CI's `composer audit` failed on new advisories (Laravel 13.44.1, Carbon 3.15.1, Guzzle 8.6.0), first on Track B's runs 48449347191 and 48571960749. Fixed in its own commit: Laravel **13.46.0**, Carbon **3.15.2**, Guzzle **8.6.5** (no major bump). Two Laravel advisories publish malformed ranges that match every release ≥ 12 (PKSA-8qx3-n5y5-vvnd, PKSA-4hy6-m98j-dz9f); both are fixed in 13.46.0 and are listed in `composer.json` `config.audit.ignore` with the reason, to remove once upstream corrects them. Pest 774, Larastan, Pint green after the update.
+- **GitHub Actions on `010b729`: green** (run 48590353617: API incl. dependency audit, JS, AI service, secret scan).
+- Found after the rebase: Vitest read the local `apps/web-ops/.env` (now with a Reverb key) and opened a real socket when Reverb was running, so one test saw extra requests. The test config pins `VITE_REVERB_APP_KEY` empty (guard test added).
+
 ## Open items
 - **D-03** early close cancelling the active assignment, and unit notifications: S7 (S6-D11).
 - **S6-D8 residual risk:** an open WebSocket of a user deactivated mid-session stays open until it drops (re-subscription is refused; payloads are identity-free).
