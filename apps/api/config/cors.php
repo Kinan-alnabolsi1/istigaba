@@ -11,7 +11,8 @@ $origins = array_values(array_filter(array_map(
 )));
 
 return [
-    'paths' => ['api/*'],
+    // S6-D5: the realtime channel authorization endpoint lives outside /api/v1.
+    'paths' => ['api/*', 'broadcasting/auth'],
     'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     'allowed_origins' => $origins,
     'allowed_origins_patterns' => [],

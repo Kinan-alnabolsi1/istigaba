@@ -27,3 +27,18 @@ it('NFR-008 CORS allows only the configured web origins', function () {
     expect($allowed->headers->get('Access-Control-Allow-Origin'))->toBe('http://localhost:5173')
         ->and($blocked->headers->get('Access-Control-Allow-Origin'))->toBeNull();
 })->group('NFR-008');
+
+it('NFR-008 NFR-002 CORS also covers the realtime channel authorization endpoint (S6-D5)', function () {
+    $allowed = $this->call('OPTIONS', '/broadcasting/auth', server: [
+        'HTTP_ORIGIN' => 'http://localhost:5173',
+        'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
+        'HTTP_ACCESS_CONTROL_REQUEST_HEADERS' => 'authorization,content-type',
+    ]);
+    $blocked = $this->call('OPTIONS', '/broadcasting/auth', server: [
+        'HTTP_ORIGIN' => 'https://evil.example',
+        'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
+    ]);
+
+    expect($allowed->headers->get('Access-Control-Allow-Origin'))->toBe('http://localhost:5173')
+        ->and($blocked->headers->get('Access-Control-Allow-Origin'))->toBeNull();
+})->group('NFR-008', 'NFR-002');
