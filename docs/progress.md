@@ -853,6 +853,7 @@ Plan: [docs/plans/S6.md](plans/S6.md). The owner delegated the whole slice for o
 - **Notification language (S6-D9):** translate on read. Rows stay Arabic; `GET /me/notifications` returns system texts in `Accept-Language` (verified on yesterday's rows: en "Your report was closed", ar "تم إغلاق بلاغك"); the close reason stays as written; events carry the stored text. Contract description updated, `packages/api-types` regenerated, Track B told (N-G1). Note: Symfony test requests default to `Accept-Language: en-us`, so Arabic expectations in Pest send `ar` explicitly.
 - **Start review button:** kept as is.
 - Checks: Pest 776, Pint, Larastan, Web Ops Vitest 43, typecheck, lint, build; `pnpm audit --audit-level high` clean.
+- CI: run 48673851688 failed one Web Ops test on timing (first page render over Testing Library's 1 s default on the runner); `test/setup.ts` now allows 5 s. **GitHub Actions on `37f9f5b`: green** (run 48674377990).
 
 ## Next
 - Track B: wire realtime and notifications to the real API (Contract Notes S6).
