@@ -34,4 +34,12 @@ final class UserAccessQuery
 
         return new UserAccessData($userId, (string) $row->role_name, $permissions, (bool) $row->is_active);
     }
+
+    /** The field unit a representative belongs to (realtime `field-unit.{id}` channel, S6-D6). */
+    public function fieldUnitId(string $userId): ?int
+    {
+        $id = DB::table('users')->where('id', $userId)->value('field_unit_id');
+
+        return $id === null ? null : (int) $id;
+    }
 }

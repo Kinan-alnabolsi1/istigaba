@@ -2,6 +2,7 @@
 
 use App\Modules\Reporting\Http\Middleware\RecordFailedRevealAttempt;
 use App\Modules\Reporting\Http\Middleware\ValidateReportUploadSize;
+use App\Support\Broadcasting\RequirePrivateChannel;
 use App\Support\Exceptions\ErrorRenderer;
 use App\Support\Health\HealthController;
 use App\Support\Http\NoStore;
@@ -23,6 +24,9 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::get('/health', HealthController::class)->name('health');
         },
     )
+    // S6-D5: POST /broadcasting/auth (transport endpoint, outside /api/v1 and the REST contract). Bearer JWT,
+    // the default per-user limit; each channel rule re-checks role, permission and is_active.
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['middleware' => ['auth:api', 'throttle:authenticated', RequirePrivateChannel::class]])
     ->withMiddleware(function (Middleware $middleware): void {
         // Global, outermost first: every response gets a request id, security headers and a locale.
         $middleware->prepend([RequestIdMiddleware::class, SecurityHeaders::class, SetLocaleFromAcceptLanguage::class, ValidateReportUploadSize::class]);

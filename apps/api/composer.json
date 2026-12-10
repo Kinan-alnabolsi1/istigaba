@@ -12,6 +12,7 @@
     "require": {
         "php": "^8.4",
         "laravel/framework": "^13.44",
+        "laravel/reverb": "^1.14",
         "laravel/tinker": "^3.0",
         "matanyadaev/laravel-eloquent-spatial": "^4.8",
         "php-open-source-saver/jwt-auth": "2.10.0"

@@ -49,7 +49,7 @@ final class ErrorRenderer
 
     public static function appliesTo(Request $request): bool
     {
-        return $request->is('api', 'api/*', 'health') || $request->expectsJson();
+        return $request->is('api', 'api/*', 'health', 'broadcasting/*') || $request->expectsJson();
     }
 
     public static function render(Throwable $e): JsonResponse
