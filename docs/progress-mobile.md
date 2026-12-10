@@ -2852,3 +2852,28 @@ Plan: `docs/plans/S10-mobile.md` (approved, Q1–Q12 recommended answers). Nothi
 - Track A requests still open: S10-G1 (blocking the real run only), S10-G2, G3, G4, G5, G6, G7, G9, G10. Deferred: S10-G8 (realtime, RT-G1..G5). N-G6 (field area alerts) unchanged.
 - List and detail screens: no design, need owner review.
 - Commit not done (instruction: no commit or push). Suggested split when asked: i18n in its own commit, then the mobile-citizen feature, tests and docs.
+
+## 2026-12-10 — S11 mobile planning: statistics and export (FR-029, FR-030, D-14, D-14b, D-19b, D-34, NFR-007) — Planning only, no application change (uncommitted)
+
+### Sync
+
+- `main` = `4f3db37`, 0 behind `origin/main`, tree clean at start. No `codex/*` or `claude/*` branches, empty stash. `pnpm sync:status` lists only `e494cfe` (our own `mobile.*` area alerts strings), so `/sync-track-a` was not needed.
+
+### What was done
+
+- Plan written: `docs/plans/S11-mobile.md`. Status: **draft, waiting for owner approval** (Q1–Q3).
+- Finding: **S11 has no mobile implementation scope.** FR-029/FR-030 belong to the Dispatcher only (SRS §3.4 and use-case table; SRS §5.1 puts the statistics board in the operations web app); the three operations (`getStatisticsOverview`, `getStatisticsHeatmap`, `exportReports`) are `/operations`, role Dispatcher, `statistics.view` / `report.export`; `IdentitySeeder` grants those codes to Dispatcher only; both mobile apps refuse any role but their own (`allowedRole`); the only S11 design page is web-ops `11-statistics-export`.
+- `packages/api-types` matches the YAML for the three operations and `StatisticsOverview`, `Heatmap`, `HeatmapCell`. Backend for S11 not started (no route in `apps/api/app/Modules/*/routes.php`); Track A's last finished slice is S5.
+- Contract observations for Track A, not mobile blockers: D-14 metric definitions still proposed (S11-O1), export audit action marked "proposed" (S11-O2), no 422 on overview / heat map (S11-O3).
+
+### Not done
+
+- No application code, tests or i18n keys written or changed. Remaining Track B work is the owner's approval, then a `/sync-track-a` pass when Track A's S11 commits land (plan P1-01).
+- Nothing committed, pushed or merged.
+
+### Owner approval and close-out (2026-12-10, same session)
+
+- Owner reply: "Approve as recommended". `docs/plans/S11-mobile.md` is **approved** with Q1–Q3 = (a): S11 has no mobile implementation scope (Q1); no audience guard test, P0-03 dropped (Q2); S11 mobile **closed now** (Q3).
+- P0-01, P0-02 and P2-01 done. P1-01 is no longer a separate task: when Track A pushes its S11 commits, the normal `pnpm sync:status` / `/sync-track-a` step covers them, with the Track B gates re-run if `packages/*`, `pnpm-lock.yaml` or `eslint.config.js` change (root `CLAUDE.md` §12 rule 4).
+- Next mobile work: the open items of earlier slices (S6 suspended at P3; S7–S10 real-API runs, emulator passes and Track A requests), not S11.
+- No application code, tests or i18n keys changed. Nothing committed, pushed or merged.
