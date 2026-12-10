@@ -2796,3 +2796,59 @@ S10-G1 (alerts and notifications backend; blocks the real-API run only), S10-G2 
 - No application code, tests or i18n keys written; S10 P0–P2 not started. P0 begins only on a separate instruction.
 - Real-API run waits for S10-G1. S6 (suspended at P3), S7, S8 and S9 open items unchanged.
 - Nothing committed, pushed or merged.
+
+## 2026-12-10 — S10 mobile implementation: area alerts in mobile-citizen, P0–P2 (FR-012, FR-005, FR-027, D-15, D-16, NFR-012, NFR-022) — Implemented, uncommitted
+
+Plan: `docs/plans/S10-mobile.md` (approved, Q1–Q12 recommended answers). Nothing committed or pushed.
+
+### P0 — data layer
+- New feature `apps/mobile-citizen/src/features/area-alerts/` (public surface `index.ts`: `AreaAlertsScreen`, `AreaAlertDetailScreen`, `useAreaAlertsHomeBadge`).
+- `api/areaAlerts.api.ts`: `GET /me/area-alerts` with only `page`/`per_page`; badge read `GET /me/notifications?type=geographic_alert&is_read=false&per_page=1`; `POST /me/notifications/{id}/read`. All through the shared `api.request`, types from `@istigaba/api-types`.
+- `schemas/areaAlert.schema.ts` (Zod row guard, unknown fields stripped), `format.ts` (next page, merge + dedupe by id in server order, radius "500 m" / "2.5 km").
+- Hooks: `useAreaAlerts` (infinite, page size 20, Q12), `useAreaAlert` (list cache first, else one page-1 lookup with `per_page` 100, Q5), `useAreaAlertsBadge` (`meta.total`, `undefined` while pending, on error or on an invalid total, Q2), `useMarkAlertNotificationRead` (scans up to 100 unread rows for the matching `alert_id`, silent on failure, Q3), `useLocationReadiness` (consent off / permission needed / blocked / ready; asks for permission only on tap; opens settings; Q6, D-15), `useRadiusText`, `useAreaAlertsHomeBadge`.
+- `packages/i18n`: `mobile.tabs.alerts` and the `mobile.areaAlerts.*` block, ar and en, insertions only (`ar.ts` +41/−0, `en.ts` +43/−0).
+
+### P1 — UI
+- Routes: `app/(tabs)/alerts.tsx` (tab "Alerts", third of four, Q10) and `app/alerts/[alertId].tsx`. Route files only render screens.
+- List: cards (icon, title, description excerpt, day/time), newest first as returned; loading, empty, error with retry, rows-kept refresh error, next-page loading/error with retry, pull to refresh; location callout above the list.
+- Detail: icon, "Area alert", title, sent date and time, description, radius text (hidden when unusable, Q7; no map, no distance, Q8), D-16 note; loading, error with retry, "no longer available" with back to list. Opening marks the matching notification read once.
+- Home: security report and "My area alerts" cards share one row (design 01); count badge only above 0, "9+" above 9, count in the accessibility label; refetched on re-focus.
+- Notifications: a `geographic_alert` row with `alert_id` opens its alert (Q4); rows without `alert_id` keep the S6 gentle notice.
+- Refresh: list refetch on screen re-focus, app foreground (TanStack `focusManager`) and pull; nothing in background; no timer anywhere in the feature (Q9).
+- Semantic tokens only, logical direction, alert text in its own direction (`textDirection`), meaning never by colour alone. `apps/mobile-citizen/CLAUDE.md` Features line now lists `area-alerts`; design INDEX marks list and detail "no design, needs review".
+
+### P2 — tests
+- New suites (test names carry FR/NFR IDs): `area-alerts-api` (12), `area-alerts-format` (9), `area-alerts-i18n` (7), `area-alerts-data` (28 cases, 32 tests with `it.each`), `area-alerts-screen` (20), `area-alert-detail` (14), `area-alerts-entry` (12), `area-alerts-refresh` (9, includes a source scan for `setInterval`/`setTimeout`/`refetchInterval`), `area-alerts-privacy` (6), `area-alerts.prism` (5, `PRISM_URL`-gated), `real-api.area-alerts` (4, gated on `REAL_API_URL` + dispatcher credentials). Shared: `area-alerts-fixtures.ts`, `area-alerts-harness.tsx`.
+- Updated suites (the planned "hidden until S10" assertions now assert the S10 behaviour): `home`, `sos-home` (two-card row), `notifications` (alert row opens its alert; gentle notice kept for `alert_id: null`), `notification-bell` (four tabs; bell count ignores the badge request), and `my-reports`, `sos-report-display` (only a `useFocusEffect` no-op in the `expo-router` mock). `home` and `sos-home` now wait for the badge request inside `act` after each test.
+
+### Gates (2026-12-10, final runs)
+| Gate | Command | Result |
+|---|---|---|
+| Typecheck citizen (18 routes) | `pnpm --filter mobile-citizen typecheck` | Passed |
+| Typecheck field, i18n, ui, mobile-auth | `pnpm --filter <pkg> typecheck` | Passed (all four) |
+| Jest citizen | `pnpm --filter mobile-citizen test` | Passed: 850 passed, 97 skipped, 0 failed (65 suites passed, 11 skipped) |
+| Jest field | `pnpm --filter mobile-field test` | Passed: 245 passed, 42 skipped |
+| i18n | `pnpm --filter @istigaba/i18n test` | Passed: 8 passed |
+| ESLint | `pnpm exec eslint apps/mobile-citizen packages/i18n` | Passed (exit 0) |
+| Prettier | `pnpm exec prettier --check apps/mobile-citizen packages/i18n docs/plans/S10-mobile.md docs/progress-mobile.md` | Passed |
+| Traceability | `pnpm traceability` | Passed (FR-005, FR-012, FR-027, NFR-012 listed with the new files) |
+| Android export | `pnpm --filter mobile-citizen export` | Passed (bundle 8.4 MB, `dist/` is git-ignored) |
+| Prism | `pnpm mock:api`, then `PRISM_URL=http://127.0.0.1:4010 npx jest test/area-alerts.prism.test.ts test/notifications.prism.test.ts` | Passed: 11 (7 area alerts + 4 notifications); Prism stopped after |
+| Real API | `real-api.area-alerts.test.ts` | **Skipped / Blocked**: not run, waits for Track A S10-G1 |
+
+- One flaky test found in the first full run (`area-alerts-data`, badge "undefined while pending": the instant mock resolved inside the awaited render under parallel load). Fixed by holding the response with a deferred promise; the assertion is unchanged.
+- One ESLint error (`no-console` in the privacy spy that passes calls through) fixed with the same one-line disable already used in `ai-flow.prism.test.tsx`. Prettier formatted 10 new S10 files.
+- `act(...)` warnings: final full run 10 (`attachments` 9, `chat-composer` 1), below the S9 baseline of 12 (`attachments` 9, `home` 2, `my-reports` 1). `sos-home` showed new warnings caused by the badge request (7 when run alone); fixed with an after-each settle in `act` (0 over two runs), the same applied to `home` (0 over two runs). The `chat-composer` and `my-reports` warnings appear only under load and come from code S10 did not touch.
+- Known and unchanged: Jest workers are force-exited at the end of the citizen and field runs, and a single-file run does not exit by itself (also true for `profile.test.tsx`, untouched by S10).
+
+### Deviations from the plan
+- `useAreaAlert` keeps its page-1 lookup under its own key `['area-alerts','lookup']` instead of writing into the list cache, so a deep link never changes the list's pages or paging. The acceptance (zero requests on a cache hit, exactly one on a miss) still holds and is tested.
+- Mark-read is a plain callback (`useMarkAlertNotificationRead` returns an async function) instead of a `useMutation`, to avoid re-renders of the detail after it is done; it still invalidates `['notifications']` when a row was marked.
+- Refresh refetches the pages already loaded (TanStack infinite-query default), not only page 1.
+
+### Not done / open
+- P2-10 real-API run: suite written, never run; blocked by Track A S10-G1 (no `/me/area-alerts`, no alert creation, no notifications backend). Run it when Track A ships S10 with `REAL_API_URL`, `REAL_API_DISPATCHER_EMAIL`, `REAL_API_DISPATCHER_PASSWORD`.
+- P2-12 emulator visual pass (ar/en, light/dark, compare with 01/04/08): not done; needs an EAS dev build.
+- Track A requests still open: S10-G1 (blocking the real run only), S10-G2, G3, G4, G5, G6, G7, G9, G10. Deferred: S10-G8 (realtime, RT-G1..G5). N-G6 (field area alerts) unchanged.
+- List and detail screens: no design, need owner review.
+- Commit not done (instruction: no commit or push). Suggested split when asked: i18n in its own commit, then the mobile-citizen feature, tests and docs.

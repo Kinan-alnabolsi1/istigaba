@@ -29,7 +29,7 @@ src/
 ├── lib/                    # api-client wiring, echo, utils
 └── i18n/                   # INIT ONLY: i18next + expo-localization + I18nManager
 ```
-Features: `auth`, `reports`, `ai-draft`, `sos`, `my-reports`, `chat`, `notifications`, `profile`.
+Features: `auth`, `reports`, `ai-draft`, `sos`, `my-reports`, `chat`, `notifications`, `area-alerts`, `profile`.
 Boundaries (ESLint, set up in S0): import another feature only through its `index.ts`; never import from another `apps/*`; shared code goes to `packages/*`. **All translation strings live only in `packages/i18n`**; `src/i18n/` never contains strings.
 
 ## Do / Don't

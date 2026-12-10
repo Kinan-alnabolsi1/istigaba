@@ -235,8 +235,9 @@ describe('FR-011 notifications screen', () => {
     });
   });
 
-  it('FR-011 a notification without report_id is marked read, stays on the list and shows the gentle notice', async () => {
-    items = items.map((n) => (n.id === AREA.id ? { ...n, is_read: false } : n));
+  it('FR-011 FR-012 a notification without report_id or alert_id is marked read, stays on the list and shows the gentle notice', async () => {
+    // S10 owner Q4: only an area alert notification *without* alert_id keeps the S6 notice.
+    items = items.map((n) => (n.id === AREA.id ? { ...n, is_read: false, alert_id: null } : n));
     const alertSpy = jest.spyOn(Alert, 'alert');
     await renderApp(<NotificationsScreen />);
     await screen.findByText(AREA.title);
@@ -251,6 +252,23 @@ describe('FR-011 notifications screen', () => {
     expect(alertSpy).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId(`unread-dot-${AREA.id}`)).toBeNull());
     expect(screen.getByText(EN_ROUTE.title)).toBeTruthy();
+  });
+
+  it('FR-012 FR-011 an area alert notification with alert_id is marked read and opens its alert (S10 Q4)', async () => {
+    items = items.map((n) => (n.id === AREA.id ? { ...n, is_read: false } : n));
+    await renderApp(<NotificationsScreen />);
+    await screen.findByText(AREA.title);
+
+    await fireEvent.press(row(AREA.title));
+
+    expect(markCalls()).toEqual([AREA.id]);
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/alerts/[alertId]',
+      params: { alertId: AREA.alert_id },
+    });
+    expect(screen.queryByText(ar.noReport)).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId(`unread-dot-${AREA.id}`)).toBeNull());
   });
 
   it('FR-011 a failed mark read does not block opening the report and the unread marker comes back', async () => {

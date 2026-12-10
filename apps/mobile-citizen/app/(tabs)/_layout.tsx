@@ -1,4 +1,4 @@
-import { FileText, House, User, useTokens, type LucideIcon } from '@istigaba/ui';
+import { FileText, House, TriangleAlert, User, useTokens, type LucideIcon } from '@istigaba/ui';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View, type ColorValue } from 'react-native';
@@ -42,6 +42,11 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="reports"
         options={{ title: t('mobile:tabs.reports'), tabBarIcon: tabIcon(FileText) }}
+      />
+      {/* S10 P1 (FR-012, owner Q10): 3rd of 4 tabs, no tab badge (designs 01, 04). */}
+      <Tabs.Screen
+        name="alerts"
+        options={{ title: t('mobile:tabs.alerts'), tabBarIcon: tabIcon(TriangleAlert) }}
       />
       <Tabs.Screen
         name="profile"

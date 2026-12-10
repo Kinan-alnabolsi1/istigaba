@@ -9,10 +9,15 @@ import { HomeScreen } from '../src/components/HomeScreen';
 import { sosApi } from '../src/features/sos/api/sos.api';
 import { api } from '../src/lib/api';
 import { useLanguageStore } from '../src/stores/language.store';
+import { settleInAct } from './area-alerts-fixtures';
 import { renderApp, resetAll, signInAs } from './fixtures';
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  // S10: home refetches the area alerts badge on focus; focus is not driven in this suite.
+  useFocusEffect: () => undefined,
+}));
 
 const ar = resources.ar.mobile;
 const en = resources.en.mobile;
@@ -56,6 +61,9 @@ beforeEach(async () => {
 });
 
 describe('FR-006 home SOS banner', () => {
+  // S10: let the area alerts badge request finish inside act before RNTL cleanup.
+  afterEach(settleInAct);
+
   it('FR-006 home shows the "Emergency now" banner with the SOS button before the security card', async () => {
     await renderHome();
 
@@ -195,8 +203,9 @@ describe('FR-006 home SOS banner timing', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: START });
   });
-  afterEach(() => {
+  afterEach(async () => {
     jest.useRealTimers();
+    await settleInAct();
   });
 
   async function flush() {
@@ -240,29 +249,39 @@ describe('FR-006 home SOS banner timing', () => {
   });
 });
 
-describe('FR-008 home security report card (owner decision 6)', () => {
-  it('FR-008 the security report card is full width while the area alerts card is hidden (until S10)', async () => {
-    await renderHome();
-    const card = screen.getByRole('button', { name: ar.reports.home.securityTitle });
+describe('FR-008 home security report card (S5 owner decision 6, lifted by S10)', () => {
+  afterEach(settleInAct);
 
-    expect(classOf(card)).toMatch(/\bw-full\b/);
-    expect(classOf(card)).not.toMatch(/\bflex-1\b|\bbasis-|\bw-1\/2\b/);
-    // Not inside a two-column row that would halve it.
-    for (const parent of ancestors(card)) {
-      expect(classOf(parent)).not.toMatch(/\bflex-row\b/);
-    }
+  it('FR-008 FR-005 the security report and area alerts cards share one row at equal width (design 01)', async () => {
+    await renderHome();
+    const security = screen.getByRole('button', { name: ar.reports.home.securityTitle });
+    const alerts = screen.getByRole('button', { name: ar.areaAlerts.homeTitle });
+
+    expect(classOf(security)).toMatch(/\bflex-1\b/);
+    expect(classOf(alerts)).toMatch(/\bflex-1\b/);
+    expect(classOf(security)).not.toMatch(/\bw-full\b/);
+    // Same parent row, security first (start side in RTL and LTR alike, design 01).
+    const row = security.parent;
+    expect(row).toBe(alerts.parent);
+    expect(classOf(row as Element)).toMatch(/\bflex-row\b/);
+    expect(ancestors(security).some((n) => classOf(n).includes('flex-row'))).toBe(true);
+    const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
+    expect(names.indexOf(ar.areaAlerts.homeTitle)).toBe(
+      names.indexOf(ar.reports.home.securityTitle) + 1,
+    );
   });
 
-  it('FR-008 FR-013 home shows only the slices that exist: bell, SOS, security, AI assistant, manual (no area alerts)', async () => {
+  it('FR-008 FR-013 FR-005 home shows bell, SOS, security, area alerts, AI assistant, manual', async () => {
     await renderHome();
 
     // S6 P2 adds the header bell (no unread count here, so its name is the title); S8 P1 the AI
-    // assistant card between the security and manual cards (design 01-home).
+    // assistant card; S10 "My area alerts" beside the security card (design 01-home).
     const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
     expect(names).toEqual([
       ar.notifications.title,
       ar.sos.home.title,
       ar.reports.home.securityTitle,
+      ar.areaAlerts.homeTitle,
       ar.aiDraft.home.title,
       ar.reports.home.manualTitle,
     ]);

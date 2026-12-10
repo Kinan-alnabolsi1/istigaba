@@ -1,6 +1,7 @@
 // Notification centre (FR-011, FR-038; design 08): back header with "Mark all read", the list newest
 // first with pull-to-refresh and the next page on scroll. Tapping a row marks it read (optimistic)
-// and opens its report; a row without a report shows a gentle in-app notice instead (owner Q5).
+// and opens its report, or its area alert (S10 owner Q4); any other row shows a gentle in-app notice
+// instead (owner Q5).
 // Empty, loading and error states have no design page (S6 plan §5.4, needs review).
 import { toFormErrors } from '@istigaba/mobile-auth';
 import { Bell, Button, FormMessage, Text, useTokens } from '@istigaba/ui';
@@ -92,6 +93,10 @@ export function NotificationsScreen() {
     if (notification.report_id) {
       setNotice(false);
       router.push({ pathname: '/reports/[id]', params: { id: notification.report_id } });
+    } else if (notification.type === 'geographic_alert' && notification.alert_id) {
+      // S10 owner Q4: an area alert notification opens its alert.
+      setNotice(false);
+      router.push({ pathname: '/alerts/[alertId]', params: { alertId: notification.alert_id } });
     } else {
       setNotice(true);
     }

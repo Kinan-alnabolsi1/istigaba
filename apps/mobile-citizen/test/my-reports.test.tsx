@@ -14,6 +14,8 @@ let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  // S10: home refetches the area alerts badge on focus; focus is not driven in this suite.
+  useFocusEffect: () => undefined,
 }));
 
 type Summary = Schema<'CitizenReportSummary'>;

@@ -6,10 +6,15 @@ import { Text } from 'react-native';
 import { HomeScreen } from '../src/components/HomeScreen';
 import { api } from '../src/lib/api';
 import { useLanguageStore } from '../src/stores/language.store';
+import { settleInAct } from './area-alerts-fixtures';
 import { renderApp, resetAll, signInAs } from './fixtures';
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  // S10: home refetches the area alerts badge on focus; focus is not driven in this suite.
+  useFocusEffect: () => undefined,
+}));
 
 const ar = resources.ar.mobile.reports.home;
 const en = resources.en.mobile.reports.home;
@@ -29,6 +34,9 @@ beforeEach(async () => {
 });
 
 describe('mobile-citizen home', () => {
+  // S10: let the area alerts badge request finish inside act before RNTL cleanup.
+  afterEach(settleInAct);
+
   it('FR-007 home greets the citizen and opens the manual report', async () => {
     await renderApp(<HomeScreen />);
 
@@ -50,16 +58,17 @@ describe('mobile-citizen home', () => {
     });
   });
 
-  it('NFR-022 home shows the entries in design order (area alerts hidden until S10) and switches to English', async () => {
+  it('NFR-022 FR-005 home shows the entries in design order (with area alerts, S10) and switches to English', async () => {
     await renderApp(<HomeScreen />);
     await screen.findByText(ar.welcome);
 
-    // S5 adds the SOS banner, S6 P2 the bell (no unread count here, so its name is the title) and
-    // S8 P1 the AI assistant card; area alerts (S10) stay hidden.
+    // S5 adds the SOS banner, S6 P2 the bell (no unread count here, so its name is the title),
+    // S8 P1 the AI assistant card and S10 "My area alerts" beside the security card (design 01).
     expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
       resources.ar.mobile.notifications.title,
       resources.ar.mobile.sos.home.title,
       ar.securityTitle,
+      resources.ar.mobile.areaAlerts.homeTitle,
       arAi.title,
       ar.manualTitle,
     ]);
@@ -69,7 +78,7 @@ describe('mobile-citizen home', () => {
     expect(screen.getByText(en.securityBody)).toBeTruthy();
   });
 
-  it('FR-013 the AI assistant card sits between the security and manual cards with the design copy (ar)', async () => {
+  it('FR-013 the AI assistant card sits between the security/area alerts row and the manual card with the design copy (ar)', async () => {
     await renderApp(<HomeScreen />);
 
     const card = await screen.findByRole('button', { name: arAi.title });
@@ -80,7 +89,9 @@ describe('mobile-citizen home', () => {
     expect(within(card).getByTestId('entry-chevron-left', HIDDEN)).toBeTruthy();
     expect(within(card).queryByTestId('entry-chevron-right', HIDDEN)).toBeNull();
     const labels = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
-    expect(labels.indexOf(arAi.title)).toBe(labels.indexOf(ar.securityTitle) + 1);
+    expect(labels.indexOf(arAi.title)).toBe(
+      labels.indexOf(resources.ar.mobile.areaAlerts.homeTitle) + 1,
+    );
     expect(labels.indexOf(arAi.title)).toBe(labels.indexOf(ar.manualTitle) - 1);
   });
 

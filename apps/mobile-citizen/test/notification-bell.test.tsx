@@ -25,7 +25,13 @@ jest.mock('expo-router', () => {
     mockTabScreens.push(name);
     return null;
   };
-  return { useRouter: () => mockRouter, useLocalSearchParams: () => ({}), Tabs };
+  // S10: home refetches the area alerts badge on focus; focus is not driven in this suite.
+  return {
+    useRouter: () => mockRouter,
+    useLocalSearchParams: () => ({}),
+    useFocusEffect: () => undefined,
+    Tabs,
+  };
 });
 
 type Notification = Schema<'Notification'>;
@@ -101,8 +107,14 @@ function mockApi() {
 }
 
 const calls = (path: string) => request.mock.calls.filter((c: Call) => c[1] === path);
+// The bell's count request (no filter). S10's area alerts badge also asks for one row, filtered by
+// `type=geographic_alert`; it is counted apart.
 const unreadCalls = () =>
-  calls('/me/notifications').filter((c: Call) => c[2]?.query?.per_page === 1);
+  calls('/me/notifications').filter(
+    (c: Call) => c[2]?.query?.per_page === 1 && c[2]?.query?.type === undefined,
+  );
+const areaBadgeCalls = () =>
+  calls('/me/notifications').filter((c: Call) => c[2]?.query?.type === 'geographic_alert');
 const listCalls = () =>
   calls('/me/notifications').filter((c: Call) => c[2]?.query?.per_page === 20);
 
@@ -201,9 +213,9 @@ describe('FR-011 home notification bell', () => {
     expect(await screen.findByTestId('notification-bell')).toBeTruthy();
     expect(screen.getAllByRole('button')[0]).toBe(bell());
 
-    // Owner Q9: the tab bar keeps Home, My reports and Account; no notifications tab or route file.
+    // Owner Q9: no notifications tab or route file. S10 (owner Q10) adds the Alerts tab 3rd of 4.
     await renderApp(<TabsLayout />);
-    expect(mockTabScreens).toEqual(['index', 'reports', 'profile']);
+    expect(mockTabScreens).toEqual(['index', 'reports', 'alerts', 'profile']);
     const tabRoutes = fs.readdirSync(`${__dirname}/../app/(tabs)`);
     expect(tabRoutes.some((file) => file.startsWith('notifications'))).toBe(false);
   });
@@ -269,10 +281,13 @@ describe('FR-010 foreground refetch', () => {
     expect(listCalls()).toHaveLength(1);
     expect(unreadCalls()).toHaveLength(1);
 
+    expect(areaBadgeCalls()).toHaveLength(1);
+
     await moveAppTo('background');
     // Nothing is fetched while the app is in the background.
     expect(calls('/me/reports')).toHaveLength(1);
     expect(unreadCalls()).toHaveLength(1);
+    expect(areaBadgeCalls()).toHaveLength(1);
 
     items = [note(4), ...items];
     await moveAppTo('active');
@@ -280,6 +295,8 @@ describe('FR-010 foreground refetch', () => {
     await waitFor(() => expect(calls('/me/reports')).toHaveLength(2));
     await waitFor(() => expect(unreadCalls()).toHaveLength(2));
     await waitFor(() => expect(listCalls()).toHaveLength(2));
+    // S10 (FR-012): the home area alerts badge also refetches on return, never in the background.
+    await waitFor(() => expect(areaBadgeCalls()).toHaveLength(2));
     expect(await within(bell()).findByText('3', HIDDEN)).toBeTruthy();
     expect(await screen.findByText('إشعار 4')).toBeTruthy();
   });

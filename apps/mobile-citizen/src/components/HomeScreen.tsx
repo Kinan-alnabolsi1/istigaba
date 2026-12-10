@@ -1,8 +1,8 @@
 // Citizen home (design 01-home): the "Emergency now" SOS banner (S5), the report entries and the active report card.
-// S8 P1 adds the AI assistant card between the security and manual cards; area alerts (S10) are added by
-// their slice (S3-mobile D2). The notification
+// S8 P1 adds the AI assistant card between the security and manual cards. S10 adds the "My area
+// alerts" card beside the security report card (two-card row of design 01; S5 owner decision 6 kept
+// the security card full width only until S10), with the unread area alerts badge. The notification
 // bell (S6 P2, owner Q9) sits at the end of the header, in the home header only.
-// Owner decision 6 (S5): while the area alerts card is hidden, the security report card stays full width (until S10).
 import {
   Activity,
   ChevronLeft,
@@ -11,6 +11,7 @@ import {
   Shield,
   Sparkles,
   Text,
+  TriangleAlert,
   useLang,
   useTokens,
   type LucideIcon,
@@ -18,6 +19,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
+import { useAreaAlertsHomeBadge } from '../features/area-alerts';
 import { ActiveReportCard } from '../features/my-reports';
 import { NotificationBell } from '../features/notifications';
 import { SosBanner } from '../features/sos';
@@ -39,12 +41,36 @@ function HomeIcon({ icon: Icon, filled = false }: { icon: LucideIcon; filled?: b
   );
 }
 
+/** Red count at the end of a stacked card's icon row (design 01); hidden from screen readers. */
+function CountBadge({ count }: { count: number }) {
+  const { t } = useTranslation();
+  const tokens = useTokens();
+  return (
+    <View
+      testID="area-alerts-badge"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      className="h-[22px] min-w-[22px] items-center justify-center rounded-full bg-destructive px-1.5"
+    >
+      <Text variant="micro" weight={700} style={{ color: tokens['destructive-foreground'] }}>
+        {count > BADGE_MAX ? t('mobile:areaAlerts.badgeMax') : String(count)}
+      </Text>
+    </View>
+  );
+}
+
+const BADGE_MAX = 9;
+
 function EntryCard({
   icon,
   title,
   body,
   onPress,
   row = false,
+  half = false,
+  badge,
+  label,
+  testID,
 }: {
   icon: LucideIcon;
   title: string;
@@ -52,10 +78,18 @@ function EntryCard({
   onPress: () => void;
   /** Row layout with a trailing chevron (manual report) instead of the stacked card. */
   row?: boolean;
+  /** One of two stacked cards side by side (design 01: security + area alerts). */
+  half?: boolean;
+  /** A count above 0 shows the red badge at the end of the icon row. */
+  badge?: number | undefined;
+  /** Accessible name when it says more than the title (e.g. the unread count). */
+  label?: string | undefined;
+  testID?: string | undefined;
 }) {
   const tokens = useTokens();
   const rtl = useLang() === 'ar';
   const Chevron = rtl ? ChevronLeft : ChevronRight;
+  const showBadge = badge !== undefined && badge > 0;
   const copy = (
     <View className={row ? 'flex-1' : 'gap-1'}>
       <Text variant="title-sm" className="text-start">
@@ -69,12 +103,20 @@ function EntryCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      testID={testID}
+      accessibilityLabel={label ?? title}
       accessibilityHint={body}
       onPress={onPress}
-      className={`w-full rounded-lg border border-border bg-card p-4 ${row ? 'flex-row items-center gap-3' : 'gap-3'}`}
+      className={`${half ? 'flex-1' : 'w-full'} rounded-lg border border-border bg-card p-4 ${row ? 'flex-row items-center gap-3' : 'gap-3'}`}
     >
-      <HomeIcon icon={icon} />
+      {showBadge ? (
+        <View className="flex-row items-start justify-between">
+          <HomeIcon icon={icon} />
+          <CountBadge count={badge} />
+        </View>
+      ) : (
+        <HomeIcon icon={icon} />
+      )}
       {copy}
       {row ? (
         <Chevron
@@ -93,6 +135,7 @@ export function HomeScreen() {
   const tokens = useTokens();
   const router = useRouter();
   const me = auth.useMe();
+  const alertsBadge = useAreaAlertsHomeBadge();
 
   return (
     <Screen>
@@ -115,12 +158,31 @@ export function HomeScreen() {
         <NotificationBell />
       </View>
       <SosBanner />
-      <EntryCard
-        icon={Shield}
-        title={t('mobile:reports.home.securityTitle')}
-        body={t('mobile:reports.home.securityBody')}
-        onPress={() => router.push({ pathname: '/reports/new', params: { focus: 'security' } })}
-      />
+      {/* Design 01: security report and "My area alerts" side by side (S10 lifts S5 decision 6). */}
+      <View className="flex-row items-stretch gap-3">
+        <EntryCard
+          half
+          icon={Shield}
+          title={t('mobile:reports.home.securityTitle')}
+          body={t('mobile:reports.home.securityBody')}
+          onPress={() => router.push({ pathname: '/reports/new', params: { focus: 'security' } })}
+        />
+        {/* S10 (FR-005, FR-012): opens the Alerts tab; badge = unread area alerts (owner Q2). */}
+        <EntryCard
+          half
+          testID="area-alerts-card"
+          icon={TriangleAlert}
+          title={t('mobile:areaAlerts.homeTitle')}
+          body={t('mobile:areaAlerts.homeBody')}
+          badge={alertsBadge}
+          label={
+            alertsBadge !== undefined && alertsBadge > 0
+              ? t('mobile:areaAlerts.homeUnread', { count: alertsBadge })
+              : undefined
+          }
+          onPress={() => router.push('/alerts')}
+        />
+      </View>
       {/* S8 P1 (FR-013): opens the AI assistant; nothing is requested until the citizen sends. */}
       <EntryCard
         row
