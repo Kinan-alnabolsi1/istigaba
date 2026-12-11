@@ -886,6 +886,7 @@ Plan: [docs/plans/S7.md](plans/S7.md). The owner delegated the whole slice for o
 | api-client, config, i18n, root scripts | 35, 21, 8, 59 passed |
 | `pnpm lint`, `pnpm openapi:lint`, `pnpm traceability` | Passed; OpenAPI lint now has **0 warnings** (the 12 earlier ones all came from the incomplete `reassignReport` example, S7-D19) |
 | GitHub Actions on `4826d09` (backend + contract) | **Green** (run 48682092318) |
+| GitHub Actions on `b12672c` (whole slice) | **Green** (run 48683590563). Run 48683272513 on `d70a638` failed the error-code catalog check: a STATE_TRANSITIONS row put state names in backticks in the 409 column; fixed in `b12672c`. |
 
 ## Not verified
 - **Browser check of designs 06 and 09:** not done. `test@test.com` has no password in the repository, and creating a separate local test dispatcher in the dev database was refused by the session's safety guard. To check: sign in to Web Ops as the dispatcher, start the review of a report, "إسناد لوحدة" → dialog (design 06), assign; the card shows the unit; reassign while en route (needs a representative to press en route, or `PATCH` over the API); close while assigned (warning); `/field-units` (design 09) in ar/en, light/dark.
