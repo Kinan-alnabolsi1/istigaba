@@ -1014,7 +1014,7 @@ export const en = {
         all: 'All',
         unitsLabel: 'Field units',
         distance: '{{km}} km',
-        locationUpdated: 'location updated {{time}}',
+        locationUpdated: 'Location: {{time}}',
         noLocation: 'no location yet',
         current: 'Current unit',
         offlineHint: 'Offline units cannot be chosen.',
@@ -1050,6 +1050,19 @@ export const en = {
         attachment: 'Open attachment',
         attachmentError: 'The attachment could not be opened. Reload the report for a fresh link.',
         loadError: 'Assignment details could not be loaded.',
+      },
+      lastSeen: {
+        never: 'Never',
+        justNow: 'Just now',
+        // English uses only _one/_other; the other forms keep the key set identical to Arabic.
+        minutesAgo_zero: '{{n}} minutes ago',
+        minutesAgo_one: '{{n}} minute ago',
+        minutesAgo_two: '{{n}} minutes ago',
+        minutesAgo_few: '{{n}} minutes ago',
+        minutesAgo_many: '{{n}} minutes ago',
+        minutesAgo_other: '{{n}} minutes ago',
+        today: 'Today at {{time}}',
+        yesterday: 'Yesterday at {{time}}',
       },
       fieldUnits: {
         title: 'Field units',
