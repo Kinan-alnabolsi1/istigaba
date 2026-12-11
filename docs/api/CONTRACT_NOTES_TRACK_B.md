@@ -506,9 +506,14 @@ occurred_at, data }`. The S7 section above lists the field events and payloads. 
 `FieldReportStatusChangedEvent`, `NotificationCreatedEvent`. A failed broadcast is retried up to 5 times with
 the same `event_id`.
 
+**Dependency approval (required before any code):** `laravel-echo` and `pusher-js` are **not** installed in
+`apps/mobile-field` (nor in `apps/mobile-citizen` or `packages/mobile-auth`). Adding them is a new dependency
+(root `CLAUDE.md` §6). Ask the owner, name both packages and the exact versions you plan to install, and
+**wait for an explicit yes before running `pnpm add`** or changing `pnpm-lock.yaml`. Record the approval in
+`docs/progress-mobile.md`. Track A does not add them for you.
+
 **Requested:**
-1. One connection per signed-in session (`laravel-echo` + `pusher-js`: new dependencies, so get owner
-   approval first, as your plan says). Subscribe to `private-field-unit.{me.field_unit.id}` and
+1. After that approval: one connection per signed-in session. Subscribe to `private-field-unit.{me.field_unit.id}` and
    `private-user.{me.id}` only. Never `private-report-chat.*` or `private-operations`.
 2. On `assignment.created`, `assignment.reassigned`, `assignment.status_changed`, `report.status_changed`:
    de-duplicate by `event_id`, then invalidate `['missions']` and the open mission detail. Treat events as
@@ -570,9 +575,19 @@ completed or cancelled mission is still readable by the same unit (anonymous lab
 4. Drop the client-side severity sort on Active: the server orders it now (S7-G3). Keep the "ordered by
    severity" note.
 
-**Done when (device):** report #A36B5B68 (completed during Track A's check) appears in History as Completed
-with 19:56 and opens the completed screen; a mission cancelled by reassignment appears as Cancelled; ar/en and
-light/dark checked. Jest tests named FR-031 cover the two lists, paging and the cancelled detail.
+**Done when (device), signed in as a representative of `شرطة المزة 2` (unit 2):** History lists the unit's three
+finished missions in the dev DB, ordered by `assigned_at`, newest first (verified 2026-12-11, test data must
+stay as is):
+
+| Position | Mission | Status | Time (UTC) | On a UTC+3 device |
+|---|---|---|---|---|
+| 1 | description "S7 check: reassign" (short id starts `A36F8851`) | Cancelled (reassigned to another unit) | `cancelled_at` 13:06 | 16:06 |
+| 2 | description "S7 check: lifecycle" (short id starts `A36F8851`) | Completed | `completed_at` 13:05 | 16:05 |
+| 3 | **#A36B5B68**, سرقة, anonymous | Completed | `completed_at` 16:56:26 | **19:56** |
+
+#A36B5B68 opens the completed screen (design 07: one field action with one attachment, the anonymous label
+only). The cancelled mission opens your neutral cancelled text with no step buttons. Times follow the device
+time zone. ar/en and light/dark checked. Jest tests named FR-031 cover the two lists, paging and the cancelled detail.
 
 ### Smaller findings (not blocking S7)
 - A 422 on submit shows a generic error: show the field message (e.g. `attachment`).
