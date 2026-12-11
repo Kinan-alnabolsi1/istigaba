@@ -129,7 +129,10 @@ export type NotificationCreatedEvent = RealtimeEnvelope<
 type MissionStatus = components['schemas']['MissionStatus'];
 
 /** Operations form of `Assignment` in events: `assigned_by` is left out (S7-D18); read it over REST. */
-export type OperationsAssignmentEventData = Omit<components['schemas']['Assignment'], 'assigned_by'>;
+export type OperationsAssignmentEventData = Omit<
+  components['schemas']['Assignment'],
+  'assigned_by'
+>;
 
 /** `assignment.created` on `private-operations` (§3.3). */
 export type OperationsAssignmentCreatedEvent = RealtimeEnvelope<
