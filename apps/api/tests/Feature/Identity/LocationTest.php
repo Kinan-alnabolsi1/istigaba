@@ -92,9 +92,23 @@ it('NFR-011 location updates are limited to 10 per minute per user', function ()
         $this->putJson('/api/v1/me/location', $damascus, $headers)->assertNoContent();
     }
 
-    // The contract documents no 429 for updateMyLocation (plan Q8), so only the envelope is checked.
+    // Documented since S7 (owner decision 2026-12-11): 429 is part of the updateMyLocation contract.
     $this->putJson('/api/v1/me/location', $damascus, $headers)
         ->assertStatus(429)
+        ->assertMatchesContract()
         ->assertHeader('Retry-After')
         ->assertJson(['code' => 'rate_limited']);
 })->group('NFR-011');
+
+it('NFR-011 S7 a representative shares one 10 per minute counter between PUT /me/location and PATCH /field/unit', function () use ($damascus) {
+    $rep = representativeOf(newFieldUnit(), ['location_consent' => true]);
+    $headers = bearer($rep);
+
+    foreach (range(1, 5) as $i) {
+        $this->putJson('/api/v1/me/location', $damascus, $headers)->assertNoContent();
+        $this->patchJson('/api/v1/field/unit', ['location' => ['latitude' => 33.51, 'longitude' => 36.27]], $headers)->assertOk();
+    }
+
+    $this->putJson('/api/v1/me/location', $damascus, $headers)->assertStatus(429)->assertMatchesContract();
+    $this->patchJson('/api/v1/field/unit', ['availability' => 'busy'], $headers)->assertStatus(429)->assertMatchesContract();
+})->group('NFR-011', 'FR-021');

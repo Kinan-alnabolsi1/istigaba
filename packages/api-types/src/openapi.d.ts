@@ -847,7 +847,7 @@ export interface paths {
         head?: never;
         /**
          * [FR-021] Update my unit's availability and location
-         * @description Feeds the operations map. Automatic availability changes on assignment are not defined by the SRS (D-21). A new `location` also sets `location_updated_at`. After commit `field_unit.updated` is sent to `private-operations`. Not audited (operational telemetry, S7-D10). A representative not linked to a unit gets 403 `forbidden`. Rate limit: 10 updates per minute per user, shared with `PUT /me/location`; above it 429 `rate_limited` with `Retry-After` (owner decision 2026-12-11, O-1).
+         * @description Feeds the operations map. Automatic availability changes on assignment are not defined by the SRS (D-21). A new `location` also sets `location_updated_at`. After commit `field_unit.updated` is sent to `private-operations`. Not audited (operational telemetry, S7-D10). A representative not linked to a unit gets 403 `forbidden`. Rate limit: 10 updates per minute per user, shared with `PUT /me/location` (one counter for both); above it 429 `rate_limited` with `Retry-After` (owner decision 2026-12-11, O-1).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1069,7 +1069,7 @@ export interface paths {
         get?: never;
         /**
          * [FR-012, FR-027] Update my last known location
-         * @description Stores `users.last_known_location` and `location_updated_at`. Rejected with 409 `location_consent_required` while `location_consent = false`. The location is never returned by any other role-facing endpoint.
+         * @description Stores `users.last_known_location` and `location_updated_at`. Rejected with 409 `location_consent_required` while `location_consent = false`. Rate limit: 10 updates per minute per user, shared with `PATCH /field/unit`; above it 429 `rate_limited` with `Retry-After` (counted before validation and consent; owner decision 2026-12-11). The location is never returned by any other role-facing endpoint.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -4419,6 +4419,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };

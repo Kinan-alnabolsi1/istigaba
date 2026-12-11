@@ -45,7 +45,7 @@ Flow: route → `permission:` middleware → FormRequest → Action (inside `DB:
 `composer test` · `composer lint` (Pint) · `composer analyse` (Larastan) · `php artisan migrate` · `php artisan db:seed` (demo accounts too when `APP_ENV=local`) · `php artisan db:seed --class=DemoSeeder` (dev/test only; needs `DEMO_USER_PASSWORD`) · `php artisan reverb:start` · `php artisan queue:work --queue=broadcasts,notifications,alerts,default` · `php artisan schedule:work`
 
 ## Rate limits (APPROVED — NFR-011)
-Keyed per user when authenticated, per IP otherwise. Exceeding → HTTP 429 with `{code:"rate_limited",...}` + `Retry-After`. 429 is already documented in `openapi.yaml` for all `x-rate-limited: true` endpoints (login, register, refresh, SOS, manual reports, AI drafts, chat, identity reveal, geographic alerts, exports, profile/password). `PATCH /field/unit` documents 429 since S7 (owner decision 2026-12-11). `/me/location` and other non-flagged endpoints list no 429 — the 10/min location limit still applies server-side, but **pause and ask for approval before adding 429 to those operations in `openapi.yaml`**.
+Keyed per user when authenticated, per IP otherwise. Exceeding → HTTP 429 with `{code:"rate_limited",...}` + `Retry-After`. 429 is already documented in `openapi.yaml` for all `x-rate-limited: true` endpoints (login, register, refresh, SOS, manual reports, AI drafts, chat, identity reveal, geographic alerts, exports, profile/password). `PATCH /field/unit` and `PUT /me/location` document 429 since S7 (owner decision 2026-12-11; one shared 10/min counter per user). Other non-flagged endpoints list no 429: **pause and ask for approval before adding 429 to an operation in `openapi.yaml`**.
 
 | Endpoint group | Limit | Key |
 |---|---|---|
