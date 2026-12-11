@@ -31,16 +31,18 @@ export const CONTRACT_ERROR_CODES = [
   'report_not_anonymous',
   'protected_report_type',
   'active_assignment_exists',
+  'same_unit',
+  'concurrent_assignment',
+  'assignment_not_active',
   'cannot_modify_self',
   'report_type_taken',
 ] as const;
 
-/** 409 codes documented only in docs/api/STATE_TRANSITIONS.md (§1.3, §2.1); approved for the catalog. */
-export const STATE_TRANSITION_ERROR_CODES = [
-  'same_unit',
-  'concurrent_assignment',
-  'assignment_not_active',
-] as const;
+/**
+ * 409 codes documented only in docs/api/STATE_TRANSITIONS.md (§1.3, §2.1). Empty since S7: the assignment codes
+ * are now in the operation descriptions of openapi.yaml. Kept as an export so imports stay valid.
+ */
+export const STATE_TRANSITION_ERROR_CODES = [] as const;
 
 /** Produced by the client itself (no response, or a body that is not a contract error). */
 export const CLIENT_ERROR_CODES = ['network_error', 'unknown_error'] as const;

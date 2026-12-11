@@ -439,3 +439,46 @@ decision (S6-D1 … S6-D23): `docs/plans/S6.md`.
 - Still open on your side: N-G4 (field notification target, S7) and N-G6 (area alerts for field reps, S10).
 
 No `mobile.*` i18n key and no Track B file was changed.
+
+## S7 — Contract Notes for Track B (2026-12-11)
+
+Assignments and the field module are implemented in `apps/api`. Plan and every decision (S7-D1 … S7-D17, answers to S7-G1 … S7-G9 and N-G4): `docs/plans/S7.md`.
+
+| Operation / surface | Contract | Backend | Tested |
+|---|---|---|---|
+| `listFieldAssignments`, `getFieldAssignment`, `markEnRoute`, `markOnSite`, `markMissionCompleted` | yes | yes | yes |
+| `submitFieldAction`, `listFieldActions` | yes | yes | yes |
+| `getMyFieldUnit` (**new**), `updateMyFieldUnit` | yes | yes | yes |
+| `downloadFieldReportAttachment`, `downloadFieldActionAttachment` (**new**) | yes | yes | yes |
+| Events on `private-field-unit.{id}`: `assignment.created`, `assignment.reassigned`, `assignment.status_changed`, `report.status_changed` (field form) | `REALTIME_EVENTS.md` | yes | yes |
+| Reporter: `assignment` and `status_update` notifications, `assignment.created` / `assignment.reassigned` (reporter form) | `REALTIME_EVENTS.md` | yes | yes |
+
+**Contract changes (non-breaking, `packages/api-types` regenerated in the same commit):**
+- **S7-G1:** `GET /field/unit` (`getMyFieldUnit`) → `FieldUnit` (availability, location, `location_updated_at`). Same permission as the PATCH (`field_unit.update_own`).
+- **S7-G3:** `listFieldAssignments` — `active=true` = `assigned`/`en_route`/`on_site`, ordered by severity (critical first, unclassified last) then oldest `assigned_at`; `active=false` = `mission_completed` + `cancelled` (History), newest first; no `active` = all, newest first. New optional filter `report_id`.
+- **S7-G4:** `FieldAssignmentSummary` gains optional nullable `completed_at` and `cancelled_at`.
+- **S7-G7:** `action_taken` trimmed 1–4000 characters; one optional `attachment` with the report limits (image jpeg/png/webp ≤ 10 MB, EXIF stripped; video mp4 ≤ 50 MB; audio m4a/mp3/wav ≤ 5 MB and ≤ 60 s); 422 on `attachment` otherwise; 30 per hour per user (429 + `Retry-After`).
+- **Downloads (S7-D1):** `attachments[].download_url` in `getFieldAssignment` now points to `downloadFieldReportAttachment`; `FieldAction.attachment_download_url` to `downloadFieldActionAttachment`. Both are 5-minute signed links that still need the Bearer token; after 403 refetch the detail for a fresh link.
+- **S7-G2:** the `getFieldAssignment` examples are complete and validated by a contract test.
+
+**Behaviour you can rely on:**
+- Every `/field/*` call by a representative without a unit → **403 `forbidden`**. An assignment of another unit → **404**.
+- Transitions: cancelled mission → 409 **`assignment_not_active`**; wrong step or a repeat → 409 **`invalid_state_transition`**. Each step notifies the reporter (`status_update`).
+- Field action: `on_site` or `mission_completed` only (D-04); `assigned`/`en_route` → 409 `invalid_state_transition`; cancelled → 409 `assignment_not_active`; report closed → 409 **`report_closed`**.
+- `PATCH /field/unit`: availability/location; never changed automatically (D-21). The server limits location updates to 10 per minute per user (shared with `PUT /me/location`); the contract lists no 429 yet (owner decision pending, O-1), so treat a 429 like any rate limit.
+- **S7-G5/G6:** your unit gets an `assignment` notification when its mission is cancelled — the title/body say whether the report was reassigned to another unit or closed (D-03). The mission itself shows `mission_status: cancelled` + `cancelled_at`; use your neutral text (Q7).
+- **N-G4:** notifications have no `assignment_id` (the ERD has no column). Map `report_id` with `GET /field/assignments?report_id=<id>` and open the first (newest) row. One icon for every `assignment` row (D-22b).
+- **Reporter (D-19):** identified → `{ is_anonymous: false, display_name }` only; anonymous → `{ is_anonymous: true, display_name: "Anonymous Reporter" }`.
+- **S7-G8:** no voice duration (no column).
+
+**Realtime (field unit channel `private-field-unit.{fieldUnitId}`):**
+- `assignment.created` → `FieldAssignmentSummary` of the new mission.
+- `assignment.reassigned` (old unit) → `{ assignment_id, report_id, mission_status: "cancelled", cancelled_at }`; the new unit gets `assignment.created`-shaped data under `assignment.reassigned`.
+- `assignment.status_changed` → `{ assignment_id, report_id, mission_status, stage_at, report_status }` (also `cancelled` + `closed` on early close, D-03).
+- `report.status_changed` (field form) → `{ report_id, assignment_id, status, previous_status, changed_at }`.
+- Payload types are exported from `@istigaba/api-client`. Treat events as hints and refetch (`['missions']`, the open detail).
+- Citizen app: `assignment.created` / `assignment.reassigned` arrive on `private-user.{id}` as `{ report_id, status: "assigned" }`.
+
+**Demo mission on the real API:** seed with `DemoSeeder`, sign in to Web Ops as the dispatcher, start the review of a citizen report and assign it to `شرطة المزة 2`; sign in to the field app as `police.rep@demo.istigaba.test` (password from `DEMO_USER_PASSWORD`).
+
+No `mobile.*` i18n key and no Track B file was changed.

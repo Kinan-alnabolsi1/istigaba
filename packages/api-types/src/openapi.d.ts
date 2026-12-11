@@ -590,7 +590,9 @@ export interface paths {
         };
         /**
          * [FR-031] List assignments of my unit
-         * @description **Authorization**
+         * @description Assignments of the caller's unit, cancelled ones included (S7-G3). `active=true` returns `assigned`, `en_route` and `on_site`, ordered by report severity (critical first, unclassified last) and then oldest `assigned_at` first; `active=false` returns the history (`mission_completed` and `cancelled`); without `active` both. Lists other than `active=true` are ordered by newest `assigned_at` first. `report_id` finds the unit's assignments of one report (e.g. from an `assignment` notification, N-G4). A representative not linked to a unit gets 403 `forbidden`.
+         *
+         *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: Field Unit Representative.
          *     - Required permission codes (checked against `role_permissions`): `assignment.view_own`.
@@ -615,7 +617,9 @@ export interface paths {
         };
         /**
          * [FR-031] Get an assignment with the report details needed in the field
-         * @description **Authorization**
+         * @description Also returns cancelled and completed assignments of the unit (history). `attachments[].download_url` points to `downloadFieldReportAttachment`. A representative not linked to a unit gets 403 `forbidden`.
+         *
+         *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: Field Unit Representative.
          *     - Required permission codes (checked against `role_permissions`): `assignment.view_own`.
@@ -654,7 +658,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-033] Submit a field action report
-         * @description Allowed while the assignment is `on_site` or `mission_completed` (D-04); not for cancelled assignments (409). Optional single attachment.
+         * @description Allowed while the assignment is `on_site` or `mission_completed` (D-04) and the report is not closed. Errors: cancelled assignment 409 `assignment_not_active`; `assigned` or `en_route` 409 `invalid_state_transition`; closed report 409 `report_closed` (D-28). `action_taken` is trimmed and must keep 1–4000 characters. Optional single `attachment` with the report limits (D-24, S7-G7): image jpeg/png/webp up to 10 MB (EXIF/GPS stripped, D-23), video mp4 up to 50 MB, audio m4a/mp3/wav up to 5 MB and 60 s; otherwise 422 on `attachment`. Rate limit: 30 per hour per user. No timeline row, audit row or notification. `attachment_download_url` points to `downloadFieldActionAttachment`.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -664,6 +668,63 @@ export interface paths {
          *     - Enforced on the backend; the frontend is never trusted (NFR-007).
          */
         post: operations["submitFieldAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field/assignments/{assignmentId}/actions/{fieldActionId}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [FR-033] Download the attachment of a field action report of my unit
+         * @description Streams the single attachment of a field action report (S7-D1). Clients get this URL only from `attachment_download_url` in `listFieldActions` or `submitFieldAction`. Signed link, 5 minutes; the Bearer JWT is still required and checked first. An expired or altered signature is 403 `forbidden`. `Cache-Control: private, no-store`; no byte ranges. An assignment of another unit, a field action of another assignment, or one without an attachment is 404.
+         *
+         *     **Authorization**
+         *     - Authentication required (Bearer JWT).
+         *     - Allowed roles: Field Unit Representative.
+         *     - Required permission codes (checked against `role_permissions`): `assignment.view_own`.
+         *     - Ownership: Assignment must belong to the caller's unit; otherwise 404.
+         *     - Enforced on the backend; the frontend is never trusted (NFR-007).
+         */
+        get: operations["downloadFieldActionAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field/assignments/{assignmentId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [FR-031] Download an attachment of a report assigned to my unit
+         * @description Streams one stored attachment of the assignment's report (S7-D1). Clients get this URL only from `download_url` in `getFieldAssignment`. Signed link, 5 minutes; the Bearer JWT is still required and checked first. An expired or altered signature is 403 `forbidden`: fetch the assignment again for a fresh link. `Cache-Control: private, no-store`; no byte ranges. An assignment of another unit, or an attachment of another report, is 404.
+         *
+         *     **Authorization**
+         *     - Authentication required (Bearer JWT).
+         *     - Allowed roles: Field Unit Representative.
+         *     - Required permission codes (checked against `role_permissions`): `assignment.view_own`.
+         *     - Ownership: Assignment must belong to the caller's unit; otherwise 404.
+         *     - Enforced on the backend; the frontend is never trusted (NFR-007).
+         *
+         *     **Privacy**
+         *     - The file name is generated from the attachment id. No uploader or storage path is exposed (H1, D-23).
+         */
+        get: operations["downloadFieldReportAttachment"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -681,7 +742,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-032, FR-038] Mission transition on_site -> mission_completed
-         * @description Only valid when `assignments.mission_status = on_site` and the assignment is the report's active one; otherwise 409. In ONE transaction: set `assignments.mission_status = mission_completed` and `completed_at`, set `reports.current_status = mission_completed`, insert the `report_timeline` row, create the reporter's `status_update` notification. If any step fails nothing is persisted and the response is 409/500; events are emitted only after commit. Repeating the same transition returns 409 (no silent duplicate).
+         * @description Only valid when `assignments.mission_status = on_site` and the assignment is the report's active one; otherwise 409 (`assignment_not_active` for a cancelled assignment, `invalid_state_transition` for any other state, including a repeat). An assignment of another unit is 404; a representative not linked to a unit gets 403 `forbidden`. In ONE transaction: set `assignments.mission_status = mission_completed` and `completed_at`, set `reports.current_status = mission_completed`, insert the `report_timeline` row, create the reporter's `status_update` notification. If any step fails nothing is persisted and the response is 409/500; events are emitted only after commit. Repeating the same transition returns 409 (no silent duplicate).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -711,7 +772,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-032, FR-038] Mission transition assigned -> en_route
-         * @description Only valid when `assignments.mission_status = assigned` and the assignment is the report's active one; otherwise 409. In ONE transaction: set `assignments.mission_status = en_route` and `en_route_at`, set `reports.current_status = en_route`, insert the `report_timeline` row, create the reporter's `status_update` notification. If any step fails nothing is persisted and the response is 409/500; events are emitted only after commit. Repeating the same transition returns 409 (no silent duplicate).
+         * @description Only valid when `assignments.mission_status = assigned` and the assignment is the report's active one; otherwise 409 (`assignment_not_active` for a cancelled assignment, `invalid_state_transition` for any other state, including a repeat). An assignment of another unit is 404; a representative not linked to a unit gets 403 `forbidden`. In ONE transaction: set `assignments.mission_status = en_route` and `en_route_at`, set `reports.current_status = en_route`, insert the `report_timeline` row, create the reporter's `status_update` notification. If any step fails nothing is persisted and the response is 409/500; events are emitted only after commit. Repeating the same transition returns 409 (no silent duplicate).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -741,7 +802,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-032, FR-038] Mission transition en_route -> on_site
-         * @description Only valid when `assignments.mission_status = en_route` and the assignment is the report's active one; otherwise 409. In ONE transaction: set `assignments.mission_status = on_site` and `on_site_at`, set `reports.current_status = on_site`, insert the `report_timeline` row, create the reporter's `status_update` notification. If any step fails nothing is persisted and the response is 409/500; events are emitted only after commit. Repeating the same transition returns 409 (no silent duplicate).
+         * @description Only valid when `assignments.mission_status = en_route` and the assignment is the report's active one; otherwise 409 (`assignment_not_active` for a cancelled assignment, `invalid_state_transition` for any other state, including a repeat). An assignment of another unit is 404; a representative not linked to a unit gets 403 `forbidden`. In ONE transaction: set `assignments.mission_status = on_site` and `on_site_at`, set `reports.current_status = on_site`, insert the `report_timeline` row, create the reporter's `status_update` notification. If any step fails nothing is persisted and the response is 409/500; events are emitted only after commit. Repeating the same transition returns 409 (no silent duplicate).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -767,7 +828,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * [FR-021] Get my unit's availability and location
+         * @description The caller's own unit as last stored (S7-G1), so the field app can show and preselect its availability after a restart. A representative not linked to a unit gets 403 `forbidden`.
+         *
+         *     **Authorization**
+         *     - Authentication required (Bearer JWT).
+         *     - Allowed roles: Field Unit Representative.
+         *     - Required permission codes (checked against `role_permissions`): `field_unit.update_own`.
+         *     - Ownership: Only the caller's own unit.
+         *     - Enforced on the backend; the frontend is never trusted (NFR-007).
+         */
+        get: operations["getMyFieldUnit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -775,7 +847,7 @@ export interface paths {
         head?: never;
         /**
          * [FR-021] Update my unit's availability and location
-         * @description Feeds the operations map. Automatic availability changes on assignment are not defined by the SRS (D-21).
+         * @description Feeds the operations map. Automatic availability changes on assignment are not defined by the SRS (D-21). A new `location` also sets `location_updated_at`. After commit `field_unit.updated` is sent to `private-operations`. Not audited (operational telemetry, S7-D10). A representative not linked to a unit gets 403 `forbidden`. Location updates are limited server-side to 10 per minute per user (shared with `PUT /me/location`).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1554,7 +1626,9 @@ export interface paths {
         put?: never;
         /**
          * [FR-026, FR-038, FR-039] Assign a report to a field unit (initial assignment)
-         * @description Requires report status `under_review` and no active assignment. In ONE transaction: insert `assignments` (`mission_status = assigned`), set report `assigned`, insert timeline row, notify the unit's representatives and the reporter (`assignment`), audit `report.assign`. After commit: simulated authority exchange is logged (FR-039) and events are emitted. A second concurrent request fails with 409 `active_assignment_exists` (partial unique index + row lock on the report).
+         * @description Requires report status `under_review` and no active assignment. In ONE transaction: insert `assignments` (`mission_status = assigned`), set report `assigned`, insert timeline row, notify the unit's active representatives and the reporter (`assignment`), audit `report.assign`. After commit: simulated authority exchange is logged (FR-039) and events are emitted. A second concurrent request fails with 409 `active_assignment_exists` (partial unique index + row lock on the report).
+         *
+         *     Errors (S7-D3): unknown report or unit 404; report `assigned`, `en_route`, `on_site` or `mission_completed` 409 `active_assignment_exists`; report `received` or `closed` 409 `invalid_state_transition`; a write that collides with another active assignment 409 `concurrent_assignment` (nothing is stored); `field_unit_id` missing or not a positive integer 422. Any unit may be chosen whatever its availability; availability never changes automatically (D-21).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1607,7 +1681,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-026] Reassign a report to another field unit
-         * @description Not an SRS FR; required by ERD v1.1 (`assignments.cancelled_at`, partial unique index) - see D-02. One transaction with the report row locked: (1) load the active assignment A, (2) set A `mission_status = cancelled` and `cancelled_at`, keeping A as history, (3) insert assignment B (`assigned`), (4) set report status `assigned` (permitted regression from `en_route`/`on_site`, D-01), (5) timeline row with the note, (6) notifications to the old unit, the new unit and the reporter, (7) audit. Allowed only while the report is `assigned`, `en_route` or `on_site`; otherwise 409. Target unit must differ from the current one.
+         * @description Not an SRS FR; required by ERD v1.1 (`assignments.cancelled_at`, partial unique index) - see D-02. One transaction with the report row locked: (1) load the active assignment A, (2) set A `mission_status = cancelled` and `cancelled_at`, keeping A as history, (3) insert assignment B (`assigned`), (4) set report status `assigned` (permitted regression from `en_route`/`on_site`, D-01), (5) timeline row with the note, (6) notifications to the old unit, the new unit and the reporter, (7) audit. Allowed only while the report is `assigned`, `en_route` or `on_site`; otherwise 409 `invalid_state_transition`. Target unit must differ from the current one (409 `same_unit`). Unknown report or unit 404. `note` is trimmed (blank = none), at most 1000 characters, and is also the audit reason (S7-D5).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1673,7 +1747,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-028, FR-038] Close a report
-         * @description Allowed from any non-closed state with a mandatory `close_reason`. Sets `closed_by`, `closed_at`, status `closed`, inserts a timeline row, writes audit (`report.close`), emits events and sends the reporter a `closure` notification. The closure notification body is the `close_reason` (D-26). Closing before `mission_completed` while an assignment is active also cancels that assignment (D-03, implemented with assignments in S7). Closing an already closed report returns 409 `report_already_closed`.
+         * @description Allowed from any non-closed state with a mandatory `close_reason`. Sets `closed_by`, `closed_at`, status `closed`, inserts a timeline row, writes audit (`report.close`), emits events and sends the reporter a `closure` notification. The closure notification body is the `close_reason` (D-26). Closing before `mission_completed` while an assignment is active also cancels that assignment (D-03): `mission_status = cancelled` and `cancelled_at`, an `assignment` notification to each active representative of that unit, `assignment.status_changed` (`cancelled`) to operations and the unit, and `cancelled_assignment_id` in the audit row. A `mission_completed` assignment stays as it is. Closing an already closed report returns 409 `report_already_closed`.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1710,6 +1784,32 @@ export interface paths {
          *     - Contains staff identity only; free text is subject to the residual risk D-22.
          */
         get: operations["listReportFieldActions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operations/reports/{reportId}/field-actions/{fieldActionId}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * [FR-033] Download the attachment of a field action report
+         * @description Streams the single attachment of a field action report of this report (S7-D1). Clients get this URL only from `attachment_download_url` in `listReportFieldActions`. Signed link, 5 minutes; the Bearer JWT is still required and checked first. An expired or altered signature is 403 `forbidden`. `Cache-Control: private, no-store`; no byte ranges. A field action without an attachment, or of another report, is 404.
+         *
+         *     **Authorization**
+         *     - Authentication required (Bearer JWT).
+         *     - Allowed roles: Dispatcher.
+         *     - Required permission codes (checked against `role_permissions`): `report.view`.
+         *     - Enforced on the backend; the frontend is never trusted (NFR-007).
+         */
+        get: operations["downloadOperationsFieldActionAttachment"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1950,7 +2050,7 @@ export interface components {
         };
         /**
          * @description Attachment metadata. The internal storage reference (`file_url`) is never returned; `download_url`
-         *     is a signed URL to `downloadMyReportAttachment` or `downloadOperationsReportAttachment` that expires after 5 minutes and still needs the Bearer JWT. No uploader information is included (ERD has none) so attachments
+         *     is a signed URL to `downloadMyReportAttachment`, `downloadOperationsReportAttachment` or `downloadFieldReportAttachment` that expires after 5 minutes and still needs the Bearer JWT. No uploader information is included (ERD has none) so attachments
          *     cannot reveal an anonymous reporter. Servers strip embedded EXIF/GPS metadata from every processed image (D-23).
          */
         AttachmentOut: {
@@ -2388,7 +2488,7 @@ export interface components {
         ReassignReportRequest: {
             /** @description Must differ from the unit of the active assignment. */
             field_unit_id: number;
-            /** @description Optional; stored in `report_timeline.note` and the audit log (no assignment column exists for it). */
+            /** @description Optional; trimmed (blank = none); stored in `report_timeline.note` and as the audit reason (no assignment column exists for it). */
             note?: string;
         };
         /** @description Assignment record (operator/admin view). */
@@ -2426,16 +2526,20 @@ export interface components {
             assignment_id: string;
             submitted_by: components["schemas"]["StaffRef"];
             action_taken: string;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description 5-minute signed link to `downloadFieldActionAttachment` (field) or `downloadOperationsFieldActionAttachment` (operations); null without an attachment.
+             */
             attachment_download_url?: string | null;
             /** Format: date-time */
             submitted_at: string;
         };
         SubmitFieldActionRequest: {
+            /** @description Trimmed; 1-4000 characters after trimming. */
             action_taken: string;
             /**
              * Format: binary
-             * @description Single optional file (ERD has one `attachment_url`).
+             * @description Single optional file (ERD has one `attachment_url`). Report limits (D-24) - image jpeg/png/webp up to 10 MB (EXIF/GPS stripped), video mp4 up to 50 MB, audio m4a/mp3/wav up to 5 MB and 60 s.
              */
             attachment?: string;
         };
@@ -2481,6 +2585,16 @@ export interface components {
             mission_status: components["schemas"]["MissionStatus"];
             /** Format: date-time */
             assigned_at: string;
+            /**
+             * Format: date-time
+             * @description Set when the mission is completed (history rows, S7-G4).
+             */
+            completed_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Set when the assignment was cancelled by a reassignment (D-01) or an early closure (D-03).
+             */
+            cancelled_at?: string | null;
             report: {
                 report_type: components["schemas"]["ReportTypeRef"];
                 severity: components["schemas"]["SeverityLevel"] | null;
@@ -2911,6 +3025,7 @@ export interface components {
         ReportIdPath: string;
         AttachmentIdPath: string;
         AssignmentIdPath: string;
+        FieldActionIdPath: string;
         DraftIdPath: string;
         UserIdPath: string;
         AlertIdPath: string;
@@ -3682,8 +3797,10 @@ export interface operations {
             query?: {
                 /** @description Filter by mission status. */
                 mission_status?: components["schemas"]["MissionStatus"];
-                /** @description true = not cancelled and not mission_completed. */
+                /** @description true = not cancelled and not mission_completed; false = mission_completed or cancelled. */
                 active?: boolean;
+                /** @description Only assignments of this report. */
+                report_id?: string;
                 /** @description 1-based page number. */
                 page?: components["parameters"]["PageParam"];
                 /** @description Page size. Maximum value is a proposed default (D-27). */
@@ -3801,6 +3918,72 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    downloadFieldActionAttachment: {
+        parameters: {
+            query: {
+                /** @description Part of the signed link. Copy it unchanged from attachment_download_url. */
+                expires: number;
+                /** @description Part of the signed link. Copy it unchanged from attachment_download_url. */
+                signature: string;
+            };
+            header?: never;
+            path: {
+                assignmentId: components["parameters"]["AssignmentIdPath"];
+                fieldActionId: components["parameters"]["FieldActionIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The attachment bytes. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    downloadFieldReportAttachment: {
+        parameters: {
+            query: {
+                /** @description Part of the signed link. Copy it unchanged from download_url. */
+                expires: number;
+                /** @description Part of the signed link. Copy it unchanged from download_url. */
+                signature: string;
+            };
+            header?: never;
+            path: {
+                assignmentId: components["parameters"]["AssignmentIdPath"];
+                attachmentId: components["parameters"]["AttachmentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The attachment bytes. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     markMissionCompleted: {
         parameters: {
             query?: never;
@@ -3879,6 +4062,29 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMyFieldUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My unit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldUnit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -5124,11 +5330,43 @@ export interface operations {
                      * @example {
                      *       "assignment": {
                      *         "id": "b0000000-0000-4000-8000-00000000000b",
-                     *         "mission_status": "assigned"
+                     *         "report_id": "c41e77a2-2222-4000-8000-000000000002",
+                     *         "field_unit": {
+                     *           "id": 3,
+                     *           "name": "إسعاف المواساة 2",
+                     *           "unit_type": "إسعاف"
+                     *         },
+                     *         "assigned_by": {
+                     *           "id": "d0000000-0000-4000-8000-000000000001",
+                     *           "full_name": "ليلى حداد"
+                     *         },
+                     *         "mission_status": "assigned",
+                     *         "is_active": true,
+                     *         "assigned_at": "2026-12-07T23:05:00Z",
+                     *         "en_route_at": null,
+                     *         "on_site_at": null,
+                     *         "completed_at": null,
+                     *         "cancelled_at": null
                      *       },
                      *       "cancelled_assignment": {
                      *         "id": "a0000000-0000-4000-8000-00000000000a",
-                     *         "mission_status": "cancelled"
+                     *         "report_id": "c41e77a2-2222-4000-8000-000000000002",
+                     *         "field_unit": {
+                     *           "id": 1,
+                     *           "name": "شرطة المزة 2",
+                     *           "unit_type": "شرطة"
+                     *         },
+                     *         "assigned_by": {
+                     *           "id": "d0000000-0000-4000-8000-000000000001",
+                     *           "full_name": "ليلى حداد"
+                     *         },
+                     *         "mission_status": "cancelled",
+                     *         "is_active": false,
+                     *         "assigned_at": "2026-12-07T22:52:00Z",
+                     *         "en_route_at": "2026-12-07T22:55:00Z",
+                     *         "on_site_at": null,
+                     *         "completed_at": null,
+                     *         "cancelled_at": "2026-12-07T23:05:00Z"
                      *       },
                      *       "report_status": "assigned"
                      *     }
@@ -5269,6 +5507,39 @@ export interface operations {
                     "application/json": {
                         data: components["schemas"]["FieldAction"][];
                     };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    downloadOperationsFieldActionAttachment: {
+        parameters: {
+            query: {
+                /** @description Part of the signed link. Copy it unchanged from attachment_download_url. */
+                expires: number;
+                /** @description Part of the signed link. Copy it unchanged from attachment_download_url. */
+                signature: string;
+            };
+            header?: never;
+            path: {
+                reportId: components["parameters"]["ReportIdPath"];
+                fieldActionId: components["parameters"]["FieldActionIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The attachment bytes. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
             401: components["responses"]["Unauthorized"];
