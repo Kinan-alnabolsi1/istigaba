@@ -5,7 +5,7 @@ namespace App\Modules\Operations\DTOs;
 use App\Modules\Reporting\DTOs\AttachmentData;
 use Carbon\CarbonImmutable;
 
-/** Contract `OperationsReport` (FR-023). AI extraction (S8) and assignment (S7) are not part of S3. */
+/** Contract `OperationsReport` (FR-023). AI extraction arrives in S8; the active assignment since S7. */
 final readonly class OperationsReportData
 {
     /**
@@ -21,5 +21,6 @@ final readonly class OperationsReportData
         public array $timeline,
         public array $attachments,
         public ?CarbonImmutable $updatedAt,
+        public ?ActiveAssignmentRefData $activeAssignment = null,
     ) {}
 }

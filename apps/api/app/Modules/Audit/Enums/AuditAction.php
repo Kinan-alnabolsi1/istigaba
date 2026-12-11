@@ -28,6 +28,8 @@ enum AuditAction: string
     case ReportEdit = 'report.edit';
     /** FR-028: report closed, with the reason (S6-D13). */
     case ReportClose = 'report.close';
+    /** FR-026: report assigned or reassigned to a field unit (S7-D6). */
+    case ReportAssign = 'report.assign';
 
     /**
      * S2 Q9: a Citizen may be the actor only of account actions (user.*, auth.*), never of a row about a

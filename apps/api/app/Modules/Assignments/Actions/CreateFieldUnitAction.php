@@ -3,6 +3,7 @@
 namespace App\Modules\Assignments\Actions;
 
 use App\Modules\Assignments\DTOs\FieldUnitData;
+use App\Modules\Assignments\Events\FieldUnitUpdated;
 use App\Modules\Assignments\Models\FieldUnit;
 use App\Modules\Assignments\Queries\FieldUnitQuery;
 use App\Modules\Audit\Actions\RecordAuditEntryAction;
@@ -47,7 +48,10 @@ final class CreateFieldUnitAction
                 ipAddress: $ip,
             ));
 
-            return FieldUnitQuery::toData($unit->refresh());
+            $data = FieldUnitQuery::toData($unit->refresh());
+            event(new FieldUnitUpdated($data)); // REALTIME §3.6, S7-D11
+
+            return $data;
         });
     }
 }

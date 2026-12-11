@@ -2,6 +2,7 @@
 
 namespace App\Modules\Operations\Queries;
 
+use App\Modules\Operations\DTOs\ActiveAssignmentRefData;
 use App\Modules\Operations\DTOs\MapReportPointData;
 use App\Modules\Operations\DTOs\OperationsReportData;
 use App\Modules\Operations\DTOs\OperationsReporterData;
@@ -79,7 +80,18 @@ final class OperationsReportQuery
             timeline: $this->timeline($reportId),
             attachments: $this->attachments($reportId),
             updatedAt: self::time($row->updated_at),
+            activeAssignment: $this->activeAssignment($reportId),
         );
+    }
+
+    /** S7-D16: the report's non-cancelled assignment (the partial unique index allows at most one). */
+    private function activeAssignment(string $reportId): ?ActiveAssignmentRefData
+    {
+        $row = DB::table('assignments as a')->join('field_units as u', 'u.id', '=', 'a.field_unit_id')
+            ->where('a.report_id', $reportId)->where('a.mission_status', '<>', 'cancelled')
+            ->first(['a.id', 'a.mission_status', 'u.id as unit_id', 'u.name as unit_name', 'u.unit_type']);
+
+        return $row === null ? null : new ActiveAssignmentRefData((string) $row->id, (int) $row->unit_id, (string) $row->unit_name, (string) $row->unit_type, (string) $row->mission_status);
     }
 
     private function filtered(OperationsReportFilterData $f): Builder

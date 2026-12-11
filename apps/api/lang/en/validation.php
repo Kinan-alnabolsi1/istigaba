@@ -14,6 +14,7 @@ return [
     'field_unit_required' => 'A field unit is required for the Field Unit Representative role.',
     'field_unit_not_allowed' => 'A field unit is allowed only for the Field Unit Representative role.',
     'report_attachment_invalid' => 'Attachment :position is not a supported image (JPEG, PNG, WebP up to 10 MB), video (MP4 up to 50 MB) or voice note (M4A, MP3, WAV up to 5 MB and 60 seconds), or the file is damaged.',
+    'field_action_attachment_invalid' => 'The attachment is not a supported image (JPEG, PNG, WebP up to 10 MB), video (MP4 up to 50 MB) or voice note (M4A, MP3, WAV up to 5 MB and 60 seconds), or the file is damaged.',
     'setting_range' => 'The value must be a whole number from :min to :max.',
 
     'attributes' => [

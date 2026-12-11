@@ -14,6 +14,14 @@ final class AttachmentDownload
 
     public const OPERATIONS_ROUTE = 'operations.report-attachment';
 
+    /** S7-D1: a report attachment of an assignment of the caller's unit. */
+    public const FIELD_REPORT_ROUTE = 'field.report-attachment';
+
+    /** S7-D1: the attachment of a field action report, field and operations audiences. */
+    public const FIELD_ACTION_ROUTE = 'field.field-action-attachment';
+
+    public const OPERATIONS_FIELD_ACTION_ROUTE = 'operations.field-action-attachment';
+
     /** Whole file only: a plain stream never answers a Range request with 206. */
     public static function stream(string $path, string $mimeType, int $sizeBytes, string $downloadName): StreamedResponse
     {
@@ -40,9 +48,16 @@ final class AttachmentDownload
     /** Absolute URL whose signature covers only the path and query, so any API host works. */
     public static function link(string $route, string $reportId, string $attachmentId): string
     {
-        return url(URL::temporarySignedRoute($route, now()->addMinutes(self::LINK_MINUTES), [
-            'reportId' => $reportId,
-            'attachmentId' => $attachmentId,
-        ], absolute: false));
+        return self::signed($route, ['reportId' => $reportId, 'attachmentId' => $attachmentId]);
+    }
+
+    /**
+     * Same 5-minute relative signature for any download route.
+     *
+     * @param  array<string, string>  $parameters
+     */
+    public static function signed(string $route, array $parameters): string
+    {
+        return url(URL::temporarySignedRoute($route, now()->addMinutes(self::LINK_MINUTES), $parameters, absolute: false));
     }
 }

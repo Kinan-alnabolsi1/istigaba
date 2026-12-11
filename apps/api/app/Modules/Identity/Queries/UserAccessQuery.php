@@ -42,4 +42,22 @@ final class UserAccessQuery
 
         return $id === null ? null : (int) $id;
     }
+
+    /**
+     * Active Field Unit Representatives of a unit (S7-D7: assignment notifications).
+     *
+     * @return list<string>
+     */
+    public function activeRepresentativeIds(int $fieldUnitId): array
+    {
+        return DB::table('users')->join('roles', 'roles.id', '=', 'users.role_id')
+            ->where('users.field_unit_id', $fieldUnitId)
+            ->where('users.is_active', true)
+            ->where('roles.name', 'Field Unit Representative')
+            ->orderBy('users.id')
+            ->pluck('users.id')
+            ->map(fn ($id): string => (string) $id)
+            ->values()
+            ->all();
+    }
 }

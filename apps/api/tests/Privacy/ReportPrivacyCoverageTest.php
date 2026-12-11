@@ -28,6 +28,15 @@ const REPORT_PRIVACY_CASES = [
     'startReportReview' => 'WorkflowNotificationPrivacyTest P12 and RealtimePrivacyTest P11',
     'updateOperationsReport' => 'WorkflowNotificationPrivacyTest P12 and RealtimePrivacyTest P11',
     'closeReport' => 'WorkflowNotificationPrivacyTest P12 and RealtimePrivacyTest P11',
+    // S7 assignments and the field module: REST, WebSocket, notifications, audit and simulated payloads (P13).
+    'assignReport' => 'FieldPrivacyTest P13 (anonymous and identified, REST + WebSocket + notifications + audit)',
+    'reassignReport' => 'FieldPrivacyTest P13',
+    'listFieldAssignments' => 'FieldPrivacyTest P13 (no reporter object at all)',
+    'getFieldAssignment' => 'FieldPrivacyTest P13 (ReporterAnonymous; D-19 display name only)',
+    'downloadFieldReportAttachment' => 'FieldPrivacyTest P13 and FieldAssignmentsTest (own unit only)',
+    'markEnRoute' => 'FieldPrivacyTest P13',
+    'markOnSite' => 'FieldPrivacyTest P13',
+    'markMissionCompleted' => 'FieldPrivacyTest P13',
     // Admin: the only identity path, and the audit trail that records it.
     'revealAnonymousReporterIdentity' => 'RevealReporterIdentityTest and RevealAndReportPrivacyTest P4–P7',
 ];

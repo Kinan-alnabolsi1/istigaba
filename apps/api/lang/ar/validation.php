@@ -9,6 +9,7 @@ return [
     'list' => 'يجب أن يكون الحقل :attribute قائمة.',
     'file' => 'يجب أن يكون :attribute ملفاً مرفوعاً بنجاح.',
     'report_attachment_invalid' => 'المرفق رقم :position ليس صورة مدعومة (JPEG أو PNG أو WebP حتى 10 ميغابايت) أو فيديو (MP4 حتى 50 ميغابايت) أو تسجيلاً صوتياً (M4A أو MP3 أو WAV حتى 5 ميغابايت و60 ثانية)، أو أن الملف تالف.',
+    'field_action_attachment_invalid' => 'المرفق ليس صورة مدعومة (JPEG أو PNG أو WebP حتى 10 ميغابايت) أو فيديو (MP4 حتى 50 ميغابايت) أو تسجيلاً صوتياً (M4A أو MP3 أو WAV حتى 5 ميغابايت و60 ثانية)، أو أن الملف تالف.',
     'between' => [
         'numeric' => 'يجب أن تكون قيمة :attribute بين :min و :max.',
         'string' => 'يجب أن يكون طول :attribute بين :min و :max حرفاً.',

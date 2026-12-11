@@ -90,3 +90,28 @@ function insertReportType(string $name = 'حريق', string $category = 'الط�
 {
     return (int) DB::table('report_types')->insertGetId(['category' => $category, 'name' => $name, 'responsible_authority' => $authority]);
 }
+
+/** S7: an active Field Unit Representative of the unit. */
+function representativeOf(int $unitId, array $attributes = []): User
+{
+    return userWithRole('Field Unit Representative', $attributes + ['field_unit_id' => $unitId]);
+}
+
+/**
+ * S7: an assignment row written directly (state set-up for transition tests). Timestamps follow the status.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function insertAssignment(string $reportId, int $unitId, User $by, string $status = 'assigned', array $attributes = []): string
+{
+    $id = (string) Str::uuid();
+    $stages = ['assigned' => [], 'en_route' => ['en_route_at'], 'on_site' => ['en_route_at', 'on_site_at'],
+        'mission_completed' => ['en_route_at', 'on_site_at', 'completed_at'], 'cancelled' => ['cancelled_at']];
+    $times = array_fill_keys($stages[$status], now());
+    DB::table('assignments')->insert($attributes + $times + [
+        'id' => $id, 'report_id' => $reportId, 'field_unit_id' => $unitId, 'assigned_by' => $by->id,
+        'mission_status' => $status, 'assigned_at' => now()->subMinute(),
+    ]);
+
+    return $id;
+}

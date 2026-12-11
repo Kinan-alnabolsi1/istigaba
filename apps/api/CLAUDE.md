@@ -56,6 +56,7 @@ Keyed per user when authenticated, per IP otherwise. Exceeding → HTTP 429 with
 | Manual report create | 10 / hour, 30 / day | user |
 | AI draft (transcribe + extract) | 10 / hour | user |
 | Location updates | 10 / min | user |
+| Field action report (`submitFieldAction`, S7-G7) | 30 / hour | user |
 | Chat send | 30 / min | user + report |
 | Identity reveal | 10 / hour | admin user |
 | Export | 5 / hour | user |

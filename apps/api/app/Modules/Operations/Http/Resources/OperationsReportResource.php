@@ -45,7 +45,11 @@ final class OperationsReportResource extends JsonResource
                 'download_url' => AttachmentDownload::link(AttachmentDownload::OPERATIONS_ROUTE, $a->reportId, $a->id),
             ], $r->attachments),
             'ai_extraction' => null,
-            'active_assignment' => null,
+            'active_assignment' => $r->activeAssignment === null ? null : [
+                'id' => $r->activeAssignment->id,
+                'field_unit' => ['id' => $r->activeAssignment->fieldUnitId, 'name' => $r->activeAssignment->fieldUnitName, 'unit_type' => $r->activeAssignment->fieldUnitType],
+                'mission_status' => $r->activeAssignment->missionStatus,
+            ],
             ...($r->updatedAt === null ? [] : ['updated_at' => $r->updatedAt->toISOString()]),
         ];
     }

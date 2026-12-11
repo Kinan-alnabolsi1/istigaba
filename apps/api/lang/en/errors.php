@@ -28,4 +28,8 @@ return [
     'report_not_anonymous' => 'This report is not anonymous, so there is no hidden identity to reveal.',
     'report_closed' => 'This report is closed and can no longer be changed.',
     'report_already_closed' => 'This report is already closed.',
+    'active_assignment_exists' => 'This report is already assigned to a field unit.',
+    'same_unit' => 'The report is already assigned to this unit.',
+    'concurrent_assignment' => 'This report was just assigned elsewhere. Refresh and try again.',
+    'assignment_not_active' => 'This mission is no longer active.',
 ];

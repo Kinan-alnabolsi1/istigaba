@@ -3,6 +3,7 @@
 namespace App\Modules\Assignments\Actions;
 
 use App\Modules\Assignments\DTOs\FieldUnitData;
+use App\Modules\Assignments\Events\FieldUnitUpdated;
 use App\Modules\Assignments\Models\FieldUnit;
 use App\Modules\Assignments\Queries\FieldUnitQuery;
 use App\Modules\Audit\Actions\RecordAuditEntryAction;
@@ -15,7 +16,7 @@ use MatanYadaev\EloquentSpatial\Objects\Point;
 /**
  * updateFieldUnit (D-37): name, type, availability or location. A new location sets
  * `location_updated_at`. Audited as `field_unit.update` with the changed fields old and new; a location
- * change is recorded as `location_changed` without coordinates. Broadcast in S6 (Q14).
+ * change is recorded as `location_changed` without coordinates. Broadcast as `field_unit.updated` (S7-D11).
  */
 final class UpdateFieldUnitAction
 {
@@ -56,7 +57,10 @@ final class UpdateFieldUnitAction
                 ipAddress: $ip,
             ));
 
-            return FieldUnitQuery::toData($unit->refresh());
+            $data = FieldUnitQuery::toData($unit->refresh());
+            event(new FieldUnitUpdated($data)); // REALTIME §3.6, S7-D11
+
+            return $data;
         });
     }
 }

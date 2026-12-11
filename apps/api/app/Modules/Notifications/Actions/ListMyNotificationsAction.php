@@ -26,7 +26,7 @@ final readonly class ListMyNotificationsAction
 
     private static function localized(NotificationData $n): NotificationData
     {
-        $text = NotificationText::fromStoredTitle($n->title);
+        $text = NotificationText::fromStored($n->title, $n->body);
         if ($text === null) {
             return $n;
         }

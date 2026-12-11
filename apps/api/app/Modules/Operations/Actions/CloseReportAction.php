@@ -2,6 +2,7 @@
 
 namespace App\Modules\Operations\Actions;
 
+use App\Modules\Assignments\Actions\CancelActiveAssignmentForClosureAction;
 use App\Modules\Audit\Actions\RecordAuditEntryAction;
 use App\Modules\Audit\DTOs\AuditEntryData;
 use App\Modules\Audit\Enums\AuditAction;
@@ -22,8 +23,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * FR-028, transition rows 6 and 7 (S6-D13): close from any non-closed state with a mandatory reason. Report,
  * timeline, `report.close` audit row and the reporter's `closure` notification (body = reason, D-26) commit
- * together; a failed audit write rolls everything back (H4). D-03 (cancel the active assignment) arrives with
- * assignments in S7 (S6-D11).
+ * together; a failed audit write rolls everything back (H4). D-03 (S7): an active assignment that is not yet
+ * `mission_completed` is cancelled in the same transaction and its unit is told; the audit row names it.
  */
 final readonly class CloseReportAction
 {
@@ -32,6 +33,7 @@ final readonly class CloseReportAction
         private OperationsReportQuery $reports,
         private RecordAuditEntryAction $audit,
         private CreateNotificationAction $notify,
+        private CancelActiveAssignmentForClosureAction $cancelAssignment,
     ) {}
 
     public function handle(string $reportId, string $reason, string $dispatcherId, ?string $ip): OperationsReportData
@@ -44,13 +46,14 @@ final readonly class CloseReportAction
 
             $at = CarbonImmutable::now();
             $this->workflow->close($report->id, $reason, $dispatcherId, $at);
+            $cancelled = $this->cancelAssignment->handle($report->id, $report->status, $at);
             $this->audit->handle(new AuditEntryData(
                 action: AuditAction::ReportClose,
                 entityType: 'report',
                 entityId: $report->id,
                 actorId: $dispatcherId,
                 oldValue: ['status' => $report->status],
-                newValue: ['status' => 'closed'],
+                newValue: $cancelled === null ? ['status' => 'closed'] : ['status' => 'closed', 'cancelled_assignment_id' => $cancelled],
                 reason: $reason,
                 ipAddress: $ip,
             ));
