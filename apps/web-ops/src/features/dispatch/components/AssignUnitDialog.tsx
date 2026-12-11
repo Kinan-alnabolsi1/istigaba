@@ -37,7 +37,9 @@ import {
   useReassignReport,
 } from '../api/dispatch.api';
 import { dispatchErrorMessage } from '../lib/errors';
-import { distanceKm, formatClock, formatKm, suggestedUnitTypes } from '../lib/units';
+import { useMinuteClock } from '../hooks/useMinuteClock';
+import { formatLastSeen } from '../lib/lastSeen';
+import { distanceKm, formatKm, suggestedUnitTypes } from '../lib/units';
 
 export const MAX_REASSIGN_NOTE = 1000;
 const SUGGESTED = '__suggested';
@@ -83,6 +85,7 @@ export function AssignUnitDialog({
 }: AssignUnitDialogProps) {
   const { t, i18n } = useTranslation();
   const units = useFieldUnitsList(open);
+  const now = useMinuteClock();
   const assign = useAssignReport(report.id);
   const reassign = useReassignReport(report.id);
   const mutation = mode === 'assign' ? assign : reassign;
@@ -277,7 +280,12 @@ export function AssignUnitDialog({
                               ? t('web:ops.dispatch.current')
                               : unit.location_updated_at
                                 ? t('web:ops.dispatch.locationUpdated', {
-                                    time: formatClock(unit.location_updated_at, i18n.language),
+                                    time: formatLastSeen(
+                                      unit.location_updated_at,
+                                      t,
+                                      i18n.language,
+                                      now,
+                                    ),
                                   })
                                 : t('web:ops.dispatch.noLocation')}
                           </span>

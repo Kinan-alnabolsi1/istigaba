@@ -21,7 +21,8 @@ import { useTranslation } from 'react-i18next';
 import { Marker, useMap } from 'react-leaflet';
 import { BaseMap, labelMarker, unitMarkerIcon } from '../../../components/map';
 import { type UnitAvailability, useFieldUnitsList } from '../api/dispatch.api';
-import { formatClock } from '../lib/units';
+import { useMinuteClock } from '../hooks/useMinuteClock';
+import { formatLastSeen } from '../lib/lastSeen';
 
 const AVAILABILITIES: readonly UnitAvailability[] = ['available', 'busy', 'offline'];
 
@@ -39,6 +40,7 @@ function FitUnits({ coords }: { coords: [number, number][] }) {
 export function FieldUnitsPage() {
   const { t, i18n } = useTranslation();
   const units = useFieldUnitsList();
+  const now = useMinuteClock();
   const [availability, setAvailability] = useState<'' | UnitAvailability>('');
   const [unitType, setUnitType] = useState('');
   const all = useMemo(() => units.data ?? [], [units.data]);
@@ -162,9 +164,13 @@ export function FieldUnitsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="tabular-nums">
-                    {u.location_updated_at
-                      ? formatClock(u.location_updated_at, i18n.language)
-                      : t('web:ops.fieldUnits.never')}
+                    {u.location_updated_at ? (
+                      <time dateTime={u.location_updated_at}>
+                        {formatLastSeen(u.location_updated_at, t, i18n.language, now)}
+                      </time>
+                    ) : (
+                      t('web:ops.fieldUnits.never')
+                    )}
                   </TableCell>
                   <TableCell>
                     {u.location ? (
