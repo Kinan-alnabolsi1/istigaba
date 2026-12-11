@@ -2,6 +2,26 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "mobile-field (Metro, dev build)",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "mobile-field", "run", "start:api", "--port", "8081"],
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "http://10.0.2.2:8002/api/v1" },
+      "port": 8081,
+      "url": "http://localhost:8081",
+      "autoPort": false
+    },
+    {
+      "name": "api (dev DB, uploads, 8002)",
+      "runtimeExecutable": "C:\\Program Files\\Git\\usr\\bin\\bash.exe",
+      "runtimeArgs": [
+        "-c",
+        "cd apps/api/public && php -r \"@mkdir('../storage/framework/cache/php-uploads');\" && php -d upload_max_filesize=51M -d post_max_size=253M -d max_file_uploads=6 -d upload_tmp_dir=../storage/framework/cache/php-uploads -S 127.0.0.1:8002 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
+      ],
+      "port": 8002,
+      "url": "http://127.0.0.1:8002",
+      "autoPort": false
+    },
+    {
       "name": "web-ops",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["dev:web-ops"],
