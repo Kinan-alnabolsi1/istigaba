@@ -929,3 +929,38 @@ Stack: Laravel API (`php -S` on 127.0.0.1:8000), Reverb on 8080, `queue:work --q
 - A client that is offline for longer than the retry window (~47 s) misses events by design and resyncs over REST on reconnect (Web Ops does).
 - Dev data changed by the check: the three "S7 check" reports (R1 mission completed, R2 assigned to دفاع مدني المزة 1, R3 closed) and the earlier #A36B5B68 (assigned to شرطة المزة 2). Unit 2 was restored to available and its original coordinates (its `location_updated_at` moved).
 - "Location updated" shows the time only; a unit last seen on an earlier day reads like today (no design for the date).
+
+## S7 Field-unit last seen (owner request, 2026-12-11)
+- Web Ops field units page and assign dialog show "Location updated" as relative time: just now (< 1 min), N minutes ago (< 60 min, Arabic six plural forms), today HH:mm, yesterday HH:mm, otherwise date + time; "never" when no fix. `ar-SY` digits in Arabic, `en-GB` in English; re-renders every minute. Strings in `packages/i18n` (`web.ops.lastSeen.*`). Vitest `last-seen.test.ts` (6 tests, FR-021/NFR-022). Commits bcf783c, 9d82a5e; CI green. Replaces the "time only" limitation above.
+
+## S7 Field app UI check (Pixel 8 emulator, 2026-12-11)
+
+Setup: native debug build of `apps/mobile-field` (owner approved generating the git-ignored `apps/mobile-field/android/`; JDK 17 at `%USERPROFILE%\.jdks\ms-17.0.18`, NDK 27.1.12297006, CMake 4.1.2 via the ignored `android/local.properties`; no Track B file changed). Metro `start:api`; API on 127.0.0.1:8002 (`php -S` with `upload_tmp_dir`); owner signed in as a شرطة المزة 2 representative. Screenshots: `docs/verification/S7/mobile-field/`.
+
+**Verified in the app (real API):**
+- Sign-in by the owner; session restored after an app restart.
+- Missions list (design 02): Active (1) with type, short id, severity label, status badge and "Assigned today 15:50"; empty state after completion.
+- Mission detail (03): anonymous reporter label only, stepper with times, coordinates, Directions (opens Google Maps), report photo.
+- En route (04) and On site (05): each step updates the stepper and header badge.
+- Field action report (06) with one photo from the system photo picker: 201; stored file 7 371 bytes, JPEG, the planted `GPS-SECRET` EXIF removed (D-23); shown on the mission with author and "1 attachment".
+- Mission completed: confirmation dialog, then the completed screen (07); server: assignment and report `mission_completed`, unit back to `available`.
+- Unit (09): availability change saved (PATCH 200), the response fills "Unit location · updated 16:07" (13:07 UTC, correct local time) and coordinates; foreground-only location prompt (no "all the time"); with device location off the localized error is shown.
+- Notifications (10): empty state. Correct for this account: it was created at 15:45, after the 12:50 assignment, so the "new mission" notice went to the unit's other representative.
+- Language and theme: Arabic RTL (tabs, navigation, cards and chevrons mirrored, app restarts to apply) and English LTR; Dark and Light; choices persist across the restart. Restored to English + System afterwards.
+
+**Not verified in the app:**
+- Realtime and reconnection: the Field app has no WebSocket client (S7-mobile P7). Updates arrive only by REST on screen focus or refetch. The field channel itself was verified in the integration check above.
+- A successful "Update location now": the emulator asks for Google Location Accuracy consent, which was declined (owner's decision to accept).
+- A notification list with items and tap → mission (would need a new assignment; existing test data left as is).
+
+**Track B gaps found (Field app, not Track A):**
+1. No realtime client (`private-field-unit.{id}`), so no live mission/cancel updates (P7).
+2. Unit screen never reads `GET /field/unit` (S7-G1, available): current availability is not shown or preselected and is forgotten after a restart; no map preview, no location shown until a PATCH.
+3. History tab is a placeholder; `GET /field/assignments?active=false` is available (S7-G3).
+4. Mission detail and completed screens: no map preview and no address line (design 03/07); banner without icon.
+5. A 422 on submit shows a generic message instead of the field error; attachment size shows "0.0 MB" for files under 50 KB.
+6. Dev-only: "API: Real API" badge covers the Missions tab label; a require-cycle LogBox warning at start.
+
+**Environment note:** the shared dev API on :8000 (started without `-d upload_tmp_dir`) rejects every upload with "unable to create a temporary file" (422 `attachment`). Not an app or API bug; the `.claude/launch.json` entry "api (dev DB, uploads, 8002)" starts a correctly configured instance.
+
+**S7 status:** Track A scope (API, contract, Web Ops, integration) done and verified. S7 is **not closed** while the Field app gaps 1–3 (Track B) remain and realtime is unverified on the device. Dev test records are kept (#A36B5B68 now `mission_completed` with one field action and photo; unit 2 `available`). S8 not started.
