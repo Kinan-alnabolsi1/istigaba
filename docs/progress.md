@@ -858,3 +858,39 @@ Plan: [docs/plans/S6.md](plans/S6.md). The owner delegated the whole slice for o
 ## Next
 - Track B: wire realtime and notifications to the real API (Contract Notes S6).
 - S7 (assignments and field module) plan.
+
+# S7 — Assignments and the field module, Track A (2026-12-11)
+
+Plan: [docs/plans/S7.md](plans/S7.md). The owner delegated the whole slice for one unattended session ("plan, choose the suitable decisions, fix what is wrong, finish S7"). Every decision is recorded in S7.md (§1 answers to Track B S7-G1…G9 and N-G4, §2 S7-D1…S7-D19).
+
+## Done
+- **Contract (own commit, `packages/api-types` regenerated, Track B told):** `getMyFieldUnit` (S7-G1); three signed downloads that were missing for field reps and field action evidence (S7-D1); `FieldAssignmentSummary.completed_at/cancelled_at` (S7-G4); `listFieldAssignments` `report_id` filter, `active` and order (S7-G3, N-G4); `action_taken` ≤ 4000 and D-24 attachment limits (S7-G7); reassignment note ≤ 1000; 404/409/422 codes of every S7 operation; complete `reassignReport` example. The four assignment error codes moved to the contract list in `@istigaba/api-client`.
+- **Assignments (FR-026, D-01, D-02):** assign (only from `under_review`; `active_assignment_exists` / `invalid_state_transition`; a partial-unique-index collision is `concurrent_assignment` with nothing stored), reassign (A cancelled and kept, B created, report back to `assigned`, note in timeline and audit reason, `same_unit`), history and active reads, `active_assignment` on the operations report. One `report.assign` audit row per write; a failed audit write rolls everything back (H4). Lock order is always report → assignment (S7-D2).
+- **D-03 (deferred from S6):** `closeReport` cancels an active, not yet completed assignment in the same transaction, notifies the unit's representatives, sends `assignment.status_changed` (`cancelled`, `closed`) and names the assignment in the close audit row.
+- **Field module (FR-021, FR-031–FR-033):** own-unit list (severity order for the Active tab, history, report filter), detail with the D-19 reporter (display name only; anonymous label), en route / on site / completed with both lifecycles, timeline and the reporter's notification in one transaction (`assignment_not_active` for cancelled missions), field action reports (on site / completed only, report media checks with EXIF strip, 30/hour), signed downloads, own unit read and update (`field_unit.updated`, location limiter 10/min). A representative without a unit gets 403.
+- **FR-039:** `AuthorityGateway` with the simulation bound by default (replaceable), a queued after-commit exchange that logs an identity-free payload (no reporter field at all) with the report type's authority; a gateway failure never touches the assignment. Admin list `GET /admin/simulated-integration-logs`.
+- **Notifications:** reporter `assignment` (assigned / reassigned) and `status_update` (en route / on site / completed); unit `assignment` (new mission, cancelled by reassignment, cancelled by closure). Stored Arabic, translated on read; matching now uses title and body (two cancellation texts share a title).
+- **Realtime:** `assignment.created`, `assignment.reassigned`, `assignment.status_changed`, `field_unit.updated` (also on the admin unit writes) and the field form of `report.status_changed`. Operations assignment events leave `assigned_by` out (S7-D18).
+- **Privacy:** P13 `FieldPrivacyTest` — the whole S7 flow over REST and WebSocket, notifications, audit rows and simulated payloads, for anonymous and identified reports; P8 map entries for the 8 new report routes.
+- **Exit criteria:** `TransitionTableTest` runs every dispatcher operation against every report state and every mission operation against every mission state, plus a full lifecycle walk with a reassignment; `ActiveAssignmentIndexTest` proves the partial unique index.
+- **Shared packages:** realtime names and payload types for the S7 events, `report.assign` in `AUDIT_ACTIONS`, Web Ops strings and the audit label (ar + en).
+- **Web Ops:** design p06 dialog (assign and reassign; suggested-authority filter, distance from the unit's last location, offline and current units disabled, note, localized 409 codes), assignment card (active unit, mission badge, stage times, history, field action reports and attachment), D-03 warning in the close dialog, design p09 field units page (counts, filters, table, map), sidebar entry, live refresh on the S7 events.
+- **Docs:** REALTIME_EVENTS (S7 events, S7-D18), STATE_TRANSITIONS (approved permission codes, unit notification on D-03, field action errors), Track B notes (S7 section), design index, `apps/api/CLAUDE.md` rate-limit row, traceability `S7: FR-026, FR-031, FR-032, FR-033, FR-039`.
+
+## Checks (local)
+| Check | Result |
+| --- | --- |
+| Pest (`istigaba_test`, `memory_limit=1G`) | 950 passed (≈175 new S7 tests) |
+| Pint, Larastan | Passed, 0 errors |
+| Web Ops Vitest, typecheck, build | 53 passed (10 new in `dispatch.test.tsx`), typecheck and build passed |
+| api-client, config, i18n, root scripts | 35, 21, 8, 59 passed |
+| `pnpm lint`, `pnpm openapi:lint`, `pnpm traceability` | Passed (11 lint warnings left, one fewer than before) |
+| GitHub Actions on `4826d09` (backend + contract) | **Green** (run 48682092318) |
+
+## Not verified
+- **Browser check of designs 06 and 09:** not done. `test@test.com` has no password in the repository, and creating a separate local test dispatcher in the dev database was refused by the session's safety guard. To check: sign in to Web Ops as the dispatcher, start the review of a report, "إسناد لوحدة" → dialog (design 06), assign; the card shows the unit; reassign while en route (needs a representative to press en route, or `PATCH` over the API); close while assigned (warning); `/field-units` (design 09) in ar/en, light/dark.
+
+## Open items
+- **O-1:** `PATCH /field/unit` (and `PUT /me/location`) enforce 10/min, but the contract lists no 429 (CLAUDE.md §10 asks first). Not changed.
+- Track B: S7-mobile P5b (own unit read), P6 (notification → mission via `report_id`), P7 (field realtime) can start on the real API.
+- Field-unit page legend shows units only (design 09 also lists report severities because its map shows reports); no design for the assignment card's history and field action list.

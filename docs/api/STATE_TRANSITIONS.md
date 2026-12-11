@@ -43,13 +43,13 @@ stateDiagram-v2
 | # | From | To | Role | Operation | Permission | Required input | Validation | Timeline / side effects | Notifications |
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | (none) | `received` | system | `createManualReport`, `createSosReport`, `confirmAiDraft` | n/a (citizen action) | report data (SOS: severity set to `critical` automatically, D-11) | role Citizen; SOS: no `is_anonymous`; AI: draft explicitly confirmed | first `report_timeline` row, `changed_by = null` | none to the reporter; event `report.created` to operations |
-| 1 | `received` | `under_review` | Dispatcher | `startReportReview` | pending `report.review` | none | current status is `received` (already `under_review` = 200 no-op) | timeline row, `changed_by` = dispatcher | reporter `status_update` |
+| 1 | `received` | `under_review` | Dispatcher | `startReportReview` | `report.review` | none | current status is `received` (already `under_review` = 200 no-op) | timeline row, `changed_by` = dispatcher | reporter `status_update` |
 | 2 | `under_review` | `assigned` | Dispatcher | `assignReport` | `report.assign` | `field_unit_id` | status `under_review`; no active assignment; unit exists | creates assignment (`assigned`); timeline row; audit `report.assign`; simulated-authority log | reporter and unit representatives `assignment` |
-| 3 | `assigned` | `en_route` | Field Unit Representative | `markEnRoute` | pending `mission.update` | none | caller's unit owns the active assignment; mission status `assigned` | mission `en_route` + `en_route_at`; timeline row | reporter `status_update` |
-| 4 | `en_route` | `on_site` | Field Unit Representative | `markOnSite` | pending `mission.update` | none | mission status `en_route` | mission `on_site` + `on_site_at`; timeline row | reporter `status_update` |
-| 5 | `on_site` | `mission_completed` | Field Unit Representative | `markMissionCompleted` | pending `mission.update` | none (report attachment is separate, see D-04) | mission status `on_site` | mission `mission_completed` + `completed_at`; timeline row | reporter `status_update` |
+| 3 | `assigned` | `en_route` | Field Unit Representative | `markEnRoute` | `mission.update` | none | caller's unit owns the active assignment; mission status `assigned` | mission `en_route` + `en_route_at`; timeline row | reporter `status_update` |
+| 4 | `en_route` | `on_site` | Field Unit Representative | `markOnSite` | `mission.update` | none | mission status `en_route` | mission `on_site` + `on_site_at`; timeline row | reporter `status_update` |
+| 5 | `on_site` | `mission_completed` | Field Unit Representative | `markMissionCompleted` | `mission.update` | none (report attachment is separate, see D-04) | mission status `on_site` | mission `mission_completed` + `completed_at`; timeline row | reporter `status_update` |
 | 6 | `mission_completed` | `closed` | Dispatcher | `closeReport` | `report.close` | `close_reason` (mandatory) | status `mission_completed`; reason not blank | `closed_by`, `closed_at`, `close_reason`; timeline row; audit `report.close` | reporter `closure` |
-| 7 | `received`, `under_review`, `assigned`, `en_route`, `on_site` | `closed` | Dispatcher | `closeReport` | `report.close` | `close_reason` (mandatory) | status not already `closed`; reason not blank | as row 6; **[A D-03]** an active assignment is set to `cancelled` | reporter `closure` |
+| 7 | `received`, `under_review`, `assigned`, `en_route`, `on_site` | `closed` | Dispatcher | `closeReport` | `report.close` | `close_reason` (mandatory) | status not already `closed`; reason not blank | as row 6; **[A D-03]** an active assignment is set to `cancelled` | reporter `closure`; representatives of the cancelled unit `assignment` (S7-G6) |
 | 8 | `assigned`, `en_route`, `on_site` | `assigned` | Dispatcher | `reassignReport` | `report.assign` | `field_unit_id`, optional `note` | **[A D-01]** see section 2.2 | timeline row (note); audit | reporter, old unit, new unit |
 
 [C] Rows 0-7 follow SRS section 7 literally. [C] "Field unit can only move 3 to 6" is implemented as the strict chain rows 3-5. **[A]** Row 8 is not in the SRS transition rules; it is required by the ERD reassignment workflow (D-01, D-02).
@@ -71,6 +71,7 @@ stateDiagram-v2
 | `assignReport` | 201 | report or unit unknown | `invalid_state_transition`, `active_assignment_exists` | missing `field_unit_id` |
 | `reassignReport` | 201 | report/unit unknown, no active assignment | `invalid_state_transition`, `same_unit`, `concurrent_assignment` | missing `field_unit_id` |
 | `markEnRoute` / `markOnSite` / `markMissionCompleted` | 200 | assignment not owned by caller's unit | `invalid_state_transition`, `assignment_not_active` | n/a |
+| `submitFieldAction` (S7-D9) | 201 | assignment not owned by caller's unit | `invalid_state_transition` (`assigned`, `en_route`), `assignment_not_active` (cancelled), `report_closed` | missing/blank/over-long `action_taken`, unsupported `attachment` |
 | `closeReport` | 200 | unknown report | `report_already_closed` | missing/blank `close_reason` |
 
 ---

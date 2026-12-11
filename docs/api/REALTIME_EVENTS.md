@@ -27,7 +27,9 @@ Labels: **[C]** required by the SRS/ERD explanation, **[R]** design recommendati
 | Wire data | The whole envelope `{event, event_id, occurred_at, data}` (S6-D7). |
 | Delivery | `ShouldDispatchAfterCommit`, queue `broadcasts` (`php artisan queue:work --queue=broadcasts,...`). |
 | Client helpers | `authorizeChannel`, `broadcastingAuthUrl`, `REALTIME_CHANNELS`, `REALTIME_EVENTS` and the payload types in `@istigaba/api-client`. |
-| Implemented events (S6) | `report.created` (manual, SOS), `report.status_changed` (review, close, edits; operations and reporter forms), `notification.created`. The others arrive with S7 (assignments, units), S9 (chat) and S10 (alerts). |
+| Implemented events (S6) | `report.created` (manual, SOS), `report.status_changed` (review, close, edits; operations and reporter forms), `notification.created`. |
+| Implemented events (S7, `docs/plans/S7.md` S7-D15) | `assignment.created`, `assignment.reassigned`, `assignment.status_changed`, `field_unit.updated`, and `report.status_changed` in its field form on `private-field-unit.{id}` (mission steps and early closure). Chat (S9) and alerts (S10) follow. |
+| S7-D18 | Operations assignment payloads omit `assigned_by` (§2 rule 2 wins over §3.3, as S6-D4 did for the reporter); clients read it over REST. |
 
 ### Private channels
 
@@ -65,7 +67,8 @@ There is no public channel. Administrators subscribe to no operational channel (
 |---|---|
 | Trigger | Any report status change: `startReportReview`, `assignReport`, `reassignReport`, mission transitions, `closeReport`; also report data edits that change map-visible fields (`updateOperationsReport`) |
 | Recipients | `private-operations`; `private-field-unit.{id}` of the unit with the active assignment; `private-user.{reporterId}` (reporter, own projection) |
-| Payload (operations / field) | `{ report_id, status, previous_status, changed_at, changed_by_role }` plus map-relevant fields (`severity`, `location`) for operations |
+| Payload (operations) | `{ report_id, status, previous_status, changed_at, changed_by_role, severity, location }` |
+| Payload (field, S7) | `{ report_id, assignment_id, status, previous_status, changed_at }` on the unit holding the assignment (mission steps and D-03) |
 | Payload (reporter) | `{ report_id, status, changed_at }` only (no staff identity, no notes) |
 | Privacy | `changed_by` staff identity is sent only to operations; not to the reporter; no reporter fields at all |
 | Related REST | `getOperationsReport`, `getMyReport`, `getFieldAssignment` |
@@ -76,7 +79,7 @@ There is no public channel. Administrators subscribe to no operational channel (
 |---|---|
 | Trigger | Commit of `assignReport` or of the new assignment in `reassignReport` |
 | Recipients | `private-operations`; `private-field-unit.{newUnitId}`; `private-user.{reporterId}` (as a generic update) |
-| Payload (operations) | `data: Assignment` |
+| Payload (operations) | `data: Assignment` **without `assigned_by`** (S7-D18) |
 | Payload (field unit) | `data: FieldAssignmentSummary` (report type, severity, status, location, reporter object per `FieldReporter`) |
 | Payload (reporter) | `{ report_id, status: "assigned" }` |
 | Privacy | Field payload applies the anonymisation rules; no chat or AI text |
@@ -88,7 +91,7 @@ There is no public channel. Administrators subscribe to no operational channel (
 |---|---|
 | Trigger | Commit of `reassignReport` |
 | Recipients | `private-operations`; `private-field-unit.{oldUnitId}` (cancellation); `private-field-unit.{newUnitId}`; `private-user.{reporterId}` |
-| Payload | operations: `{ report_id, cancelled_assignment: Assignment, assignment: Assignment, report_status }`; old unit: `{ assignment_id, report_id, mission_status: "cancelled", cancelled_at }`; new unit: same as `assignment.created`; reporter: `{ report_id, status: "assigned" }` |
+| Payload | operations: `{ report_id, cancelled_assignment: Assignment, assignment: Assignment, report_status }` (both without `assigned_by`, S7-D18); old unit: `{ assignment_id, report_id, mission_status: "cancelled", cancelled_at }`; new unit: same as `assignment.created`; reporter: `{ report_id, status: "assigned" }` |
 | Privacy | As 3.3. The old unit receives no information beyond what it already had |
 | Related REST | `listReportAssignments`, `getActiveAssignment` |
 | FR | FR-026 (and ERD reassignment, D-02) |
@@ -96,7 +99,7 @@ There is no public channel. Administrators subscribe to no operational channel (
 ### 3.5 `assignment.status_changed` (field unit status update)
 | | |
 |---|---|
-| Trigger | Commit of `markEnRoute`, `markOnSite`, `markMissionCompleted` |
+| Trigger | Commit of `markEnRoute`, `markOnSite`, `markMissionCompleted`; also an early `closeReport` that cancels the active assignment (D-03, S7-G6: `mission_status: cancelled`, `report_status: closed`) |
 | Recipients | `private-operations`; `private-field-unit.{unitId}` (other representatives of the same unit) |
 | Payload | `{ assignment_id, report_id, mission_status, stage_at, report_status }` |
 | Privacy | No personal data |
