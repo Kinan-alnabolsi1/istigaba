@@ -18,6 +18,16 @@ abstract class EnvelopedBroadcast implements ShouldBroadcast, ShouldDispatchAfte
 
     public readonly string $occurredAt;
 
+    /**
+     * STATE_TRANSITIONS §2.3: a broadcast that fails after commit is retried by the queue (found in the S7 realtime
+     * check: with Reverb briefly down the job failed once and was dropped). Same event_id on every attempt, so
+     * clients de-duplicate; about 47 s of retries, after which clients resync over REST when they reconnect.
+     */
+    public int $tries = 5;
+
+    /** @var list<int> seconds before attempts 2–5 */
+    public array $backoff = [2, 5, 10, 30];
+
     public function __construct()
     {
         $this->eventId = (string) Str::uuid();

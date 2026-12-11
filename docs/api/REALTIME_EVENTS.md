@@ -25,7 +25,7 @@ Labels: **[C]** required by the SRS/ERD explanation, **[R]** design recommendati
 | Re-authorization | At every subscription (also after a reconnect). An open socket is not closed when the access token expires (S6-D8). |
 | Event name | `broadcastAs()` = the dotted name below (Echo: listen with a leading dot, e.g. `.report.created`). |
 | Wire data | The whole envelope `{event, event_id, occurred_at, data}` (S6-D7). |
-| Delivery | `ShouldDispatchAfterCommit`, queue `broadcasts` (`php artisan queue:work --queue=broadcasts,...`). |
+| Delivery | `ShouldDispatchAfterCommit`, queue `broadcasts` (`php artisan queue:work --queue=broadcasts,...`). A failed broadcast is retried 5 times (backoff 2, 5, 10, 30 s) with the same `event_id` (S7 check); a client offline at that moment resyncs over REST after reconnecting. |
 | Client helpers | `authorizeChannel`, `broadcastingAuthUrl`, `REALTIME_CHANNELS`, `REALTIME_EVENTS` and the payload types in `@istigaba/api-client`. |
 | Implemented events (S6) | `report.created` (manual, SOS), `report.status_changed` (review, close, edits; operations and reporter forms), `notification.created`. |
 | Implemented events (S7, `docs/plans/S7.md` S7-D15) | `assignment.created`, `assignment.reassigned`, `assignment.status_changed`, `field_unit.updated`, and `report.status_changed` in its field form on `private-field-unit.{id}` (mission steps and early closure). Chat (S9) and alerts (S10) follow. |
