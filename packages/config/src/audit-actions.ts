@@ -20,6 +20,7 @@ export const AUDIT_ACTIONS = [
   'identity.reveal_failed',
   'report.edit',
   'report.close',
+  'report.assign',
 ] as const;
 
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];

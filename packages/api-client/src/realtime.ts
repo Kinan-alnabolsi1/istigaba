@@ -50,6 +50,10 @@ export const REALTIME_EVENTS = {
   reportCreated: 'report.created',
   reportStatusChanged: 'report.status_changed',
   notificationCreated: 'notification.created',
+  assignmentCreated: 'assignment.created',
+  assignmentReassigned: 'assignment.reassigned',
+  assignmentStatusChanged: 'assignment.status_changed',
+  fieldUnitUpdated: 'field_unit.updated',
 } as const;
 
 export type RealtimeEventName = (typeof REALTIME_EVENTS)[keyof typeof REALTIME_EVENTS];
@@ -118,4 +122,76 @@ export type ReporterReportStatusChangedEvent = RealtimeEnvelope<
 export type NotificationCreatedEvent = RealtimeEnvelope<
   'notification.created',
   NotificationCreatedData
+>;
+
+// ── S7 (docs/plans/S7.md S7-D15, S7-D18; REALTIME_EVENTS §3.2–3.6) ─────────────────────────────────────────
+
+type MissionStatus = components['schemas']['MissionStatus'];
+
+/** Operations form of `Assignment` in events: `assigned_by` is left out (S7-D18); read it over REST. */
+export type OperationsAssignmentEventData = Omit<components['schemas']['Assignment'], 'assigned_by'>;
+
+/** `assignment.created` on `private-operations` (§3.3). */
+export type OperationsAssignmentCreatedEvent = RealtimeEnvelope<
+  'assignment.created',
+  OperationsAssignmentEventData
+>;
+
+/** `assignment.reassigned` on `private-operations` (§3.4). */
+export type OperationsAssignmentReassignedEvent = RealtimeEnvelope<
+  'assignment.reassigned',
+  {
+    report_id: string;
+    cancelled_assignment: OperationsAssignmentEventData;
+    assignment: OperationsAssignmentEventData;
+    report_status: 'assigned';
+  }
+>;
+
+/** `assignment.created` (and `assignment.reassigned` for the new unit) on `private-field-unit.{id}` (§3.3–3.4). */
+export type FieldAssignmentCreatedEvent = RealtimeEnvelope<
+  'assignment.created' | 'assignment.reassigned',
+  components['schemas']['FieldAssignmentSummary']
+>;
+
+/** `assignment.reassigned` for the old unit: only the cancellation (§3.4). */
+export type FieldAssignmentCancelledEvent = RealtimeEnvelope<
+  'assignment.reassigned',
+  { assignment_id: string; report_id: string; mission_status: 'cancelled'; cancelled_at: string }
+>;
+
+/** `assignment.created` / `assignment.reassigned` on the reporter's `private-user.{id}`. */
+export type ReporterAssignmentEvent = RealtimeEnvelope<
+  'assignment.created' | 'assignment.reassigned',
+  { report_id: string; status: 'assigned' }
+>;
+
+/** `assignment.status_changed` on `private-operations` and `private-field-unit.{id}` (§3.5; also D-03). */
+export type AssignmentStatusChangedEvent = RealtimeEnvelope<
+  'assignment.status_changed',
+  {
+    assignment_id: string;
+    report_id: string;
+    mission_status: MissionStatus;
+    stage_at: string;
+    report_status: ReportStatus;
+  }
+>;
+
+/** `report.status_changed` on `private-field-unit.{id}` (§3.2 field form). */
+export type FieldReportStatusChangedEvent = RealtimeEnvelope<
+  'report.status_changed',
+  {
+    report_id: string;
+    assignment_id: string;
+    status: ReportStatus;
+    previous_status: ReportStatus;
+    changed_at: string;
+  }
+>;
+
+/** `field_unit.updated` on `private-operations` (§3.6): the contract `FieldUnit`. */
+export type FieldUnitUpdatedEvent = RealtimeEnvelope<
+  'field_unit.updated',
+  components['schemas']['FieldUnit']
 >;
