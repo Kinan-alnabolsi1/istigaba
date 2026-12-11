@@ -483,3 +483,109 @@ Assignments and the field module are implemented in `apps/api`. Plan and every d
 **Demo mission on the real API:** seed with `DemoSeeder`, sign in to Web Ops as the dispatcher, start the review of a citizen report and assign it to `شرطة المزة 2`; sign in to the field app as `police.rep@demo.istigaba.test` (password from `DEMO_USER_PASSWORD`).
 
 No `mobile.*` i18n key and no Track B file was changed.
+
+## S7 close-out — Requests to Track B (2026-12-11)
+
+Track A ran the native Field dev build on a Pixel 8 emulator against the real API (results:
+`docs/progress.md`, "S7 Field app UI check"; screenshots: `docs/verification/S7/mobile-field/`). Lifecycle,
+field action with photo, completion, unit availability, ar/en and light/dark work. **S7 stays open until the
+three items below are done in `apps/mobile-field` and checked on a device.** Everything they need is already
+in the contract, `packages/api-types` and `@istigaba/api-client`: no Track A change is pending, and these are
+no longer blocked. No contract, package or Track B file was changed for this request.
+
+### TB-S7-1 — Field realtime on `private-field-unit.{fieldUnitId}` (your P7; FR-031, FR-032, NFR-002)
+
+**Seen:** the app has no WebSocket client. A new, reassigned, cancelled or closed mission appears only after
+a refetch (focus, foreground, pull).
+
+**Available now:** the answers to RT-G1 … RT-G5 are in the S6 section above. In short: `POST
+<origin>/broadcasting/auth` via `authorizeChannel` / `broadcastingAuthUrl()`, Pusher protocol v7 on Reverb
+(emulator `10.0.2.2:8080`, `http`), names from `REALTIME_CHANNELS`, envelope `{ event, event_id,
+occurred_at, data }`. The S7 section above lists the field events and payloads. Types:
+`FieldAssignmentCreatedEvent`, `FieldAssignmentCancelledEvent`, `AssignmentStatusChangedEvent`,
+`FieldReportStatusChangedEvent`, `NotificationCreatedEvent`. A failed broadcast is retried up to 5 times with
+the same `event_id`.
+
+**Requested:**
+1. One connection per signed-in session (`laravel-echo` + `pusher-js`: new dependencies, so get owner
+   approval first, as your plan says). Subscribe to `private-field-unit.{me.field_unit.id}` and
+   `private-user.{me.id}` only. Never `private-report-chat.*` or `private-operations`.
+2. On `assignment.created`, `assignment.reassigned`, `assignment.status_changed`, `report.status_changed`:
+   de-duplicate by `event_id`, then invalidate `['missions']` and the open mission detail. Treat events as
+   hints and never render from the payload alone. On `notification.created`: refetch the notification list and
+   unread count. Don't render the event text: it is stored Arabic.
+3. Reconnect: on every reconnect re-authorize through the authorizer (it refreshes the 15-minute token), then
+   refetch missions, the open detail and notifications once (REST resync). Disconnect on sign-out.
+4. While the open mission is cancelled or closed by an event, show your localized "mission cancelled/closed"
+   state and disable the step buttons. Don't wait for a 409.
+5. Show the connection state in a way that doesn't rely on colour alone (as in Web Ops: live / reconnecting).
+
+**Done when (device):** with the app open on Missions, a dispatcher assigns a mission in Web Ops → it appears
+within a few seconds without touching the app; reassign it to another unit → it turns cancelled live and its
+buttons are disabled; close another unit-2 mission early → cancelled/closed live; stop Reverb, make a change,
+start Reverb → the app reconnects and shows the change. Jest tests named with FR-031/FR-032/NFR-002 cover
+de-duplication, invalidation, reconnect resync and the sign-out teardown.
+
+### TB-S7-2 — Read the unit's current state with `GET /field/unit` (your P5b; FR-021)
+
+**Seen:** the Unit screen shows "The unit's current availability is not shown here yet", with no availability
+selected. After a restart it forgets the value set a minute earlier. Location and "updated HH:mm" appear only
+after a PATCH. `unit.api.ts` still says the contract has no field read of the unit, which is no longer true.
+
+**Available now:** `getMyFieldUnit` — `GET /field/unit` → `FieldUnit` (`availability`, `location`,
+`location_updated_at`), permission `field_unit.update_own`, 403 `forbidden` for a representative without a
+unit (S7-G1).
+
+**Requested:**
+1. `unitApi.get()` + a `['unit','self']` query loaded on the Unit screen and for the Missions header chip
+   (design 02 and 09: availability badge next to the unit name). Write the PATCH 200 into the same cache key.
+2. Preselect the current availability. Remove the "not shown yet" notice. Show location and
+   `location_updated_at` from the read, with "never" when there is no fix.
+3. "On duty" for the 30–60 s location cadence = `availability !== 'offline'` from this read, not a local
+   guess (D-21: availability never changes automatically).
+4. Refetch on focus/foreground. With TB-S7-1, no unit event is sent to the field app, so keep the read as the
+   source.
+5. Optional (design 09): map preview of the unit location with the light/dark MapLibre styles.
+
+**Done when (device):** set Busy, restart the app → Busy is selected and the header chip says Busy; change the
+unit's availability from another session → it shows after focus/pull; the location card shows the server value
+on first render. Jest tests named FR-021 cover the read, the preselection and the 403 path.
+
+### TB-S7-3 — History tab with `active=false` (your Q6; FR-031)
+
+**Seen:** the History tab is disabled ("Mission history is not available yet"). A completed mission leaves
+Active and can't be reached again from the app.
+
+**Available now (S7-G3/G4):** `GET /field/assignments?active=false` → `mission_completed` + `cancelled`,
+newest first, paged. `FieldAssignmentSummary.completed_at` / `cancelled_at` are present. The detail of a
+completed or cancelled mission is still readable by the same unit (anonymous label only).
+
+**Requested:**
+1. Enable the History tab with its own query key (e.g. `['missions','history']`), infinite paging like Active,
+   and its own empty state. Never reuse the Active list.
+2. Card per design 08: type, short id, status badge with a label (Completed / Cancelled, never colour only),
+   the completion or cancellation time (`completed_at` / `cancelled_at`).
+3. Open the detail: completed → the design-07 screen (field actions, "Add another action report" while the
+   report is not closed); cancelled → your neutral cancelled text (Q7), no step buttons.
+4. Drop the client-side severity sort on Active: the server orders it now (S7-G3). Keep the "ordered by
+   severity" note.
+
+**Done when (device):** report #A36B5B68 (completed during Track A's check) appears in History as Completed
+with 19:56 and opens the completed screen; a mission cancelled by reassignment appears as Cancelled; ar/en and
+light/dark checked. Jest tests named FR-031 cover the two lists, paging and the cancelled detail.
+
+### Smaller findings (not blocking S7)
+- A 422 on submit shows a generic error: show the field message (e.g. `attachment`).
+- The attachment size reads "0.0 MB" under 50 KB: show KB below 1 MB.
+- Mission detail and completed screens: no address line or map preview (designs 03/07).
+- Dev only: the "API: …" badge covers the Missions tab label.
+
+### How to run what Track A used
+- Build: `expo prebuild --platform android --no-install`, then `expo run:android --no-install --no-bundler`.
+  Needs JDK 17, NDK 27.1.12297006, and CMake 4.1.2 set as `cmake.dir` in the git-ignored
+  `android/local.properties` (CMake 3.22 loops on "build.ninja still dirty" with pnpm symlinks).
+- Metro: `pnpm --filter mobile-field run start:api` with `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8002/api/v1`.
+  `.claude/launch.json` has the entries "mobile-field (Metro, dev build)" and "api (dev DB, uploads, 8002)".
+  Use the 8002 API for uploads: a plain `php -S` without `upload_tmp_dir` rejects every file with 422
+  `attachment`.
+- Realtime: `php artisan reverb:start` and `php artisan queue:work --queue=broadcasts,notifications,alerts,default`.
