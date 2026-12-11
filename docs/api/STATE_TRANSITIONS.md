@@ -71,7 +71,7 @@ stateDiagram-v2
 | `assignReport` | 201 | report or unit unknown | `invalid_state_transition`, `active_assignment_exists` | missing `field_unit_id` |
 | `reassignReport` | 201 | report/unit unknown, no active assignment | `invalid_state_transition`, `same_unit`, `concurrent_assignment` | missing `field_unit_id` |
 | `markEnRoute` / `markOnSite` / `markMissionCompleted` | 200 | assignment not owned by caller's unit | `invalid_state_transition`, `assignment_not_active` | n/a |
-| `submitFieldAction` (S7-D9) | 201 | assignment not owned by caller's unit | `invalid_state_transition` (`assigned`, `en_route`), `assignment_not_active` (cancelled), `report_closed` | missing/blank/over-long `action_taken`, unsupported `attachment` |
+| `submitFieldAction` (S7-D9) | 201 | assignment not owned by caller's unit | `invalid_state_transition` (mission assigned or en route), `assignment_not_active` (cancelled), `report_closed` | missing/blank/over-long `action_taken`, unsupported `attachment` |
 | `closeReport` | 200 | unknown report | `report_already_closed` | missing/blank `close_reason` |
 
 ---
