@@ -900,3 +900,32 @@ Plan: [docs/plans/S7.md](plans/S7.md). The owner delegated the whole slice for o
 - **O-1 decided (2026-12-11):** 429 documented on `PATCH /field/unit` (`x-rate-limited`, `TooManyRequests`), `packages/api-types` regenerated, Track B told. `PUT /me/location` still lists no 429.
 - Track B: S7-mobile P5b (own unit read), P6 (notification → mission via `report_id`), P7 (field realtime) can start on the real API.
 - Field-unit page legend shows units only (design 09 also lists report severities because its map shows reports); no design for the assignment card's history and field action list.
+
+## S7 integration verification (owner request, 2026-12-11)
+
+Stack: Laravel API (`php -S` on 127.0.0.1:8000), Reverb on 8080, `queue:work --queue=broadcasts,notifications,alerts,default`, Web Ops (Vite, 5173), dev DB with `DemoSeeder` data. Web Ops ran as the owner's dispatcher session; the API calls of the demo dispatcher, field representatives (`police.rep`, `civil.rep`) and citizen used short-lived access tokens minted locally for those demo users (no passwords). A Node pusher-js client subscribed like the real apps (`/broadcasting/auth`, Bearer) to `private-operations`, `private-field-unit.2`, `private-field-unit.3` and the reporter's and both representatives' `private-user.*` channels, logging every event. Three new reports were created for the check ("S7 check: lifecycle / reassign / earlyclose"); no existing report was closed. Screenshots: `docs/verification/S7/`.
+
+**1. Full field lifecycle (R1, identified, assigned in the Web Ops dialog to شرطة المزة 2):**
+- API: assign 201; field list by `report_id` 200 (N-G4 path); detail 200 with `{is_anonymous: false, display_name}` only (D-19); en route / on site / completed 200 each; field action before on site 409 `invalid_state_transition`; skip to complete 409; field action on site 201 (multipart); repeat complete 409.
+- DB: assignment `mission_completed` with `en_route_at`, `on_site_at`, `completed_at`; report `mission_completed`; timeline received (system) → under_review, assigned (Dispatcher) → en_route, on_site, mission_completed (Field Unit Representative); one `report.assign` audit row; one field action; one simulated authority log («الشرطة»).
+- Notifications: reporter under review, assigned, en route, on site, completed (read back in English through `Accept-Language`); unit "new mission".
+- WebSocket: per step `report.status_changed` (operations + reporter), `assignment.status_changed` (operations + unit 2), field `report.status_changed` (unit 2), `notification.created` (reporter); assignment `assignment.created` on operations, unit 2 and the reporter.
+- Web Ops (no reload): status, mission badge, stage times, timeline and the field action report appeared within about a second of each step.
+
+**2. Reassignment (R2, anonymous):** assigned to unit 2 and en route over the API, reassigned in the Web Ops dialog to دفاع مدني المزة 1 with a note. Web Ops: new unit active, old one "Cancelled" in history. Old unit: next step 409 `assignment_not_active`, can still read its cancelled mission (anonymous label only), history lists it; notification "Your unit's mission was cancelled … reassigned". New unit: mission listed, notification "New mission". Civil rep reading the police assignment: 404. Events: `assignment.reassigned` to operations (both assignments), unit 2 (cancellation only), unit 3 (new mission), reporter `{report_id, status}`.
+
+**3. Early close (R3):** assigned to the civil unit, en route, closed in Web Ops (dialog showed the D-03 warning naming the unit). Report closed with the reason; assignment `cancelled`; audit `report.close` with `cancelled_assignment_id`; unit notification "… report closed"; reporter `closure`; `assignment.status_changed` (`cancelled`, `closed`) on operations and unit 3, field `report.status_changed` `closed`; civil rep next step 409 `assignment_not_active`, mission readable as cancelled; Web Ops open count 10 → 9 live.
+
+**4. Realtime:** new reports reached the queue live (7 → 10); unit availability/location (`PATCH /field/unit`) reached the field units page live (counts and row). 79 captured payloads scanned: no reporter or staff name, phone, email or user id (only the fixed "Anonymous Reporter" label in one `report.created`). Channel auth refused the police rep on unit 3, operations, the citizen's channel and non-private names (403).
+- **Reconnection:** Reverb stopped → Web Ops "Reconnecting…"; a unit change made while down was not shown; Reverb restarted → Web Ops "Live" again, re-subscribed and refetched (the change appeared); the listener re-authorized all six channels and received the next event.
+- **Fixed during the check:** a broadcast that failed while Reverb was down was dropped (STATE_TRANSITIONS §2.3 says it is retried). Every enveloped event now carries `tries = 5`, `backoff = [2, 5, 10, 30]`, same `event_id` (test `EnvelopedBroadcastRetryTest`). Re-checked live: attempts 1–3 failed with Reverb down, attempt 4 delivered after the restart.
+
+**5. Rate limit:** real HTTP: `PUT /me/location` returns 429 `rate_limited` with `Retry-After` on the 11th call in a minute (counted before validation). With the owner's approval it is now documented in `updateMyLocation` (`x-rate-limited`, `TooManyRequests`); `packages/api-types` regenerated; a Pest test proves one shared counter for `PUT /me/location` and `PATCH /field/unit`.
+
+**Checks:** Pest 952 passed; Pint, Larastan 0 errors; Web Ops 53, web-admin 54, packages and root scripts passed; Field 245 and Citizen 850 passed; lint, typecheck, OpenAPI lint (0 warnings), `api-types:check`.
+
+**Limitations:**
+- **Field application UI not verified:** `mobile-field` runs only as an Expo dev client (no web build); its screens were not run here (Track B, S7-mobile P8a/P8b). The field side was verified through the real field API and the field WebSocket channel the app uses.
+- A client that is offline for longer than the retry window (~47 s) misses events by design and resyncs over REST on reconnect (Web Ops does).
+- Dev data changed by the check: the three "S7 check" reports (R1 mission completed, R2 assigned to دفاع مدني المزة 1, R3 closed) and the earlier #A36B5B68 (assigned to شرطة المزة 2). Unit 2 was restored to available and its original coordinates (its `location_updated_at` moved).
+- "Location updated" shows the time only; a unit last seen on an earlier day reads like today (no design for the date).
