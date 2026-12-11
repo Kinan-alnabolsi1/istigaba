@@ -1,6 +1,6 @@
 // Report details (design p04 identified, p05 anonymous; FR-009, FR-023). Opening it is a safe GET: no
-// review starts and nothing is written. S6 adds the header actions (start review, edit, close); assign and
-// chat arrive with S7 and S9.
+// review starts and nothing is written. S6 adds the header actions (start review, edit, close), S7 assign /
+// reassign and the assignment card; chat arrives with S9.
 import { isApiError } from '@istigaba/api-client';
 import { Alert, Card, CardHeader, CardTitle } from '@istigaba/web-ui';
 import { ArrowLeft, ArrowRight, EyeOff, User } from 'lucide-react';
@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { MapPreview } from '../../../components/map';
+import { AssignmentCard } from '../../dispatch';
 import { type ReportDetail, useOperationsReport, useSuggestedAuthority } from '../api/reports.api';
 import { AttachmentList } from '../components/AttachmentList';
 import { ReportActions } from '../components/ReportActions';
@@ -153,7 +154,7 @@ export function ReportDetailPage() {
               )}
             </div>
           </Card>
-          <AssignmentCard report={r} />
+          <ReportAssignment report={r} />
           <Card>
             <CardHeader>
               <CardTitle>{t('web:ops.detail.timeline')}</CardTitle>
@@ -209,21 +210,17 @@ function DetailHeader({ report: r, back }: { report: ReportDetail; back: ReactNo
   );
 }
 
-/** Design p04/p05 assignment card. S3 shows the unassigned state; assignment details arrive in S7. */
-function AssignmentCard({ report: r }: { report: ReportDetail }) {
-  const { t } = useTranslation();
+/** Design p04/p05 assignment card (S7): active unit, history and field action reports. */
+function ReportAssignment({ report: r }: { report: ReportDetail }) {
   const authority = useSuggestedAuthority(r.report_type.id);
+  // Any status past review implies an assignment now or before (a closed report may have had one).
+  const hasAssignment =
+    r.active_assignment != null || !['received', 'under_review'].includes(r.status);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('web:ops.detail.assignment')}</CardTitle>
-      </CardHeader>
-      <p className="text-sm text-muted-foreground">
-        {t('web:ops.detail.notAssigned')}
-        {authority.data ? (
-          <> {t('web:ops.detail.authorityForType', { name: authority.data })}</>
-        ) : null}
-      </p>
-    </Card>
+    <AssignmentCard
+      reportId={r.id}
+      hasAssignment={hasAssignment}
+      authority={authority.data ?? null}
+    />
   );
 }

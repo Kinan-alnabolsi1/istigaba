@@ -12,6 +12,8 @@ import { NOTIFICATIONS_KEY } from '../../notifications';
 export const LIVE_REPORT_KEYS = [
   ['operations', 'reports'],
   ['operations', 'map'],
+  ['operations', 'dispatch'],
+  ['field-units'],
 ] as const;
 
 export function useOperationsRealtime(userId: string | undefined): void {
@@ -38,7 +40,12 @@ export function useOperationsRealtime(userId: string | undefined): void {
     echo
       .private(REALTIME_CHANNELS.operations)
       .listen(`.${REALTIME_EVENTS.reportCreated}`, refreshReports)
-      .listen(`.${REALTIME_EVENTS.reportStatusChanged}`, refreshReports);
+      .listen(`.${REALTIME_EVENTS.reportStatusChanged}`, refreshReports)
+      // S7: assignments and unit availability/location (NFR-002, NFR-004).
+      .listen(`.${REALTIME_EVENTS.assignmentCreated}`, refreshReports)
+      .listen(`.${REALTIME_EVENTS.assignmentReassigned}`, refreshReports)
+      .listen(`.${REALTIME_EVENTS.assignmentStatusChanged}`, refreshReports)
+      .listen(`.${REALTIME_EVENTS.fieldUnitUpdated}`, refreshReports);
     echo
       .private(REALTIME_CHANNELS.user(userId))
       .listen(`.${REALTIME_EVENTS.notificationCreated}`, refreshNotifications);

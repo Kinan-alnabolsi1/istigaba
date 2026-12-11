@@ -1,15 +1,17 @@
-// Detail header actions (design p05/p07/p08): Start review (S6-D18, no design, needs review), Edit data,
-// Close report. Shown from the /me permissions (cosmetic only; the API enforces them) and never on a
-// closed report. "Assign to unit" arrives with S7 (S6-D19).
+// Detail header actions (design p05–p08): Start review (S6-D18, no design, needs review), Edit data, Close
+// report, Assign to unit (only while under review) and Reassign (assigned / en route / on site, D-01). Shown
+// from the /me permissions (cosmetic only; the API enforces them) and never on a closed report.
 import { Alert, Button } from '@istigaba/web-ui';
-import { Eye, Pencil, X } from 'lucide-react';
+import { Crosshair, Eye, Pencil, Repeat, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentUser } from '../../auth';
-import { type ReportDetail, useStartReview } from '../api/reports.api';
+import { AssignUnitDialog } from '../../dispatch';
+import { type ReportDetail, useStartReview, useSuggestedAuthority } from '../api/reports.api';
 import { actionErrorMessage } from '../lib/actionError';
 import { CloseReportDialog } from './CloseReportDialog';
 import { EditReportDialog } from './EditReportDialog';
+import { shortRef } from '../lib/format';
 
 export function ReportActions({ report }: { report: ReportDetail }) {
   const { t } = useTranslation();
@@ -18,13 +20,21 @@ export function ReportActions({ report }: { report: ReportDetail }) {
   const review = useStartReview(report.id);
   const [editing, setEditing] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [dispatching, setDispatching] = useState(false);
+  const authority = useSuggestedAuthority(report.report_type.id);
   const [notice, setNotice] = useState<string | null>(null);
 
   if (report.status === 'closed') return null;
   const canReview = permissions.includes('report.review') && report.status === 'received';
   const canEdit = permissions.includes('report.edit');
   const canClose = permissions.includes('report.close');
-  if (!canReview && !canEdit && !canClose) return null;
+  const canDispatch = permissions.includes('report.assign');
+  const canAssign = canDispatch && report.status === 'under_review';
+  const canReassign =
+    canDispatch &&
+    report.active_assignment != null &&
+    ['assigned', 'en_route', 'on_site'].includes(report.status);
+  if (!canReview && !canEdit && !canClose && !canAssign && !canReassign) return null;
 
   return (
     <div className="flex flex-col items-end gap-2">
@@ -44,6 +54,16 @@ export function ReportActions({ report }: { report: ReportDetail }) {
           >
             <X aria-hidden />
             {t('web:ops.actions.close')}
+          </Button>
+        ) : null}
+        {canAssign || canReassign ? (
+          <Button
+            size="lg"
+            variant={canReview ? 'outline' : 'default'}
+            onClick={() => setDispatching(true)}
+          >
+            {canAssign ? <Crosshair aria-hidden /> : <Repeat aria-hidden />}
+            {t(canAssign ? 'web:ops.actions.assign' : 'web:ops.actions.reassign')}
           </Button>
         ) : null}
         {canReview ? (
@@ -78,6 +98,32 @@ export function ReportActions({ report }: { report: ReportDetail }) {
           onSaved={() => {
             setEditing(false);
             setNotice(t('web:ops.actions.saved'));
+          }}
+        />
+      ) : null}
+      {canAssign || canReassign ? (
+        <AssignUnitDialog
+          report={{
+            id: report.id,
+            reference: shortRef(report.id),
+            typeName: report.report_type.name,
+            category: report.report_type.category,
+            severity: report.severity,
+            area: report.administrative_area ?? null,
+            location: report.location ?? null,
+          }}
+          authority={authority.data ?? null}
+          mode={canAssign ? 'assign' : 'reassign'}
+          currentUnitId={report.active_assignment?.field_unit.id}
+          open={dispatching}
+          onOpenChange={setDispatching}
+          onDone={(unit) => {
+            setDispatching(false);
+            setNotice(
+              t(canAssign ? 'web:ops.actions.assignedNotice' : 'web:ops.actions.reassignedNotice', {
+                unit,
+              }),
+            );
           }}
         />
       ) : null}

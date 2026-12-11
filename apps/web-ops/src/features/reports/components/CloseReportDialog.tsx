@@ -1,5 +1,6 @@
 // Close report (design p08, FR-028): common reason chips, mandatory reason (1–1000 characters, the reporter
-// sees it, D-26), warning about the consequences, "Go back" / "Close report".
+// sees it, D-26), warning about the consequences (D-03: the active mission is cancelled), "Go back" / "Close
+// report".
 import {
   Alert,
   Button,
@@ -140,7 +141,18 @@ export function CloseReportDialog({
           </div>
           <Alert tone="warning" className="flex gap-3">
             <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
-            <span>{t('web:ops.close.warning')}</span>
+            <span className="flex flex-col gap-1">
+              <span>{t('web:ops.close.warning')}</span>
+              {report.active_assignment &&
+              report.active_assignment.mission_status !== 'mission_completed' ? (
+                // D-03: an early close cancels the active mission and tells the unit.
+                <strong>
+                  {t('web:ops.close.activeAssignment', {
+                    unit: report.active_assignment.field_unit.name,
+                  })}
+                </strong>
+              ) : null}
+            </span>
           </Alert>
           {close.isError ? (
             <Alert tone="danger" role="alert">

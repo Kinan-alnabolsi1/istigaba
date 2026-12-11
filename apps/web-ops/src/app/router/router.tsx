@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 import { ChangePasswordPage, LoginPage, ProfilePage, RequireAuth } from '../../features/auth';
+import { FieldUnitsPage } from '../../features/dispatch';
 import { LiveMapPage } from '../../features/map';
 import { ReportDetailPage, ReportsPage } from '../../features/reports';
 import { RootLayout, type RouteTitle } from '../layout/RootLayout';
@@ -37,6 +38,14 @@ export function createAppRouter() {
               path: 'reports/:reportId',
               element: <ReportDetailPage />,
               handle: { titleKey: 'web:ops.detail.title' } satisfies RouteTitle,
+            },
+            {
+              path: 'field-units',
+              element: <FieldUnitsPage />,
+              handle: {
+                titleKey: 'web:ops.fieldUnits.title',
+                subtitleKey: 'web:ops.fieldUnits.subtitle',
+              } satisfies RouteTitle,
             },
             {
               path: 'profile',

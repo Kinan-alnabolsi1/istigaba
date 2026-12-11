@@ -1,6 +1,6 @@
-// Sidebar navigation (design p02/p03). Field units, alerts and statistics appear with their slices.
+// Sidebar navigation (design p02/p03/p09). Alerts and statistics appear with their slices.
 import { cn } from '@istigaba/web-ui';
-import { FileText, MapPin, type LucideIcon } from 'lucide-react';
+import { Crosshair, FileText, MapPin, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
 import { useOpenQueue } from '../../features/reports';
@@ -8,6 +8,7 @@ import { useOpenQueue } from '../../features/reports';
 const ITEMS: readonly { to: string; labelKey: string; icon: LucideIcon; end?: boolean }[] = [
   { to: '/', labelKey: 'web:ops.nav.liveMap', icon: MapPin, end: true },
   { to: '/reports', labelKey: 'web:ops.nav.reports', icon: FileText },
+  { to: '/field-units', labelKey: 'web:ops.nav.fieldUnits', icon: Crosshair },
 ];
 
 export function OpsNav() {
