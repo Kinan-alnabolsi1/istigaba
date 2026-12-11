@@ -80,7 +80,7 @@ export function FieldUnitsPage() {
                 <span className={`ist-unit--${a} size-4 shrink-0 rounded-sm`} aria-hidden />
                 <span className="flex flex-col">
                   <span className="text-2xl font-bold tabular-nums">
-                    {all.filter((u) => u.availability === a).length}
+                    {units.isSuccess ? all.filter((u) => u.availability === a).length : '—'}
                   </span>
                   <span className="text-sm text-muted-foreground">
                     {t(`web:ops.availability.${a}`)}

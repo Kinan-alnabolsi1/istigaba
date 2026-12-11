@@ -22,7 +22,10 @@ export function ReportActions({ report }: { report: ReportDetail }) {
   const [closing, setClosing] = useState(false);
   const [dispatching, setDispatching] = useState(false);
   const authority = useSuggestedAuthority(report.report_type.id);
-  const [notice, setNotice] = useState<string | null>(null);
+  // The key (and values), not the text: a language switch re-renders the notice in the new language.
+  const [notice, setNotice] = useState<{ key: string; values?: Record<string, string> } | null>(
+    null,
+  );
 
   if (report.status === 'closed') return null;
   const canReview = permissions.includes('report.review') && report.status === 'received';
@@ -72,7 +75,7 @@ export function ReportActions({ report }: { report: ReportDetail }) {
             disabled={review.isPending}
             onClick={() =>
               review.mutate(undefined, {
-                onSuccess: () => setNotice(t('web:ops.actions.reviewStarted')),
+                onSuccess: () => setNotice({ key: 'web:ops.actions.reviewStarted' }),
               })
             }
           >
@@ -87,7 +90,7 @@ export function ReportActions({ report }: { report: ReportDetail }) {
             {actionErrorMessage(review.error, t)}
           </Alert>
         ) : notice ? (
-          <span className="text-muted-foreground">{notice}</span>
+          <span className="text-muted-foreground">{t(notice.key, notice.values ?? {})}</span>
         ) : null}
       </div>
       {canEdit ? (
@@ -97,7 +100,7 @@ export function ReportActions({ report }: { report: ReportDetail }) {
           onOpenChange={setEditing}
           onSaved={() => {
             setEditing(false);
-            setNotice(t('web:ops.actions.saved'));
+            setNotice({ key: 'web:ops.actions.saved' });
           }}
         />
       ) : null}
@@ -119,11 +122,12 @@ export function ReportActions({ report }: { report: ReportDetail }) {
           onOpenChange={setDispatching}
           onDone={(unit) => {
             setDispatching(false);
-            setNotice(
-              t(canAssign ? 'web:ops.actions.assignedNotice' : 'web:ops.actions.reassignedNotice', {
-                unit,
-              }),
-            );
+            setNotice({
+              key: canAssign
+                ? 'web:ops.actions.assignedNotice'
+                : 'web:ops.actions.reassignedNotice',
+              values: { unit },
+            });
           }}
         />
       ) : null}
@@ -134,7 +138,7 @@ export function ReportActions({ report }: { report: ReportDetail }) {
           onOpenChange={setClosing}
           onClosed={() => {
             setClosing(false);
-            setNotice(t('web:ops.actions.closed'));
+            setNotice({ key: 'web:ops.actions.closed' });
           }}
         />
       ) : null}

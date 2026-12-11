@@ -254,6 +254,7 @@ export function AssignUnitDialog({
                           value={unit.id}
                           checked={checked}
                           disabled={disabled}
+                          aria-label={unit.name}
                           onChange={() => setSelectedId(unit.id)}
                           className="size-5 shrink-0 accent-primary"
                         />

@@ -168,6 +168,8 @@ describe('FR-026 assign a report to a field unit (design p06)', () => {
       .closest('label')!
       .querySelector('input')!;
     expect(offline).toBeDisabled();
+    // Each radio is announced by its unit name (found in the browser check).
+    expect(within(dialog).getByRole('radio', { name: 'شرطة البرامكة 3' })).toBe(offline);
 
     await userEvent.click(within(dialog).getByText('شرطة باب توما 4'));
     await userEvent.click(

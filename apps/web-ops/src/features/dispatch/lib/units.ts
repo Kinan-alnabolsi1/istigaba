@@ -42,15 +42,20 @@ export function distanceKm(a: Point, b: Point): number {
   return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** Same locales as the reports feature: Arabic digits in Arabic (ar-SY), 24 h English (en-GB). */
+function locale(language: string): string {
+  return language === 'ar' ? 'ar-SY' : 'en-GB';
+}
+
 export function formatKm(km: number, language: string): string {
-  return new Intl.NumberFormat(language, {
+  return new Intl.NumberFormat(locale(language), {
     maximumFractionDigits: 1,
     minimumFractionDigits: 1,
   }).format(km);
 }
 
 export function formatClock(iso: string, language: string): string {
-  return new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' }).format(
+  return new Intl.DateTimeFormat(locale(language), { hour: '2-digit', minute: '2-digit' }).format(
     new Date(iso),
   );
 }

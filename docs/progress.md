@@ -888,10 +888,15 @@ Plan: [docs/plans/S7.md](plans/S7.md). The owner delegated the whole slice for o
 | GitHub Actions on `4826d09` (backend + contract) | **Green** (run 48682092318) |
 | GitHub Actions on `b12672c` (whole slice) | **Green** (run 48683590563). Run 48683272513 on `d70a638` failed the error-code catalog check: a STATE_TRANSITIONS row put state names in backticks in the 409 column; fixed in `b12672c`. |
 
-## Not verified
-- **Browser check of designs 06 and 09:** not done. `test@test.com` has no password in the repository, and creating a separate local test dispatcher in the dev database was refused by the session's safety guard. To check: sign in to Web Ops as the dispatcher, start the review of a report, "إسناد لوحدة" → dialog (design 06), assign; the card shows the unit; reassign while en route (needs a representative to press en route, or `PATCH` over the API); close while assigned (warning); `/field-units` (design 09) in ar/en, light/dark.
+## Browser check (owner's dispatcher session, real API + dev DB, 1440 × 900, 2026-12-11)
+- **Design 09** (`/field-units`): counts, filters, table and map with legend; Arabic RTL light and English LTR dark. Matches the page; the dev unit `test` at (22, 132) pulls the map to world zoom (data, not code).
+- **Design 06 flow** on the anonymous theft report #A36B5B68: Start review → "إسناد لوحدة" → dialog with the suggested authority (Police) preselected, distances, availability badges, side map and info callout; submit disabled until a unit is chosen → assigned to شرطة المزة 2: status "حُوّل إلى وحدة", card with unit, "مُسندة" badge and time, timeline row by the dispatcher, button switched to "إعادة الإسناد", reporter still the anonymous label.
+- **Reassign dialog:** current unit disabled and labelled "الوحدة الحالية", optional note with counter, reassign info. Cancelled (no reassignment made).
+- **Design 08 + D-03:** the close dialog shows "ستُلغى المهمة النشطة لوحدة شرطة المزة 2 ويُبلَّغ ممثلوها." Not closed.
+- **Fixed during the check:** unit radios were announced as their id ("2") instead of the unit name (now `aria-label`, Vitest added); distances and times used Latin digits in Arabic (now `ar-SY` like the rest of the console); the counts showed 0 while loading (now "—"); a success notice stayed in the old language after a language switch (the notice now keeps its key, also for the S6 notices).
+- **Not checked:** live updates (Reverb on :8080 was not reachable from the pane during the check: "Offline/Connecting"); en route / on site need the field app or the API.
 
 ## Open items
-- **O-1:** `PATCH /field/unit` (and `PUT /me/location`) enforce 10/min, but the contract lists no 429 (CLAUDE.md §10 asks first). Not changed.
+- **O-1 decided (2026-12-11):** 429 documented on `PATCH /field/unit` (`x-rate-limited`, `TooManyRequests`), `packages/api-types` regenerated, Track B told. `PUT /me/location` still lists no 429.
 - Track B: S7-mobile P5b (own unit read), P6 (notification → mission via `report_id`), P7 (field realtime) can start on the real API.
 - Field-unit page legend shows units only (design 09 also lists report severities because its map shows reports); no design for the assignment card's history and field action list.
