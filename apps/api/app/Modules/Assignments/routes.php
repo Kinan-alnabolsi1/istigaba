@@ -60,6 +60,6 @@ Route::middleware(['auth:api', 'role:Field Unit Representative', 'throttle:authe
         Route::post('/assignments/{assignmentId}/actions', [FieldActionController::class, 'store'])->middleware(['permission:mission.update', 'throttle:field-action']);
         Route::get('/assignments/{assignmentId}/actions', [FieldActionController::class, 'index'])->middleware('permission:assignment.view_own');
         Route::get('/unit', [MyFieldUnitController::class, 'show'])->middleware('permission:field_unit.update_own');
-        // S7-D10: the location limiter (10/min/user) applies; the contract lists no 429 yet (O-1).
+        // S7-D10: the location limiter (10/min/user, shared with PUT /me/location); 429 documented (O-1, 2026-12-11).
         Route::patch('/unit', [MyFieldUnitController::class, 'update'])->middleware(['permission:field_unit.update_own', 'throttle:location']);
     });

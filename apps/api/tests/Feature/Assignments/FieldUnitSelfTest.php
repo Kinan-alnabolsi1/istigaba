@@ -62,12 +62,13 @@ it('FR-021 NFR-007 without a unit 403; other roles 403; anonymous 401', function
     $this->getJson('/api/v1/field/unit')->assertUnauthorized();
 })->group('FR-021', 'NFR-007');
 
-it('NFR-011 S7-D10 location updates share the 10 per minute limiter', function () {
+it('NFR-011 S7-D10 location updates share the 10 per minute limiter and answer the documented 429', function () {
     config(['rate-limits.location.per_minute' => 2]);
 
     $this->patchJson('/api/v1/field/unit', ['availability' => 'busy'], bearer($this->rep))->assertOk();
     $this->patchJson('/api/v1/field/unit', ['availability' => 'available'], bearer($this->rep))->assertOk();
-    $this->patchJson('/api/v1/field/unit', ['availability' => 'busy'], bearer($this->rep))->assertStatus(429)->assertJsonPath('code', 'rate_limited');
+    $this->patchJson('/api/v1/field/unit', ['availability' => 'busy'], bearer($this->rep))
+        ->assertStatus(429)->assertMatchesContract()->assertJsonPath('code', 'rate_limited')->assertHeader('Retry-After');
 })->group('NFR-011', 'FR-021');
 
 it('FR-021 S7-D11 the admin unit writes also broadcast field_unit.updated', function () {
