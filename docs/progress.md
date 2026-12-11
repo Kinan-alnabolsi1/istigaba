@@ -884,7 +884,7 @@ Plan: [docs/plans/S7.md](plans/S7.md). The owner delegated the whole slice for o
 | Pint, Larastan | Passed, 0 errors |
 | Web Ops Vitest, typecheck, build | 53 passed (10 new in `dispatch.test.tsx`), typecheck and build passed |
 | api-client, config, i18n, root scripts | 35, 21, 8, 59 passed |
-| `pnpm lint`, `pnpm openapi:lint`, `pnpm traceability` | Passed (11 lint warnings left, one fewer than before) |
+| `pnpm lint`, `pnpm openapi:lint`, `pnpm traceability` | Passed; OpenAPI lint now has **0 warnings** (the 12 earlier ones all came from the incomplete `reassignReport` example, S7-D19) |
 | GitHub Actions on `4826d09` (backend + contract) | **Green** (run 48682092318) |
 
 ## Not verified
