@@ -19,6 +19,9 @@ final class FakeAiServiceGateway implements AiServiceGateway
     /** @var list<string> the bytes of each audio file at the moment it was sent */
     public array $audioSeen = [];
 
+    /** @var list<float> remaining seconds on the deadline at each call */
+    public array $deadlines = [];
+
     public ?Throwable $extractError = null;
 
     public ?Throwable $transcribeError = null;
@@ -34,6 +37,7 @@ final class FakeAiServiceGateway implements AiServiceGateway
     public function transcribe(string $audioPath, string $filename, Deadline $deadline): TranscriptData
     {
         $this->calls[] = ['transcribe', $audioPath];
+        $this->deadlines[] = $deadline->remainingSeconds();
         $this->audioSeen[] = is_file($audioPath) ? (string) file_get_contents($audioPath) : '';
         if ($this->during !== null) {
             ($this->during)();
@@ -48,6 +52,7 @@ final class FakeAiServiceGateway implements AiServiceGateway
     public function extract(string $text, Deadline $deadline, ExtractSource $source): ExtractionData
     {
         $this->calls[] = ['extract:'.$source->value, $text];
+        $this->deadlines[] = $deadline->remainingSeconds();
         if ($this->during !== null) {
             ($this->during)();
         }

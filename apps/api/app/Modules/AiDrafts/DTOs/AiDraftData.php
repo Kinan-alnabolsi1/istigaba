@@ -9,7 +9,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * Contract `AiDraft` for its author (FR-016). Carries no model version, confidence, expiry or identity:
- * only what AiDraftResource may show (§3.9).
+ * only what CitizenAiDraftResource may show (§3.9).
  */
 final readonly class AiDraftData
 {

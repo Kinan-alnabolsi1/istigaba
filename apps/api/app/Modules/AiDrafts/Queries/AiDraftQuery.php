@@ -5,17 +5,43 @@ namespace App\Modules\AiDrafts\Queries;
 use App\Modules\AiDrafts\DTOs\AiDraftData;
 use App\Modules\AiDrafts\Models\AiDraft;
 use App\Modules\Reporting\Actions\FindReportTypeAction;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
-/** Builds the author's view of a draft (AiDraftData). */
+/**
+ * The author's drafts. R-READ: a draft whose `expires_at` has passed (database clock) is treated as gone
+ * even before the purge deletes it. R-WRITE: only applyCitizenWrite() moves `expires_at`.
+ */
 final readonly class AiDraftQuery
 {
     public function __construct(private FindReportTypeAction $types) {}
 
     public function findForAuthor(string $id, string $userId): ?AiDraftData
     {
-        $draft = AiDraft::query()->whereKey($id)->where('user_id', $userId)->first();
+        $draft = $this->visibleForAuthor($id, $userId)?->first();
 
         return $draft === null ? null : $this->toData($draft);
+    }
+
+    /** Row-locked (FOR UPDATE) for a state change; null when missing, foreign or expired. */
+    public function lockForAuthor(string $id, string $userId): ?AiDraft
+    {
+        return $this->visibleForAuthor($id, $userId)?->lockForUpdate()->first();
+    }
+
+    /**
+     * A successful citizen write (update, first cancel): the given columns plus `expires_at` =
+     * database now() + 168 h.
+     *
+     * @param  array<string, mixed>  $columns
+     */
+    public function applyCitizenWrite(string $id, array $columns): void
+    {
+        $hours = (int) config('ai.retention_hours');
+        AiDraft::query()->whereKey($id)->update($columns + [
+            'expires_at' => DB::raw("now() + make_interval(hours => {$hours})"),
+        ]);
     }
 
     public function toData(AiDraft $draft): AiDraftData
@@ -34,5 +60,18 @@ final readonly class AiDraftQuery
             confirmedAt: $draft->confirmed_at,
             createdAt: $draft->created_at,
         );
+    }
+
+    /** @return Builder<AiDraft>|null */
+    private function visibleForAuthor(string $id, string $userId): ?Builder
+    {
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
+        return AiDraft::query()
+            ->whereKey($id)
+            ->where('user_id', $userId)
+            ->where(fn (Builder $q) => $q->whereNull('expires_at')->orWhereRaw('expires_at > now()'));
     }
 }
