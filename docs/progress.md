@@ -1020,3 +1020,15 @@ Plan: `docs/plans/S8.md` rev. 11 (technical content frozen at rev. 10; owner app
 **Owner action:** A6's exit criterion is the **H1 privacy review sign-off**, recorded after the privacy tests pass (they do: `tests/Privacy/AiDraftPrivacyTest.php` P14 and the P8 coverage map). Until it is recorded, A6 isn't formally closed.
 
 **Next:** A7 (purge job and R-MON health check). CI not yet run for these commits.
+
+## S8 — H1 sign-off and step A7 (2026-12-15)
+
+**Done (local commits on `main`, not pushed):**
+- `2a36da5` H1 privacy review sign-off recorded in `docs/plans/S8.md` §10 (owner, 2026-12-15, based on the passing `tests/Privacy` P14 and the P8 coverage list). A6 closed; G-OPS-PRIVACY fully approved.
+- `ffc16d0` **A7.1** purge: batches of 1000, oldest first, `FOR UPDATE SKIP LOCKED`, per-batch statement timeout (60 s), 10-minute budget checked between batches, heartbeat on completion, `ai_drafts.purge.failed` on failure. Tests P-1, P-2 (real lock on extra connections), P-3, P-5.
+- `f9ab294` **A7.2** R-MON: oldest-eligible age and heartbeat age on the DB clock; OK / WARNING 45 / CRITICAL 75 / BREACH 120; log line `ai_drafts.purge.health` (counts only). Schedule: health every 5 min registered before the purge every 30 min (`withoutOverlapping(20)`, `runInBackground()`). Tests: levels, P-4, log line, schedule.
+- Gates before every commit: Pint, Larastan, full Pest (1196/1196 at the end).
+
+**Not done here:** P-6 (capacity on a production-class database) is S8b (B10). On the production host (U-10, U-23): run the scheduler every minute, route the `ai_drafts.purge.health` levels to a person, and alert when no health line appears for 15 minutes.
+
+**Next:** A8 needs G-METRICS / G-TESTPLAN (still Pending). A10 (S8a close-out) after A8. CI not yet run for these commits.
