@@ -2,10 +2,11 @@
 
 namespace App\Modules\Operations\DTOs;
 
+use App\Modules\AiDrafts\DTOs\OperationsAiExtractionData;
 use App\Modules\Reporting\DTOs\AttachmentData;
 use Carbon\CarbonImmutable;
 
-/** Contract `OperationsReport` (FR-023). AI extraction arrives in S8; the active assignment since S7. */
+/** Contract `OperationsReport` (FR-023). The active assignment since S7; the AI extraction since S8 (Q9). */
 final readonly class OperationsReportData
 {
     /**
@@ -22,5 +23,6 @@ final readonly class OperationsReportData
         public array $attachments,
         public ?CarbonImmutable $updatedAt,
         public ?ActiveAssignmentRefData $activeAssignment = null,
+        public ?OperationsAiExtractionData $aiExtraction = null,
     ) {}
 }

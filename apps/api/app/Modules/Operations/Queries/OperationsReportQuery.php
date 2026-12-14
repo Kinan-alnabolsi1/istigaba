@@ -2,6 +2,7 @@
 
 namespace App\Modules\Operations\Queries;
 
+use App\Modules\AiDrafts\Actions\GetOperationsAiExtractionAction;
 use App\Modules\Operations\DTOs\ActiveAssignmentRefData;
 use App\Modules\Operations\DTOs\MapReportPointData;
 use App\Modules\Operations\DTOs\OperationsReportData;
@@ -26,6 +27,8 @@ use stdClass;
  */
 final class OperationsReportQuery
 {
+    public function __construct(private readonly GetOperationsAiExtractionAction $aiExtractions) {}
+
     private const STAFF_ROLES = ['Dispatcher', 'Field Unit Representative', 'System Administrator'];
 
     /** @return array{items: list<OperationsReportSummaryData>, total: int} */
@@ -81,6 +84,7 @@ final class OperationsReportQuery
             attachments: $this->attachments($reportId),
             updatedAt: self::time($row->updated_at),
             activeAssignment: $this->activeAssignment($reportId),
+            aiExtraction: $this->aiExtractions->handle($reportId),
         );
     }
 

@@ -44,7 +44,18 @@ final class OperationsReportResource extends JsonResource
                 'uploaded_at' => $a->uploadedAt->toISOString(),
                 'download_url' => AttachmentDownload::link(AttachmentDownload::OPERATIONS_ROUTE, $a->reportId, $a->id),
             ], $r->attachments),
-            'ai_extraction' => null,
+            // S8 Q9: T5 and the extracted fields only; null for a report not created by the assistant.
+            'ai_extraction' => $r->aiExtraction === null ? null : [
+                'input_mode' => $r->aiExtraction->inputMode->value,
+                'extracted_type' => $r->aiExtraction->extractedType === null ? null : [
+                    'id' => $r->aiExtraction->extractedType->id,
+                    'category' => $r->aiExtraction->extractedType->category,
+                    'name' => $r->aiExtraction->extractedType->name,
+                ],
+                'extracted_severity' => $r->aiExtraction->extractedSeverity,
+                'extracted_location_text' => $r->aiExtraction->extractedLocationText,
+                'extracted_description' => $r->aiExtraction->extractedDescription,
+            ],
             'active_assignment' => $r->activeAssignment === null ? null : [
                 'id' => $r->activeAssignment->id,
                 'field_unit' => ['id' => $r->activeAssignment->fieldUnitId, 'name' => $r->activeAssignment->fieldUnitName, 'unit_type' => $r->activeAssignment->fieldUnitType],

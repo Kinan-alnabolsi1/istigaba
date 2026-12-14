@@ -3,6 +3,7 @@
 namespace App\Modules\AiDrafts\Queries;
 
 use App\Modules\AiDrafts\DTOs\AiDraftData;
+use App\Modules\AiDrafts\DTOs\OperationsAiExtractionData;
 use App\Modules\AiDrafts\Models\AiDraft;
 use App\Modules\Reporting\Actions\FindReportTypeAction;
 use Illuminate\Database\Eloquent\Builder;
@@ -59,6 +60,23 @@ final readonly class AiDraftQuery
     {
         return Str::isUuid($id)
             && AiDraft::query()->whereKey($id)->where('user_id', $userId)->where('status', 'confirmed')->exists();
+    }
+
+    /** The confirmed draft behind a report (one-to-one, `report_id` unique), projected for operators (Q9). */
+    public function operationsExtraction(string $reportId): ?OperationsAiExtractionData
+    {
+        if (! Str::isUuid($reportId)) {
+            return null;
+        }
+        $draft = AiDraft::query()->where('report_id', $reportId)->where('status', 'confirmed')->first();
+
+        return $draft === null ? null : new OperationsAiExtractionData(
+            inputMode: $draft->input_mode,
+            extractedType: $draft->extracted_type_id === null ? null : $this->types->handle($draft->extracted_type_id),
+            extractedSeverity: $draft->extracted_severity,
+            extractedLocationText: $draft->extracted_location_text,
+            extractedDescription: $draft->extracted_description,
+        );
     }
 
     public function toData(AiDraft $draft): AiDraftData
