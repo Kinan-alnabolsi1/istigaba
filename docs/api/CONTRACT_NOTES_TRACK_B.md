@@ -632,7 +632,14 @@ AI drafts: the contract changes of S8 A1 (plan `docs/plans/S8.md` §3.3, §3.4).
 - **Review screen (PC-1, P1):** show, next to the Confirm button and **before** confirmation, that the confirmed description will be shared with the operations room and the assigned field unit. Editing is optional; the text is never changed automatically. This is checked on your screen before activation.
 - Quota: text and voice drafts share 10 per hour; only requests where AI processing ran or may have run count. Confirm shares the manual-report limit (10 per hour, 30 per day); a replay isn't counted.
 
+**Database migration (S8 A2):**
+- Track A adds the migration `2026_12_14_000001_add_s8_columns_to_ai_extractions` (3 nullable columns and 1 index on `ai_extractions`; `erd_v1.1.dbml` and `erd-explanation.md` updated).
+- It is additive only: no existing column, row or table is changed or dropped, and a backfill only sets `expires_at` on non-confirmed rows (none expected).
+- The new columns are internal and never appear in any API response, so they cause no contract or `api-types` change for Track B.
+- After pulling, anyone running the API locally must run `php artisan migrate` in `apps/api` (and refresh the test database). Mobile apps running against Prism are not affected.
+- The AI endpoints still return 503 `ai_component_unavailable` with `fallback: manual_report` until activation.
+
 **Action needed on your side:**
-- Pull, run `/sync-track-a`, re-run your Prism tests (`ai-drafts.prism.test.ts`, `ai-flow.prism.test.tsx`).
+- Pull, run `/sync-track-a`, run `php artisan migrate` in `apps/api` if you run the API locally, re-run your Prism tests (`ai-drafts.prism.test.ts`, `ai-flow.prism.test.tsx`).
 - **Required:** replace the placeholder `input_too_long: null` with a mapping to the `input_text` field, and show the message in the composer without truncating the text.
 - Optional: use `ApiError.fallback`.

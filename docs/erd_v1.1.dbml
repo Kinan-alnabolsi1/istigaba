@@ -216,10 +216,14 @@ Table ai_extractions {
   status extraction_status [not null, default: 'pending_review']
   confirmed_at timestamptz
   created_at timestamptz [not null, default: `now()`]
+  stt_model_version varchar(128) [note: 'S8: إصدار نموذج تحويل الصوت إلى نص، للمسودات الصوتية فقط. داخلي ولا يظهر في أي استجابة API']
+  nlp_model_version varchar(128) [note: 'S8: إصدار نموذج الاستخراج. داخلي ولا يظهر في أي استجابة API']
+  expires_at timestamptz [note: 'S8 (R-CLOCK): وقت انتهاء الاحتفاظ = آخر نشاط للمواطن (إنشاء، تعديل ناجح، أول إلغاء) + 168 ساعة. NULL للمسودة المؤكَّدة (دائمة)']
 
   indexes {
     user_id
     status
+    expires_at [name: 'ai_extractions_expires_at_index']
   }
 }
 
