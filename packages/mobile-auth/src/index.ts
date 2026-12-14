@@ -19,6 +19,23 @@ export type {
   ProfileFormOutput,
   RegisterForm,
 } from './schemas';
+export {
+  createChannelAuthorizer,
+  createRealtimeLifecycle,
+  interopDefault,
+  reverbConnection,
+  startRealtimeClient,
+} from './realtime';
+export type {
+  EchoLike,
+  EchoOptions,
+  RealtimeClient,
+  RealtimeClientOptions,
+  RealtimeStatus,
+  RealtimeSubscription,
+  ReverbConnection,
+  ReverbEnv,
+} from './realtime';
 export { createSessionController } from './session';
 export type {
   SessionController,
