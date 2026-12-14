@@ -12,6 +12,7 @@ return [
     'rate_limited' => 'Too many requests. Please try again shortly.',
     'internal_error' => 'Something went wrong. Please try again later.',
     'ai_component_unavailable' => 'The assistant is unavailable right now. You can submit a manual report.',
+    'input_too_long' => 'The text is too long for the assistant. Shorten it or submit a manual report.',
     'invalid_credentials' => 'The email or password is incorrect.',
     'account_locked' => 'Too many failed sign-in attempts. Please try again later.',
     'account_deactivated' => 'This account is deactivated. Please contact the system administrator.',

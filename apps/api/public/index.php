@@ -1,5 +1,8 @@
 <?php
 
+// S8 T-START: the server deadline starts here, on the monotonic clock (docs/plans/S8.md §3.6).
+define('ISTIGABA_START_NS', hrtime(true));
+
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 

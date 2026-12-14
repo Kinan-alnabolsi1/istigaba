@@ -18,7 +18,12 @@ final class RedactionProcessor implements ProcessorInterface
         'password', 'passwd', 'secret', 'token', 'authorization', 'cookie', 'api_key', 'apikey',
         'internal_key', 'idempotency', 'phone', 'email', 'latitude', 'longitude', 'lat', 'lng', 'lon',
         'location', 'coordinates', 'reason', 'body', 'transcript', 'audio', 'input_text', 'full_name',
+        // S8: source text, proposed/confirmed descriptions and AI request/response bodies (H6).
+        'description', 'source_text',
     ];
+
+    /** Keys masked only when they are exactly this word (too common as a fragment, e.g. `context`). */
+    private const SENSITIVE_EXACT = ['text'];
 
     /** Bearer tokens and compact JWTs inside free text. */
     private const TEXT_PATTERNS = [
@@ -65,6 +70,9 @@ final class RedactionProcessor implements ProcessorInterface
     private static function isSensitive(string $key): bool
     {
         $normalized = strtolower(str_replace('-', '_', $key));
+        if (in_array($normalized, self::SENSITIVE_EXACT, true)) {
+            return true;
+        }
         $parts = explode('_', $normalized);
 
         foreach (self::SENSITIVE as $needle) {

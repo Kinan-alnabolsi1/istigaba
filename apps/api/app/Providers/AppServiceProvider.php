@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Support\RateLimiting\RateLimits;
+use App\Support\Time\MonotonicClock;
+use App\Support\Time\SystemMonotonicClock;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
@@ -12,6 +14,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(MonotonicClock::class, SystemMonotonicClock::class);
+
         // Telescope: local only (CLAUDE.md §11). It is a dev dependency and is not auto-discovered.
         if ($this->app->environment('local') && class_exists(TelescopePackageProvider::class)) {
             $this->app->register(TelescopePackageProvider::class);

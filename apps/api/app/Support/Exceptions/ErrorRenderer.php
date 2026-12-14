@@ -64,6 +64,9 @@ final class ErrorRenderer
         if ($errors !== null) {
             $body['errors'] = $errors;
         }
+        if ($e instanceof DomainException) {
+            $body += $e->extraBody();
+        }
 
         return new JsonResponse($body, $status, $headers);
     }

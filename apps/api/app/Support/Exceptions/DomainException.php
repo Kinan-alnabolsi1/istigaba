@@ -36,4 +36,14 @@ abstract class DomainException extends RuntimeException
     {
         return null;
     }
+
+    /**
+     * Extra contract fields after `request_id` (e.g. `fallback` on 503 `ai_component_unavailable`).
+     *
+     * @return array<string, string>
+     */
+    public function extraBody(): array
+    {
+        return [];
+    }
 }

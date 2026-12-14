@@ -28,6 +28,10 @@ return [
         'per_day' => (int) env('RATE_MANUAL_REPORT_PER_DAY', 30),
     ],
 
+    // FR-013/FR-014 AI drafts (text + voice share it), per user. Only requests whose AI call ran or may
+    // have run are counted (S8 §3.7, A-6).
+    'ai_draft' => ['per_hour' => (int) env('RATE_AI_DRAFT_PER_HOUR', 10)],
+
     // FR-037: identity reveal, per administrator (failed attempts count too).
     'identity_reveal' => ['per_hour' => (int) env('RATE_IDENTITY_REVEAL_PER_HOUR', 10)],
 

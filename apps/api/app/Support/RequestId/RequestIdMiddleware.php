@@ -2,6 +2,8 @@
 
 namespace App\Support\RequestId;
 
+use App\Support\Time\MonotonicClock;
+use App\Support\Time\RequestStart;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -20,7 +22,7 @@ final class RequestIdMiddleware
         $id = RequestId::resolve($request->headers->get(RequestId::HEADER));
         RequestId::set($id);
         $request->attributes->set(RequestId::CONTEXT_KEY, $id);
-        $request->attributes->set('istigaba.started_at', hrtime(true));
+        $request->attributes->set(RequestStart::ATTRIBUTE, app(MonotonicClock::class)->nowNs());
 
         /** @var Response $response */
         $response = $next($request);
@@ -31,8 +33,11 @@ final class RequestIdMiddleware
 
     public function terminate(Request $request, Response $response): void
     {
-        $started = $request->attributes->get('istigaba.started_at');
-        $durationMs = is_int($started) ? round((hrtime(true) - $started) / 1_000_000, 1) : null;
+        $started = $request->attributes->get(RequestStart::ATTRIBUTE);
+        $now = app(MonotonicClock::class)->nowNs();
+        $durationMs = is_int($started) ? round(($now - $started) / 1_000_000, 1) : null;
+        // S8 T-START: PHP bootstrap time before this middleware, null outside public/index.php.
+        $bootstrapMs = is_int($started) ? RequestStart::bootstrapMs(RequestStart::bootNs(), $started) : null;
         $route = $request->route();
 
         Log::info('http.request', [
@@ -41,6 +46,7 @@ final class RequestIdMiddleware
             'route' => $route instanceof Route ? $route->uri() : 'unmatched',
             'status' => $response->getStatusCode(),
             'duration_ms' => $durationMs,
+            'bootstrap_ms' => $bootstrapMs,
         ]);
     }
 }
