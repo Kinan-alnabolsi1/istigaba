@@ -1,6 +1,43 @@
 {
   "components": {
     "schemas": {
+      "ExtractResponse": {
+        "description": "Labels are null below the manifest thresholds (H5).\n\nNo description: Laravel builds it from the citizen's own text (A-4).",
+        "properties": {
+          "location_text": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Text"
+          },
+          "nlp_model_version": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Nlp Model Version",
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/SeverityLabel"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TypeLabel"
+          }
+        },
+        "required": [
+          "type",
+          "severity",
+          "location_text",
+          "nlp_model_version"
+        ],
+        "title": "ExtractResponse",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -14,6 +51,108 @@
         ],
         "title": "HealthResponse",
         "type": "object"
+      },
+      "IncidentSlug": {
+        "description": "The 12 FR-008 manual types (C1, feasibility §5.1). No SOS (D-25).",
+        "enum": [
+          "fire",
+          "gas_leak",
+          "collapse",
+          "flood",
+          "traffic_accident",
+          "theft",
+          "suspicious_activity",
+          "harassment",
+          "blackmail",
+          "missing_person",
+          "medical_emergency",
+          "health_hazard"
+        ],
+        "title": "IncidentSlug",
+        "type": "string"
+      },
+      "Severity": {
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "critical"
+        ],
+        "title": "Severity",
+        "type": "string"
+      },
+      "SeverityLabel": {
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Severity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "confidence"
+        ],
+        "title": "SeverityLabel",
+        "type": "object"
+      },
+      "TranscribeResponse": {
+        "description": "The raw transcript (T2) and the STT version only. Never stored or logged by this service.",
+        "properties": {
+          "stt_model_version": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Stt Model Version",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "stt_model_version"
+        ],
+        "title": "TranscribeResponse",
+        "type": "object"
+      },
+      "TypeLabel": {
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentSlug"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "confidence"
+        ],
+        "title": "TypeLabel",
+        "type": "object"
       }
     }
   },
@@ -23,6 +162,84 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/extract": {
+      "post": {
+        "description": "Body `{text}` only. 422 `input_too_long` is decided before any inference (L-3).",
+        "operationId": "extract_extract_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Internal-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "Only the text. Any other field (an identifier, a report id) is rejected (H3, NFR-014).",
+                "properties": {
+                  "text": {
+                    "minLength": 1,
+                    "title": "Text",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "title": "ExtractRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "malformed_request"
+          },
+          "401": {
+            "description": "unauthenticated"
+          },
+          "413": {
+            "description": "payload_too_large"
+          },
+          "422": {
+            "description": "input_too_long or no_speech"
+          },
+          "503": {
+            "description": "ai_disabled, model_not_loaded, busy or inference_failed"
+          }
+        },
+        "summary": "Extract",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "description": "Liveness only: no version, model or configuration details. No X-Internal-Key required.",
@@ -42,6 +259,81 @@
         "summary": "Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/transcribe": {
+      "post": {
+        "description": "Multipart with exactly one part, `audio`. Never retried by Laravel.",
+        "operationId": "transcribe_transcribe_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Internal-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "audio": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "audio"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscribeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "malformed_request"
+          },
+          "401": {
+            "description": "unauthenticated"
+          },
+          "413": {
+            "description": "payload_too_large"
+          },
+          "422": {
+            "description": "input_too_long or no_speech"
+          },
+          "503": {
+            "description": "ai_disabled, model_not_loaded, busy or inference_failed"
+          }
+        },
+        "summary": "Transcribe",
+        "tags": [
+          "ai"
         ]
       }
     }

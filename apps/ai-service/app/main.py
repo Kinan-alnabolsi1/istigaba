@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 from fastapi import APIRouter, FastAPI
 
-from app.api.routes import health
+from app.api.routes import extract, health, transcribe
 from app.core.logging import configure_logging
 from app.core.request_id import RequestIdMiddleware
 
@@ -34,4 +34,9 @@ def create_app(protected_routers: Sequence[APIRouter] = ()) -> FastAPI:
     return application
 
 
-app = create_app()
+def default_routers() -> list[APIRouter]:
+    """The protected S8 routes (/transcribe, /extract); both answer 503 until their gate is on."""
+    return [transcribe.router, extract.router]
+
+
+app = create_app(protected_routers=default_routers())
