@@ -6,12 +6,15 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Screen } from '../../../components/Screen';
 import { auth } from '../../../lib/api';
+import { useRealtime } from '../../../lib/realtime';
 
 export function AuthGate({ onReady }: { onReady: () => void }) {
   const { t } = useTranslation();
   const tokens = useTokens();
   const retry = auth.useBootstrap();
   const status = auth.useSession((s) => s.status);
+  // S6 P5 + S7 P7: live missions and notifications while signed in and in the foreground.
+  useRealtime();
 
   useEffect(() => {
     if (status !== 'booting') onReady();

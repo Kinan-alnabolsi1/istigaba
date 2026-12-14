@@ -10,7 +10,7 @@ View assigned missions (`assignment.view_own`), update mission status assigned �
 - **Anonymous reports: no reporter identity anywhere in UI, notifications or cached state** (H1). A response containing identity fields is a contract bug: stop and report.
 - Mission status changes go through the API and handle 409 (e.g. mission cancelled by reassignment D-01 or early close D-03): refresh and show a localized message.
 - Location: foreground only, every 30–60 s while **on duty** (availability ≠ offline) and on each status update. No background tracking.
-- Realtime on `private-field-unit.{id}` only. Do not subscribe to `private-report-chat.{id}` and do not build chat UI.
+- Realtime on `private-field-unit.{id}` (mission events) and the rep's own `private-user.{id}` (personal notifications; S6 owner Q3, Track A N-G7). Do not subscribe to `private-report-chat.{id}` or `private-operations`, and do not build chat UI.
 - Theme: `system | light | dark` via NativeWind color scheme + Zustand; persist only theme/language in `AsyncStorage` (tokens only in `expo-secure-store`; never tokens/report data/identity in AsyncStorage). Logical properties (`ms-*`, `ps-*`, `text-start`) alongside `I18nManager`. Severity/status never color-only; light/dark MapLibre style URLs.
 - Tokens in `expo-secure-store`. Arabic RTL default + English; strings from `packages/i18n`.
 - Tests name FR/NFR IDs (FR-026, 031..033, 039, …).

@@ -13,6 +13,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, View } from 'react-native';
 import { AppBar } from '../../../components/AppBar';
+import { LiveIndicator } from '../../../components/LiveIndicator';
 import { auth } from '../../../lib/api';
 import { useMessageText } from '../../../lib/messages';
 import { MissionCard } from '../components/MissionCard';
@@ -133,7 +134,11 @@ export function MissionsScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <AppBar title={unit?.name ?? t('mobile:missions.title')} overline={unit?.unit_type} />
+      <AppBar
+        title={unit?.name ?? t('mobile:missions.title')}
+        overline={unit?.unit_type}
+        action={<LiveIndicator tone="header" />}
+      />
       <FlatList
         testID="missions-list"
         data={items}
