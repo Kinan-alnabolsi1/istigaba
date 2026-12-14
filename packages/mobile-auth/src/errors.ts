@@ -58,6 +58,7 @@ const FIELD_FOR_CODE = {
   anonymous_sos_not_allowed: null,
   sos_type_not_allowed: null,
   report_type_required: null,
+  input_too_long: null,
   report_closed: null,
   report_not_anonymous: null,
   protected_report_type: null,

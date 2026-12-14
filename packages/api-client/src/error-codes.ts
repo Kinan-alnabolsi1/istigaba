@@ -26,6 +26,7 @@ export const CONTRACT_ERROR_CODES = [
   'anonymous_sos_not_allowed',
   'sos_type_not_allowed',
   'report_type_required',
+  'input_too_long',
   'report_closed',
   'report_already_closed',
   'report_not_anonymous',

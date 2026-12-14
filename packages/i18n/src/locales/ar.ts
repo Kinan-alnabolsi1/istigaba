@@ -48,6 +48,7 @@ export const ar = {
     anonymous_sos_not_allowed: 'لا يمكن إرسال بلاغ SOS بهوية مخفية.',
     sos_type_not_allowed: 'لا يمكن اختيار نوع SOS في البلاغ اليدوي.',
     report_type_required: 'يرجى اختيار نوع البلاغ.',
+    input_too_long: 'النص أطول من أن يعالجه المساعد. اختصره أو قدّم بلاغاً يدوياً.',
     report_closed: 'هذا البلاغ مغلق، ولا يمكن إرسال رسائل جديدة.',
     report_not_anonymous: 'هذا البلاغ ليس بهوية مخفية.',
     protected_report_type:

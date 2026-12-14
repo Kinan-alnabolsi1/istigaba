@@ -910,6 +910,19 @@ export interface paths {
          * [FR-014, FR-015, FR-018] Submit a voice message for transcription and AI extraction
          * @description Pipeline executed inside one request: speech-to-text component -> **audio deleted immediately after transcription (also on failure)** -> AI extraction -> draft with `input_mode = voice` and `input_text` = transcript. There is no endpoint to fetch audio and no audio reference is stored or returned. Transcription failure returns 503 `ai_component_unavailable` (`fallback = manual_report`). Expected to complete within 2 minutes end to end (NFR-003).
          *
+         *     **Errors, limits and timing (S8)**
+         *     - Low confidence: `extracted_type` and/or `extracted_severity` are `null`. That is the only low-confidence signal; no confidence score or model information is returned by any operation.
+         *     - 503 `ai_component_unavailable` with `fallback: manual_report`: the assistant is not activated, the AI component is unavailable or busy, inference failed or produced an unusable answer, or the server's time budget ran out. No draft is stored; switch to the manual report. **Until the assistant is activated, every create request returns this 503 quickly.**
+         *     - 500 `internal_error`: a server fault after the AI answered; no draft is shown to the client. Retrying creates a new draft (this operation has no idempotency key); a draft the client never saw is never exposed and expires after 7 days.
+         *     - Quota: text and voice drafts share the 10 per hour per user limit (429 `rate_limited`). Only requests in which AI processing ran or may have run count. Requests rejected before any AI call (400, 413, 422, a 503 before the call) and the 429 itself don't.
+         *     - The draft expires 168 hours (7 days) after its creation, its last successful edit or its first cancellation, and returns 404 from that moment (see `getAiDraft`).
+         *     - Audio: m4a, mp3 or wav, at most 5 MiB and at most 60 seconds of playable audio (measured without rounding, D-24); otherwise 422 `validation_failed` with `errors.audio`. A file that can't be checked in time is not called invalid: that case is a 503 with the fallback.
+         *     - Request body over 6 MiB (6291456 bytes): 413 `payload_too_large`. A 413 sent by a proxy may have a non-JSON body; treat any 413 as "file too large".
+         *     - A transcription that fails, contains no speech or is unusable is a 503 with the fallback, never a 422; the audio is deleted on every path.
+         *     - `input_text` of the draft is the transcript after safe cleanup only (trimmed, whitespace collapsed, control and zero-width characters removed). `extracted_description` starts equal to it.
+         *     - Multipart `is_anonymous` accepts `true`, `false`, `1`, `0`, `"true"` and `"false"`.
+         *     - Timing: server deadline 60 s; client timeout 90 s. A client-side timeout is a failure; any draft the server may still have created is never shown and expires.
+         *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: Citizen.
@@ -935,6 +948,17 @@ export interface paths {
          * [FR-013, FR-015] Submit a text description for AI extraction
          * @description Creates an `ai_extractions` DRAFT (`input_mode = text`, status `pending_review`) after the AI component extracts type, severity, location description and description. **No report is created.** The AI component receives the text only - never `user_id` or any identity (FR-018, NFR-014). If the AI component fails, 503 `ai_component_unavailable` with `fallback = manual_report` is returned and no draft is stored (D-17).
          *
+         *     **Errors, limits and timing (S8)**
+         *     - Low confidence: `extracted_type` and/or `extracted_severity` are `null`. That is the only low-confidence signal; no confidence score or model information is returned by any operation.
+         *     - 503 `ai_component_unavailable` with `fallback: manual_report`: the assistant is not activated, the AI component is unavailable or busy, inference failed or produced an unusable answer, or the server's time budget ran out. No draft is stored; switch to the manual report. **Until the assistant is activated, every create request returns this 503 quickly.**
+         *     - 500 `internal_error`: a server fault after the AI answered; no draft is shown to the client. Retrying creates a new draft (this operation has no idempotency key); a draft the client never saw is never exposed and expires after 7 days.
+         *     - Quota: text and voice drafts share the 10 per hour per user limit (429 `rate_limited`). Only requests in which AI processing ran or may have run count. Requests rejected before any AI call (400, 413, 422, a 503 before the call) and the 429 itself don't.
+         *     - The draft expires 168 hours (7 days) after its creation, its last successful edit or its first cancellation, and returns 404 from that moment (see `getAiDraft`).
+         *     - Request body over 32 KiB (32768 bytes): 413 `payload_too_large`. The text is never truncated; keep it in the composer.
+         *     - Text the assistant can't process in full: 422 `input_too_long` with `errors.input_text`, checked before any AI processing and not counted in the quota. There is no published character limit (`input_text` has no `maxLength`).
+         *     - `input_text` is stored exactly as sent (after safe cleanup of control and zero-width characters and whitespace); `extracted_description` starts equal to it and is never changed automatically.
+         *     - Timing: server deadline 15 s; client timeout 30 s.
+         *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: Citizen.
@@ -956,7 +980,9 @@ export interface paths {
         };
         /**
          * [FR-016] Get an AI draft
-         * @description **Authorization**
+         * @description Returns the caller's draft. 404 when the draft doesn't exist, belongs to someone else, has expired or was purged. A draft that isn't confirmed expires 168 hours (7 days) after its creation, its last successful edit or its first cancellation, and is 404 from that moment even before it is physically deleted; show "draft expired". A confirmed draft never expires.
+         *
+         *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: Citizen.
          *     - Ownership: Draft must belong to the caller; otherwise 404.
@@ -971,6 +997,13 @@ export interface paths {
         /**
          * [FR-016, FR-009] Edit the extracted data before confirmation
          * @description Allowed while status is `pending_review` or `edited`; sets status `edited`. The citizen also chooses `is_anonymous` here; the value is copied to the report on confirmation. Confirmed or cancelled drafts return 409. `extracted_type_id` must not be the SOS type (422, D-25).
+         *
+         *     **Limits and errors (S8)**
+         *     - `extracted_description` is the proposed description: at most 4000 characters (Unicode code points, the manual-report rule); longer is 422 `validation_failed` with `errors.extracted_description` and the stored draft is unchanged. Nothing is ever truncated.
+         *     - `input_text` can't be changed: sending it is 422 (`additionalProperties: false`).
+         *     - Request body over 32 KiB (32768 bytes): 413 `payload_too_large`.
+         *     - 409 `invalid_state_transition` for a confirmed or cancelled draft. 404 for a missing, foreign, expired or purged draft.
+         *     - A successful edit (200) moves the expiry to 168 hours from now; a failed edit doesn't.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -993,6 +1026,8 @@ export interface paths {
         /**
          * [FR-016] Cancel a draft
          * @description Sets status `cancelled`. Only `pending_review` and `edited` drafts can be cancelled; a confirmed draft returns 409. Cancelling an already cancelled draft returns 200.
+         *
+         *     The first cancellation moves the expiry to 168 hours from now; a repeated cancellation changes nothing. 409 `invalid_state_transition` for a confirmed draft; 404 for a missing, foreign, expired or purged draft.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1019,6 +1054,15 @@ export interface paths {
         /**
          * [FR-017, FR-009] Explicitly confirm a draft and create the report
          * @description The only way an AI-assisted report is created. In ONE transaction (row lock on the draft): create `reports` (`source = ai_bot`, status `received`, `is_anonymous` copied from the draft), insert the first `report_timeline` row, set `ai_extractions.report_id`, `status = confirmed`, `confirmed_at`. **Idempotent**: confirming an already confirmed draft returns 200 with the same report and creates nothing. Requires an extracted type (422 `report_type_required` otherwise).
+         *
+         *     **Confirmation and limits (S8)**
+         *     - The report's description is the draft's `extracted_description` at this moment (the confirmed description). It is shared with the operations room and the assigned field unit; the review screen must say so next to the Confirm button, before confirmation. Editing is optional.
+         *     - A stored `extracted_description` longer than 4000 characters is 422 `validation_failed` with `errors.extracted_description`; nothing is created. Shorten it with `updateAiDraft` first.
+         *     - The SOS type is re-checked and refused (422, D-25).
+         *     - The body may be `{}` or empty; `location` (device location) is the report's only map point. Text locations are never geocoded.
+         *     - Request body over 32 KiB (32768 bytes): 413 `payload_too_large`.
+         *     - 404 for a missing, foreign, expired or purged draft (expiry is checked after the row lock). 409 `invalid_state_transition` for a cancelled draft.
+         *     - Quota: shares the manual-report limit (10 per hour and 30 per day per user); a replay of an already confirmed draft isn't counted. A confirmed draft never expires.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -2331,6 +2375,7 @@ export interface components {
             extracted_type_id?: number;
             extracted_severity?: components["schemas"]["SeverityLevel"];
             extracted_location_text?: string;
+            /** @description Proposed description, at most 4000 characters (Unicode code points). Never truncated. */
             extracted_description?: string;
             is_anonymous?: boolean;
         };
@@ -2343,11 +2388,13 @@ export interface components {
             /** Format: uuid */
             id: string;
             input_mode: components["schemas"]["InputMode"];
-            /** @description Typed text or, for voice input, the transcript. */
+            /** @description Source text: the typed text, or the safely cleaned transcript for voice. Visible only to its author; never sent to operators or field units. */
             input_text?: string;
             extracted_type?: components["schemas"]["ReportTypeRef"] | null;
             extracted_severity?: components["schemas"]["SeverityLevel"] | null;
+            /** @description Location description as text only; never converted to a map point. */
             extracted_location_text?: string | null;
+            /** @description Proposed description, editable; starts equal to the source text and becomes the confirmed description on confirmation. */
             extracted_description?: string | null;
             is_anonymous: boolean;
             status: components["schemas"]["ExtractionStatus"];
@@ -2417,12 +2464,13 @@ export interface components {
             changed_by?: components["schemas"]["StaffRef"] | null;
             note?: string | null;
         };
-        /** @description AI-extracted data shown to operators (FR-023). The original input text and audio are not exposed because free text may self-identify an anonymous reporter (D-22). */
+        /** @description AI-extracted data shown to operators (FR-023). The original input text and audio are not exposed because free text may self-identify an anonymous reporter (D-22). No confidence, model or transcription information is included. */
         OperationsAiExtraction: {
             input_mode?: components["schemas"]["InputMode"];
             extracted_type?: components["schemas"]["ReportTypeRef"] | null;
             extracted_severity?: components["schemas"]["SeverityLevel"] | null;
             extracted_location_text?: string | null;
+            /** @description The confirmed description the citizen reviewed (equal to the report description); never the source text before review, a raw transcript or audio. */
             extracted_description?: string | null;
         };
         AssignmentRef: {
@@ -2881,6 +2929,90 @@ export interface components {
                  * @example {
                  *       "code": "payload_too_large",
                  *       "message": "The report upload exceeds the allowed request size.",
+                 *       "request_id": "req_01"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description 413 - Voice draft multipart body exceeds 6291456 bytes (6 MiB). A proxy may answer with a non-JSON body; treat any 413 as "file too large". */
+        AiDraftAudioTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "code": "payload_too_large",
+                 *       "message": "The recording exceeds the allowed request size.",
+                 *       "request_id": "req_01"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description 413 - AI draft JSON body (text create, edit or confirm) exceeds 32768 bytes (32 KiB). The text is never truncated. */
+        AiDraftTextBodyTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "code": "payload_too_large",
+                 *       "message": "The request exceeds the allowed request size.",
+                 *       "request_id": "req_01"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description 422 - The recording is not m4a, mp3 or wav, is over 5 MiB, or is over 60 seconds (D-24). */
+        AiDraftAudioValidationFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ValidationError"];
+            };
+        };
+        /** @description 422 - `input_text` is missing or empty (`validation_failed`), or too long for the assistant to process in full (`input_too_long`, checked before any AI processing, not counted in the quota). */
+        AiDraftTextValidationFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ValidationError"];
+            };
+        };
+        /** @description 422 - Invalid draft edit. The stored draft is unchanged. */
+        AiDraftUpdateValidationFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ValidationError"];
+            };
+        };
+        /** @description 422 - The draft can't be confirmed as it is; nothing is created. `report_type_required` has no `errors` map; `validation_failed` has one. */
+        AiDraftConfirmValidationFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ValidationError"] | components["schemas"]["Error"];
+            };
+        };
+        /** @description 409 - The draft's status doesn't allow this action (confirmed or cancelled). */
+        AiDraftConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "code": "invalid_state_transition",
+                 *       "message": "This draft can no longer be changed.",
                  *       "request_id": "req_01"
                  *     }
                  */
@@ -4197,7 +4329,8 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["ValidationFailed"];
+            413: components["responses"]["AiDraftAudioTooLarge"];
+            422: components["responses"]["AiDraftAudioValidationFailed"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
@@ -4228,7 +4361,8 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["ValidationFailed"];
+            413: components["responses"]["AiDraftTextBodyTooLarge"];
+            422: components["responses"]["AiDraftTextValidationFailed"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
@@ -4288,8 +4422,9 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationFailed"];
+            409: components["responses"]["AiDraftConflict"];
+            413: components["responses"]["AiDraftTextBodyTooLarge"];
+            422: components["responses"]["AiDraftUpdateValidationFailed"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -4316,7 +4451,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
+            409: components["responses"]["AiDraftConflict"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -4357,8 +4492,9 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationFailed"];
+            409: components["responses"]["AiDraftConflict"];
+            413: components["responses"]["AiDraftTextBodyTooLarge"];
+            422: components["responses"]["AiDraftConfirmValidationFailed"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };

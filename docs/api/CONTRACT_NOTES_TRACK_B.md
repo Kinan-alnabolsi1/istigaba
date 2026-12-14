@@ -93,7 +93,7 @@ The contract types `Error.code` as a free string, so `packages/api-client/src/er
 | `validation_failed` | 422 | openapi | yes |
 | `rate_limited` | 429 | openapi | yes |
 | `internal_error` | 500 | openapi | yes |
-| `ai_component_unavailable` | 503 | openapi | no (S8) |
+| `ai_component_unavailable` | 503 | openapi | no (S8 A4/A5; documented in S8 A1) |
 | `invalid_credentials` | 401 | openapi | yes (S1) |
 | `account_deactivated` | 403 | openapi | yes (S1) |
 | `account_locked` | 429 | openapi | yes (S1) |
@@ -102,7 +102,8 @@ The contract types `Error.code` as a free string, so `packages/api-client/src/er
 | `location_consent_required` | 409 | openapi | yes (S1) |
 | `anonymous_sos_not_allowed` | 422 | openapi | yes (S5) |
 | `sos_type_not_allowed` | 422 | openapi | no (S3) |
-| `report_type_required` | 422 | openapi | no (S8) |
+| `report_type_required` | 422 | openapi | no (S8 A6) |
+| `input_too_long` | 422 | openapi (S8 A1) | no (S8 A5) |
 | `report_closed` | 409 | openapi | no (S9) |
 | `report_not_anonymous` | 409 | openapi | no (S4) |
 | `protected_report_type` | 409 | openapi | yes (S2 B-1) |
@@ -604,3 +605,34 @@ time zone. ar/en and light/dark checked. Jest tests named FR-031 cover the two l
   Use the 8002 API for uploads: a plain `php -S` without `upload_tmp_dir` rejects every file with 422
   `attachment`.
 - Realtime: `php artisan reverb:start` and `php artisan queue:work --queue=broadcasts,notifications,alerts,default`.
+
+## S8 — Contract Notes for Track B (2026-12-14)
+
+AI drafts: the contract changes of S8 A1 (plan `docs/plans/S8.md` §3.3, §3.4). **The backend doesn't implement the AI endpoints yet** (S8a A5/A6); until the assistant is activated after S8b, every create request answers **503 `ai_component_unavailable` with `fallback: manual_report`**. Your Prism tests see the new examples now.
+
+| Operation | Contract | Backend | Tested |
+|---|---|---|---|
+| `createAiDraftFromText`, `createAiDraftFromAudio`, `getAiDraft`, `updateAiDraft`, `cancelAiDraft`, `confirmAiDraft` | yes (updated S8 A1) | no (S8 A5/A6) | no |
+
+**Contract changes (`packages/api-types` regenerated in the same commit):**
+- **S8-G1:** named examples on all six operations: text and voice drafts, low confidence (type and severity `null`), edited, cancelled, confirmed 201 and replay 200, 409, 422 `report_type_required`, 422 SOS type, 422 audio, 422 `input_too_long`, 413, 503 with fallback.
+- **New error code `input_too_long` (422, text create only):** `errors.input_text`; the text was rejected before any AI processing and doesn't count in the quota. Keep the text in the composer and offer the manual report. There is no published character limit (`input_text` has no `maxLength`, Q12 Blocked). Added to `API_ERROR_CODES` and to both locales in `packages/i18n`. **One line in your file `packages/mobile-auth/src/errors.ts`** (`input_too_long: null,` in `FIELD_FOR_CODE`, mapped like the other form-level codes) was added by Track A in the same commit, with the owner's approval, only so the exhaustive map keeps `tsc` green on `main`. Nothing else of yours changed. **That `null` is a placeholder, not the final mapping:** `input_too_long` is returned only by `createAiDraftFromText` (422, `errors.input_text`). Map it to the `input_text` field and show its message (`errors:input_too_long`) in the composer, keeping the full text there; never truncate it.
+- **413 `payload_too_large`** on text create, update and confirm (JSON body over 32 KiB) and on audio create (body over 6 MiB). A proxy 413 may have a non-JSON body: treat **any** 413 as "too large" (S8-G2).
+- **`UpdateAiDraftRequest.extracted_description` gets `maxLength: 4000`** (code points, the manual-report rule). Confirm returns 422 `errors.extracted_description` when the stored description is longer; nothing is created. Nothing is ever truncated: show the full text with the limit.
+- Descriptions only (no schema change): `input_text` = source text (typed text or cleaned transcript), visible only to its author; `extracted_description` = proposed description, editable, becomes the confirmed description; `OperationsAiExtraction.extracted_description` = the confirmed description. `extracted_location_text` is text only, never a map point.
+- **`ApiError.fallback`** (S8 A9, `packages/api-client`, already on `main` locally): `'manual_report' | undefined`, read from the error body; values outside the contract enum are ignored. You can replace the status/code check in `features/ai-draft/errors.ts` with it when convenient (S8-G6).
+
+**Behaviour you can rely on (from the contract descriptions):**
+- **S8-G3:** 409 is `invalid_state_transition` (confirmed or cancelled draft).
+- **S8-G4:** `null` type or severity is the only low-confidence signal; no confidence or model information anywhere.
+- **S8-G5:** client timeouts text 30 s, audio 90 s, confirm 15 s; server deadlines 15 s and 60 s. A client timeout is a failure; a draft the server may have created is never shown and expires.
+- **S8-G7:** multipart `is_anonymous` accepts `true`, `false`, `1`, `0`, `"true"`, `"false"`.
+- **S8-G8:** a draft expires 168 h after its creation, last successful edit or first cancellation; from then on get, update, cancel and confirm return 404 even before the row is deleted. Show "draft expired". A confirmed draft never expires.
+- **S8-G9:** confirm accepts `{}` or an empty body (`location` optional, the report's only map point).
+- **Review screen (PC-1, P1):** show, next to the Confirm button and **before** confirmation, that the confirmed description will be shared with the operations room and the assigned field unit. Editing is optional; the text is never changed automatically. This is checked on your screen before activation.
+- Quota: text and voice drafts share 10 per hour; only requests where AI processing ran or may have run count. Confirm shares the manual-report limit (10 per hour, 30 per day); a replay isn't counted.
+
+**Action needed on your side:**
+- Pull, run `/sync-track-a`, re-run your Prism tests (`ai-drafts.prism.test.ts`, `ai-flow.prism.test.tsx`).
+- **Required:** replace the placeholder `input_too_long: null` with a mapping to the `input_text` field, and show the message in the composer without truncating the text.
+- Optional: use `ApiError.fallback`.

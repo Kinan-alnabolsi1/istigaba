@@ -51,6 +51,7 @@ export const en = {
     anonymous_sos_not_allowed: 'An SOS report cannot be sent anonymously.',
     sos_type_not_allowed: 'The SOS type cannot be chosen for a manual report.',
     report_type_required: 'Please choose a report type.',
+    input_too_long: 'The text is too long for the assistant. Shorten it or submit a manual report.',
     report_closed: 'This report is closed. New messages cannot be sent.',
     report_not_anonymous: 'This report is not anonymous.',
     protected_report_type:
