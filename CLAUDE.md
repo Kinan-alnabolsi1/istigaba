@@ -24,7 +24,7 @@ Never edit `srs.md`, `erd_v1.1.dbml` or `openapi.yaml` without explicit approval
 
 ```
 apps/api              Laravel 13 (PHP 8.3+) modular monolith        → apps/api/CLAUDE.md
-apps/ai-service       Python FastAPI: faster-whisper STT + AraBERT  → apps/ai-service/CLAUDE.md
+apps/ai-service       Python FastAPI: STT (faster-whisper) + fine-tuned Arabic encoder (S8)  → apps/ai-service/CLAUDE.md
 apps/web-ops          Dispatcher dashboard (React + Vite SPA)       → apps/web-ops/CLAUDE.md
 apps/web-admin        Admin console (React + Vite SPA)              → apps/web-admin/CLAUDE.md
 apps/mobile-citizen   Expo app for citizens                         → apps/mobile-citizen/CLAUDE.md
