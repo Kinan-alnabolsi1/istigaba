@@ -188,7 +188,8 @@ describe('FR-026 assign a report to a field unit (design p06)', () => {
         ar.web.ops.actions.assignedNotice.replace('{{unit}}', 'شرطة باب توما 4'),
       ),
     ).toBeInTheDocument();
-  });
+    // Full App render with real user events: 2.7–4.8 s on CI runners (5.05 s once), well under 1 s locally.
+  }, 15_000);
 
   it('FR-026 the unit type filter can show every unit', async () => {
     signedInAt(`/reports/${ID}`);
