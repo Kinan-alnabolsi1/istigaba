@@ -55,6 +55,17 @@ return [
         'health_hazard' => ['المخاطر الصحية', 'خطر صحي'],
     ],
 
+    // R-PURGE / R-MON (S8 §3.10, approved with the rev. 10 proposals).
+    'purge' => [
+        'batch_size' => (int) env('AI_PURGE_BATCH_SIZE', 1000),
+        'run_budget_seconds' => 600,
+        // Bounds one batch, so a run ends within the budget plus one batch.
+        'batch_statement_timeout_ms' => (int) env('AI_PURGE_BATCH_TIMEOUT_MS', 60000),
+        'warning_minutes' => 45,
+        'critical_minutes' => 75,
+        'breach_minutes' => 120,
+    ],
+
     // Draft retention clock (R-CLOCK option C): expires_at = DB now() + retention_hours.
     'retention_hours' => 168,
 
