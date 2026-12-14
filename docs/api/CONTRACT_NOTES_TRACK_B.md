@@ -8,6 +8,20 @@ file after every pull (see `docs/engineering/TRACK_SYNC.md`).
 `openapi.yaml` stays the contract. This file only says what is **implemented** and what mobile has to know.
 If the two disagree, the contract wins. Report the gap to Track A and do not code around it.
 
+## Track B — open actions, in order (updated 2026-12-14)
+
+One list for everything Track B still has to do or check. Details are in the section named on each line.
+
+1. **Pull:** `git pull --rebase origin main`.
+2. **Sync:** run `/sync-track-a` (reads this file and the changed shared packages).
+3. **Migrate (only if you run the API locally):** `cd apps/api && php artisan migrate`. It applies `2026_12_14_000001_add_s8_columns_to_ai_extractions` (additive only). The API test suite migrates its own test database. Mobile apps running against Prism need nothing (§S8, "Database migration").
+4. **Required — `input_too_long`:** in `packages/mobile-auth/src/errors.ts`, replace the placeholder `input_too_long: null` with a mapping to the `input_text` field, and show the message `errors:input_too_long` in the AI text composer, keeping the full text there; never truncate it. Returned only by `createAiDraftFromText` (422, `errors.input_text`) (§S8).
+5. **Check only — S2 error codes:** `cannot_modify_self` and `report_type_taken` must be in `FIELD_FOR_CODE` (`null` is fine; admin-only codes, no screen needed). Already present on `main` (§S2 A0).
+6. **Check only — S2 password maximum:** `.max(PASSWORD_MAX_LENGTH)` (128) with `validation:passwordMax` on register and change password, and **no** maximum on login. Already present in `packages/mobile-auth/src/schemas.ts` on `main` (§S2 A0).
+7. **Re-run the Prism tests** for AI drafts: `pnpm mock:api`, then `PRISM_URL=http://127.0.0.1:4010 pnpm --filter mobile-citizen test ai-drafts.prism` and `ai-flow.prism` (§S8).
+8. **Still open from S7:** TB-S7-1 (field realtime), TB-S7-2 (`GET /field/unit`), TB-S7-3 (History tab with `active=false`) (§S7 close-out).
+9. **Optional:** use `ApiError.fallback` instead of the status/code check in `features/ai-draft/errors.ts` (§S8).
+
 ## Status legend
 
 Every operation in a slice table carries four separate facts:
