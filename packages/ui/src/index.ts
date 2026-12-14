@@ -11,6 +11,8 @@ export { TextField } from './primitives/TextField';
 export type { TextFieldProps } from './primitives/TextField';
 export { Avatar } from './primitives/Avatar';
 export { Badge } from './primitives/Badge';
+export { LiveIndicator } from './primitives/LiveIndicator';
+export type { LiveIndicatorStatus } from './primitives/LiveIndicator';
 export { Logo } from './primitives/Logo';
 export { SegmentedControl } from './primitives/SegmentedControl';
 export type { SegmentOption } from './primitives/SegmentedControl';
