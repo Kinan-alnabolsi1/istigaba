@@ -964,3 +964,17 @@ Setup: native debug build of `apps/mobile-field` (owner approved generating the 
 **Environment note:** the shared dev API on :8000 (started without `-d upload_tmp_dir`) rejects every upload with "unable to create a temporary file" (422 `attachment`). Not an app or API bug; the `.claude/launch.json` entry "api (dev DB, uploads, 8002)" starts a correctly configured instance.
 
 **S7 status:** Track A scope (API, contract, Web Ops, integration) done and verified. S7 is **not closed** while the Field app gaps 1–3 (Track B) remain and realtime is unverified on the device. Dev test records are kept (#A36B5B68 now `mission_completed` with one field action and photo; unit 2 `available`). S8 not started.
+
+## S8 — plan approvals and S8a steps A9, A1, A2 (2026-12-14)
+
+Plan: `docs/plans/S8.md` rev. 11 (technical content frozen at rev. 10; owner approvals in §7 and §5.1, dated log in §10). Feasibility study rev. 9. Track A only.
+
+**Done (local commits on `main`, not pushed):**
+- `be817aa` docs: S8 plan rev. 11 and feasibility study rev. 9.
+- `635428e` **A9** `ApiError.fallback` in `packages/api-client` (`'manual_report' | undefined`; unknown values ignored). Tests first; JS gates green.
+- `9e2459f` **A1** contract: 413 on the four AI draft writes (6 MiB audio, 32 KiB JSON), new 422 `input_too_long` (text create), `extracted_description` maxLength 4000, named examples on all six operations, error/expiry/timing/quota/terminology descriptions; `packages/api-types` regenerated; `input_too_long` in the error-code catalog and both locales; S8 Contract Notes for Track B. One Track B line (`packages/mobile-auth/src/errors.ts`, placeholder `input_too_long: null`) added with the owner's approval so `tsc` stays green; Track B owns the final `input_text` mapping. Redocly lint clean, drift test green, Pest 952/952, Track B Prism tests 27/27 against the new examples.
+- `cb3e539` **A2** additive migration `2026_12_14_000001_add_s8_columns_to_ai_extractions` (`stt_model_version`, `nlp_model_version`, `expires_at` + index; backfill on non-confirmed rows); DBML and `erd-explanation.md` updated; migration test (up, down, backfill); "Database migration" item in the Track B notes. Pint, Larastan, Pest 955/955, `migrate:fresh` on the test DB and schema drift clean.
+
+**Next:** owner approves the push; then tell Track B to pull, run `/sync-track-a` and `php artisan migrate` (A9 and A1 notes included). Remaining S8a steps with all gates approved: A0 (CLAUDE.md fixes only), A3, A4; then A5 → A6 (H1 sign-off as its exit criterion) → A7; A8 waits for G-METRICS / G-TESTPLAN.
+
+**Blockers / open:** S8b items unchanged (people, rubric, data, gold, licenses). The local dev database still needs `php artisan migrate` (only the test DB was migrated). CI not yet run for these commits.
