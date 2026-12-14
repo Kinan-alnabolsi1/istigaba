@@ -39,6 +39,22 @@ return [
         'json' => 32 * 1024,
     ],
 
+    // C1: ai-service slug → seeded FR-008 type (category, name). Unknown or renamed → null; never SOS.
+    'type_slugs' => [
+        'fire' => ['الطوارئ المدنية', 'حريق'],
+        'gas_leak' => ['الطوارئ المدنية', 'تسرب غاز'],
+        'collapse' => ['الطوارئ المدنية', 'انهيار'],
+        'flood' => ['الطوارئ المدنية', 'فيضان'],
+        'traffic_accident' => ['الحوادث المرورية', 'حادث مروري'],
+        'theft' => ['البلاغات الأمنية', 'سرقة'],
+        'suspicious_activity' => ['البلاغات الأمنية', 'نشاط مشبوه'],
+        'harassment' => ['البلاغات الأمنية', 'تحرش'],
+        'blackmail' => ['البلاغات الأمنية', 'ابتزاز'],
+        'missing_person' => ['البلاغات الأمنية', 'مفقود'],
+        'medical_emergency' => ['المخاطر الصحية', 'حالة صحية طارئة'],
+        'health_hazard' => ['المخاطر الصحية', 'خطر صحي'],
+    ],
+
     // Draft retention clock (R-CLOCK option C): expires_at = DB now() + retention_hours.
     'retention_hours' => 168,
 
