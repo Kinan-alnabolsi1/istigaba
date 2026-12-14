@@ -431,3 +431,63 @@ The owner approved the plan and answered every question. Each answer is final fo
 - `git pull --rebase origin main` at the start and before every push. No force push.
 - Explicit `git add <paths>`. Commits only when the owner says so. Proposed series: the commits listed per phase in §7.
 - Commits that touch `packages/i18n` or `packages/ui` are announced to Track A together with RT-G1..G5 and N-G1..G7.
+
+## 14. Addendum 2026-12-12: P4/P5 unblocked (approved 2026-12-13, with S7 P7)
+
+### 14.1 Track A answers (`CONTRACT_NOTES_TRACK_B.md` §S6, 2026-12-10)
+
+- RT-G1: `POST <API origin>/broadcasting/auth`; use `authorizeChannel(api.http, …)` and `broadcastingAuthUrl()` from `@istigaba/api-client`.
+- RT-G2: Pusher protocol v7; emulator `10.0.2.2:8080` `http`; production `wss` 443. Env names are ours: `EXPO_PUBLIC_REVERB_APP_KEY`, `EXPO_PUBLIC_REVERB_HOST`, `EXPO_PUBLIC_REVERB_PORT`, `EXPO_PUBLIC_REVERB_SCHEME`.
+- RT-G3: listen to `.<broadcastAs>`; the WebSocket data is the whole envelope `{ event, event_id, occurred_at, data }`. Types `RealtimeEnvelope`, `ReporterReportStatusChangedEvent`, `NotificationCreatedEvent`, names `REALTIME_CHANNELS` / `REALTIME_EVENTS` in `@istigaba/api-client`.
+- RT-G4: local trigger = start a review and close a report in Web Ops (2 × `report.status_changed`, 2 × `notification.created`).
+- RT-G5: token checked at subscribe time only; every reconnect re-authorizes through the authorizer.
+- N-G7: yes. `private-user.{id}` for every role; `private-field-unit.{id}` for an active representative (S7 events).
+- `notification.created` carries the stored Arabic text: on that event, refetch the list (never render the event text).
+
+### 14.2 P4a result (checked in the pnpm store, nothing installed)
+
+- `pusher-js` 8.6.0 `react-native` entry (`dist/react-native/pusher.js`) **imports `@react-native-community/netinfo`**. The Q2 condition is met: netinfo 12.0.1 is needed in **both apps**.
+- netinfo is a **native module**: both dev builds must be rebuilt and reinstalled (`gradlew app:installDebug`, JDK 17; about 18 min each on this machine).
+- `laravel-echo` 2.6.3 is `"type": "module"` with a CJS `main` (`dist/echo.common.js`). Jest may need it in the citizen/field `transformIgnorePatterns` list; confirmed in the first red test.
+- `laravel-echo` and `pusher-js` are already in the workspace store (web-ops), so no new version enters the lockfile.
+
+### 14.3 Proposed work (unchanged from §6.C, §7 P4/P5)
+
+1. `packages/mobile-auth`: `laravel-echo` + `pusher-js` dependencies; shared `createRealtimeClient` factory (connect only while signed in and `AppState` active; authorizer = `authorizeChannel`; `event_id` de-duplication; reconnect → invalidate; status store; no logging of payloads or tokens).
+2. Both apps: `npx expo install @react-native-community/netinfo`; `EXPO_PUBLIC_REVERB_*` in `.env.example` (and local `.env`); `VERSIONS.md` rows.
+3. Citizen (P4): `private-user.{id}`; `notification.created` → invalidate notification list + unread count; `report.status_changed` → invalidate report detail + my reports.
+4. Field (P5): `private-user.{id}`; `notification.created` → invalidate. Update the realtime line of `apps/mobile-field/CLAUDE.md`.
+5. Tests first, with the §7 P4/P5 test names (FR-011, FR-010, NFR-013).
+6. Gates, rebuild both dev builds, emulator check with the RT-G4 trigger.
+
+### 14.4 Owner approval (2026-12-13)
+
+- §14 approved, with **S7 P7 included** ("Include S7 P7 too").
+- Packages approved: `laravel-echo` 2.6.3 and `pusher-js` 8.6.0 (`packages/mobile-auth`), `@react-native-community/netinfo` (SDK 57 version through `npx expo install`, both apps).
+
+### 14.5 S7 P7 in this work (`docs/plans/S7-mobile.md` P7, Track A TB-S7-1)
+
+- Field app also subscribes to `private-field-unit.{me.field_unit.id}` (only when the user has a unit). Never `private-operations` or `private-report-chat.*`.
+- `assignment.created`, `assignment.reassigned`, `assignment.status_changed`, `report.status_changed` → de-duplicate by `event_id`, invalidate `['missions']` (lists and the open detail). Never render from the payload.
+- A mission cancelled or closed by an event: the refetched detail shows the existing cancelled/closed state with the step buttons disabled.
+- Tests: `test/missions.realtime.test.tsx` (FR-031, FR-032, NFR-002, NFR-013).
+- **Open question:** TB-S7-1 item 5 asks for a visible connection state (live / reconnecting); S6 owner Q4 says no connection indicator. Not built until the owner decides.
+
+### 14.6 Out of this addendum
+
+- Commits: only when the owner says so (§13).
+
+### 14.7 Result (2026-12-13)
+
+Implemented as planned, with two device findings handled in `packages/mobile-auth`: `createChannelAuthorizer` (api-client `authorizeChannel` reads `window.location.href`, missing in React Native; Track A request) and `interopDefault` (pusher-js RN build has only a named `Pusher` export). `VERSIONS.md` rows not written: that file is Track A's, requested instead. Details and gates: `docs/progress-mobile.md` 2026-12-13.
+
+### 14.8 Connection indicator (owner decision 2026-12-14: "Add the indicator")
+
+Resolves the §14.5 open question in favour of TB-S7-1 item 5; it replaces S6 owner Q4 ("no indicator").
+
+- `packages/ui` `LiveIndicator`: dot + localized label (never colour alone), `live-dot` / `live-fg` tokens; hidden while the status is `idle` (signed out, background, or Reverb not configured, e.g. Prism). Labels: Live / Connecting… / Reconnecting… / Offline.
+- Each app: `src/stores/realtime.store.ts` (Zustand, UI state only, not persisted) fed by `startRealtimeClient`'s `onStatus`; `src/components/LiveIndicator.tsx` reads it and the `mobile:live.*` strings.
+- Placement: field Missions header (`AppBar` action); citizen Home (under the name) and My reports (`AppBar` action, new optional prop).
+- New i18n keys: `mobile.live.{label, connected, connecting, reconnecting, offline}` (ar + en).
+- No design page: built from the existing badge/caption styles, **no design, needs review**.
+- Tests: FR-011 / FR-031 status reaches the store and resets to idle on sign-out; indicator labels per status, hidden when idle, with an accessible label (NFR-004, NFR-018).

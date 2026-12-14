@@ -2877,3 +2877,65 @@ Plan: `docs/plans/S10-mobile.md` (approved, Q1–Q12 recommended answers). Nothi
 - P0-01, P0-02 and P2-01 done. P1-01 is no longer a separate task: when Track A pushes its S11 commits, the normal `pnpm sync:status` / `/sync-track-a` step covers them, with the Track B gates re-run if `packages/*`, `pnpm-lock.yaml` or `eslint.config.js` change (root `CLAUDE.md` §12 rule 4).
 - Next mobile work: the open items of earlier slices (S6 suspended at P3; S7–S10 real-API runs, emulator passes and Track A requests), not S11.
 - No application code, tests or i18n keys changed. Nothing committed, pushed or merged.
+
+## 2026-12-13 — S6 P4/P5 + S7 P7: live updates in both mobile apps (FR-010, FR-011, FR-031, FR-032, NFR-002, NFR-013) — Implemented, uncommitted
+
+### Approval
+
+- Owner approved `docs/plans/S6-mobile.md` §14 and the packages ("i went to be live", then "Include S7 P7 too"): `laravel-echo` 2.6.3 and `pusher-js` 8.6.0 in `packages/mobile-auth`; `@react-native-community/netinfo` 12.0.1 in both apps (`npx expo install`; P4a proved the pusher-js React Native build imports it). This is also the approval TB-S7-1 asked for.
+
+### What was done
+
+- `packages/mobile-auth/src/realtime.ts`: `reverbConnection`, `startRealtimeClient` (private `user.{id}` / `field-unit.{id}` only, other channels throw; envelope dedupe by `event_id`; only the event name reaches the app; `onConnected` on every (re)connect), `createRealtimeLifecycle`, `createChannelAuthorizer`, `interopDefault`. 18 tests in `test/realtime.test.ts`.
+- `createChannelAuthorizer`: signs `POST <API origin>/broadcasting/auth` through the API client http instance (Bearer + refresh). Not `authorizeChannel` from `@istigaba/api-client`: its `broadcastingAuthUrl()` reads `window.location.href` whenever `window` exists, and React Native has `window` without `location` ("Cannot read properties of undefined (reading 'href')"). **Track A request (api-client):** make `broadcastingAuthUrl()` check `window.location` too, so the mobile apps can use `authorizeChannel`.
+- `interopDefault`: under Metro, `import Pusher from 'pusher-js'` is `{ Pusher: class }` (the RN build sets `module.exports.Pusher`, no default), which failed on device with "Object cannot be used as a constructor".
+- Citizen `src/lib/realtime.ts` (`useRealtime`, called in `AuthGate`): `private-user.{id}`; `notification.created` invalidates `['notifications']`, report/assignment events invalidate `['my-reports']`; reconnect invalidates both. Connected only while signed in and in the foreground (D-32). 9 tests.
+- Field `src/lib/realtime.ts`: `private-user.{id}` (notifications) and `private-field-unit.{id}` (assignment created/reassigned/status changed, report status changed → `['missions']`). 8 tests. `apps/mobile-field/CLAUDE.md` realtime line updated (S6 Q3).
+- `.env.example` of both apps: `EXPO_PUBLIC_REVERB_*` (key empty). Local `.env` files hold the real key (gitignored).
+- Test fix worth knowing: in these app tests `act()` must be awaited (`await act(async () => ...)`) or later tests in the file never render; `AppState.currentState` is set with `writable: true`.
+
+### Gates
+
+- `packages/mobile-auth`: typecheck clean, 82 passed / 16 skipped. Citizen Jest 864 passed (97 skipped), field Jest 253 passed (42 skipped). ESLint and Prettier clean on the changed files.
+- Both Android dev builds rebuilt with JDK 17 (`eclipse_adoptium-17`; JDK 25 fails in `react-native-worklets` CMake). The field build needed `android/build/generated/autolinking` removed once: the cached `autolinking.json` (Dec 7) did not list netinfo.
+- Emulator: citizen app signed in and subscribed to `private-user.{id}` (Reverb debug log shows `pusher:subscribe` with a server signature). Field app opens at sign-in.
+
+### Not done / open
+
+- Manual live check across apps (web-ops status change / assignment / reassignment → mobile without refresh; Reverb stop/start → resync) not yet done by the owner.
+- Open question (plan §14.5): TB-S7-1 item 5 connection indicator vs S6 owner Q4 "no indicator". Not built.
+- `docs/engineering/VERSIONS.md` is Track A: request Track A to record `laravel-echo` 2.6.3 / `pusher-js` 8.6.0 as installed in `packages/mobile-auth` and `@react-native-community/netinfo` 12.0.1 in both mobile apps.
+- Nothing committed (commits only when the owner says).
+
+## 2026-12-14 — Connection indicator in both mobile apps (TB-S7-1 item 5; FR-011, FR-031, NFR-004, NFR-018) — Implemented, uncommitted
+
+### Decision
+
+- Owner chose "Add the indicator" (2026-12-14), resolving the open question in `docs/plans/S6-mobile.md` §14.5 against S6 Q4. Scope recorded in §14.8.
+
+### What was done
+
+- `packages/ui` `LiveIndicator` (exported with `LiveIndicatorStatus`): dot + localized label, never colour alone; filled `live-dot` when connected, empty ring otherwise; `tone="header"` for the field navy bar; accessible label "<Live updates>: <state>", polite live region.
+- Both apps: `src/stores/realtime.store.ts` (Zustand, not persisted) fed by the realtime client's `onStatus`, reset to `idle` when the connection key goes null (signed out, background, no Reverb) and on unmount; `src/components/LiveIndicator.tsx` (hidden while idle).
+- Placement: field Missions header (`AppBar` action); citizen Home (under the name) and My reports (`AppBar` gains an optional `action`).
+- i18n: new `mobile.live.{label, connected, connecting, reconnecting, offline}` in ar and en (new keys only).
+- No design page: **no design, needs review**.
+
+### Gates
+
+- Typecheck clean (both apps, `packages/ui`, `packages/i18n`). ESLint and Prettier clean on the changed files.
+- Citizen Jest 869 passed (97 skipped), field Jest 258 passed (42 skipped); new: `test/live-indicator.test.tsx` in each app (3 tests) and 2 status-store tests in each realtime test file.
+
+### Device check (citizen, emulator, real API + Reverb)
+
+- Home: «مباشر» with a filled green dot under the name; screen reader reads "التحديث المباشر: مباشر". Checked dark and light, Arabic (RTL) and English (LTR, "● Live").
+- Reverb stopped, app reopened: «جارٍ الاتصال…» then «غير متصل» with an empty ring. Reverb restarted: back to «مباشر» by itself after about 35 s.
+- My reports header: indicator at the end side, vertically centred with the title (a `self-start` that pushed it up was removed).
+- The emulator (4 GB, software GPU) killed the citizen app once for low memory (logcat `lowmemorykiller`), not an app crash.
+- Field app: not checked on device (its saved login was cleared earlier; needs the owner to sign in).
+
+### Open
+
+- Owner device checks: field Missions header indicator; web-ops changes appearing live on both apps (TB-S7-1 "Done when").
+- Track A requests still open: `authorizeChannel` `window.location` check in api-client; `VERSIONS.md` rows.
+- Nothing committed.
