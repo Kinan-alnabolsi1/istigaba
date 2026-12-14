@@ -24,7 +24,8 @@ final readonly class PrepareReportAttachment
         private InspectReportAudioVideo $audioVideo,
     ) {}
 
-    public function prepare(UploadedFile $file): PreparedAttachmentData
+    /** `$probeTimeoutSeconds`: null keeps the 8 s FFprobe default; only audio and video are probed (S8 VAL-1). */
+    public function prepare(UploadedFile $file, ?int $probeTimeoutSeconds = null): PreparedAttachmentData
     {
         if (! $file->isValid()) {
             throw new InvalidReportMedia('Invalid upload.');
@@ -40,7 +41,7 @@ final readonly class PrepareReportAttachment
             return new PreparedAttachmentData('image', $image->mimeType, self::EXTENSIONS[$image->mimeType], strlen($image->bytes), bytes: $image->bytes);
         }
 
-        $media = $this->audioVideo->inspect($file);
+        $media = $this->audioVideo->inspect($file, $probeTimeoutSeconds);
         $extension = self::EXTENSIONS[$media->mimeType] ?? throw new InvalidReportMedia('Unsupported media type.');
 
         return new PreparedAttachmentData(

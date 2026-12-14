@@ -15,9 +15,14 @@ final readonly class PrepareMediaUploadAction
 {
     public function __construct(private PrepareReportAttachment $media) {}
 
-    /** @throws InvalidReportMedia */
-    public function handle(UploadedFile $file): PreparedAttachmentData
+    /**
+     * `$probeTimeoutSeconds`: null keeps the 8 s FFprobe default (field action, S7). The S8 AI path passes its
+     * deadline-aware cap (VAL-1 V-a) and catches ReportMediaProbeTimedOut / ReportMediaProbeUnavailable.
+     *
+     * @throws InvalidReportMedia
+     */
+    public function handle(UploadedFile $file, ?int $probeTimeoutSeconds = null): PreparedAttachmentData
     {
-        return $this->media->prepare($file);
+        return $this->media->prepare($file, $probeTimeoutSeconds);
     }
 }

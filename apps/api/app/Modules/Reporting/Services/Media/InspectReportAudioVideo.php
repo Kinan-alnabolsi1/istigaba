@@ -16,7 +16,8 @@ final readonly class InspectReportAudioVideo
 
     public function __construct(private ReportMediaProbe $probe) {}
 
-    public function inspect(UploadedFile $file): InspectedReportMediaData
+    /** `$probeTimeoutSeconds`: null keeps the 8 s default (manual report, field action); S8 VAL-1. */
+    public function inspect(UploadedFile $file, ?int $probeTimeoutSeconds = null): InspectedReportMediaData
     {
         if (! $file->isValid()) {
             throw new InvalidReportMedia('Invalid media upload.');
@@ -36,7 +37,9 @@ final readonly class InspectReportAudioVideo
         if (! $video && $size > self::MAX_AUDIO_BYTES) {
             throw new InvalidReportMedia('Audio exceeds the file size limit.');
         }
-        $decoded = $this->probe->inspect($bytes, $container['demuxer'], $video);
+        $decoded = $probeTimeoutSeconds === null
+            ? $this->probe->inspect($bytes, $container['demuxer'], $video)
+            : $this->probe->inspect($bytes, $container['demuxer'], $video, $probeTimeoutSeconds);
         $streams = $decoded['streams'] ?? null;
         if (! is_array($streams) || ! array_is_list($streams) || $streams === []) {
             throw new InvalidReportMedia('No verified media stream.');

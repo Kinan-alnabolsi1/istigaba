@@ -3,9 +3,14 @@
 namespace App\Modules\Reporting\Services\Media;
 
 use App\Modules\Reporting\Exceptions\InvalidReportMedia;
+use App\Modules\Reporting\Exceptions\ReportMediaProbeTimedOut;
+use App\Modules\Reporting\Exceptions\ReportMediaProbeUnavailable;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Process;
+use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
+use Symfony\Component\Process\ExecutableFinder;
 use Throwable;
 
 /**
@@ -21,11 +26,19 @@ class ReportMediaProbe
 
     private const OUTPUT_LIMIT = 2 * 1024 * 1024;
 
+    /** Exit codes for a program that could not be run at all: POSIX not executable / not found, Windows cmd not found. */
+    private const CANNOT_RUN_EXIT_CODES = [126, 127, 9009];
+
     /**
      * @return array<array-key, mixed>
      */
-    public function inspect(string $bytes, string $demuxer, bool $video): array
+    public function inspect(string $bytes, string $demuxer, bool $video, ?int $timeoutSeconds = null): array
     {
+        // S8 VAL-1: optional per-call limit (the AI path passes its deadline-aware cap); default 8 s.
+        $timeout = $timeoutSeconds ?? self::TIMEOUT_SECONDS;
+        if ($timeout < 1) {
+            throw new InvalidArgumentException('The media probe timeout must be at least one second.');
+        }
         if (! in_array($demuxer, ['mp3', 'wav', 'mov'], true)) {
             throw new RuntimeException('The report media demuxer is not permitted.');
         }
@@ -39,7 +52,7 @@ class ReportMediaProbe
                 throw new RuntimeException('Private media staging failed.');
             }
 
-            return $this->run($input, $demuxer, $video);
+            return $this->run($input, $demuxer, $video, $timeout);
         } finally {
             if (is_file($input)) {
                 @unlink($input);
@@ -49,7 +62,7 @@ class ReportMediaProbe
     }
 
     /** @return array<array-key, mixed> */
-    private function run(string $input, string $demuxer, bool $video): array
+    private function run(string $input, string $demuxer, bool $video, int $timeout): array
     {
         $entries = $video
             ? 'stream=codec_type,nb_read_frames:stream_disposition=attached_pic'
@@ -63,9 +76,15 @@ class ReportMediaProbe
         ];
 
         try {
-            $result = Process::timeout(self::TIMEOUT_SECONDS)->env(['LANG' => 'C', 'LC_ALL' => 'C'])->run($command);
+            $result = Process::timeout($timeout)->env(['LANG' => 'C', 'LC_ALL' => 'C'])->run($command);
+        } catch (ProcessTimedOutException) {
+            throw new ReportMediaProbeTimedOut('Media decoder exceeded the time budget.');
         } catch (Throwable) {
-            throw new InvalidReportMedia('Media decoder failed or exceeded the time budget.');
+            throw new ReportMediaProbeUnavailable('Media decoder could not be started.');
+        }
+        if (! $result->successful()
+            && (in_array($result->exitCode(), self::CANNOT_RUN_EXIT_CODES, true) || ! $this->executableExists())) {
+            throw new ReportMediaProbeUnavailable('Media decoder could not be started.');
         }
         $output = $result->output();
         if (! $result->successful() || $result->errorOutput() !== '' || strlen($output) > self::OUTPUT_LIMIT) {
@@ -81,6 +100,17 @@ class ReportMediaProbe
         }
 
         return $decoded;
+    }
+
+    /** Checked only after a failed run, so faked processes in tests never depend on the host's PATH. */
+    private function executableExists(): bool
+    {
+        $executable = $this->executable();
+        if (str_contains($executable, '/') || str_contains($executable, '\\')) {
+            return is_file($executable);
+        }
+
+        return (new ExecutableFinder)->find($executable) !== null;
     }
 
     private function executable(): string
