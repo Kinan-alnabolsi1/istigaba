@@ -773,6 +773,13 @@ export const en = {
       allow: 'Allow',
       permissionBlocked: 'Location access is blocked in your device settings.',
     },
+    live: {
+      label: 'Live updates',
+      connected: 'Live',
+      connecting: 'Connecting…',
+      reconnecting: 'Reconnecting…',
+      offline: 'Offline',
+    },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p12, Admin p13).
   web: {

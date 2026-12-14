@@ -744,6 +744,13 @@ export const ar = {
       allow: 'السماح',
       permissionBlocked: 'الوصول إلى الموقع محظور في إعدادات جهازك.',
     },
+    live: {
+      label: 'التحديث المباشر',
+      connected: 'مباشر',
+      connecting: 'جارٍ الاتصال…',
+      reconnecting: 'جارٍ إعادة الاتصال…',
+      offline: 'غير متصل',
+    },
   },
   // Track A (web-ops, web-admin) only. Copy from the approved PDFs (Ops p01, Admin p01).
   // Keys above that the mobile apps read are never changed for web needs; web copy lives here.
