@@ -44,6 +44,23 @@ final readonly class AiDraftQuery
         ]);
     }
 
+    /** Confirmation: permanent from now on (expires_at NULL, R-RET), linked to its report. */
+    public function markConfirmed(string $id, string $reportId): void
+    {
+        AiDraft::query()->whereKey($id)->update([
+            'status' => 'confirmed',
+            'report_id' => $reportId,
+            'confirmed_at' => DB::raw('now()'),
+            'expires_at' => null,
+        ]);
+    }
+
+    public function isConfirmedForAuthor(string $id, string $userId): bool
+    {
+        return Str::isUuid($id)
+            && AiDraft::query()->whereKey($id)->where('user_id', $userId)->where('status', 'confirmed')->exists();
+    }
+
     public function toData(AiDraft $draft): AiDraftData
     {
         return new AiDraftData(

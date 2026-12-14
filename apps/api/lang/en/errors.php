@@ -11,6 +11,7 @@ return [
     'validation_failed' => 'Please check the highlighted fields.',
     'rate_limited' => 'Too many requests. Please try again shortly.',
     'internal_error' => 'Something went wrong. Please try again later.',
+    'report_type_required' => 'Please choose a report type.',
     'ai_component_unavailable' => 'The assistant is unavailable right now. You can submit a manual report.',
     'input_too_long' => 'The text is too long for the assistant. Shorten it or submit a manual report.',
     'invalid_credentials' => 'The email or password is incorrect.',

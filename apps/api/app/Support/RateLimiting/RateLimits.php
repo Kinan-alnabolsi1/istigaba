@@ -3,6 +3,7 @@
 namespace App\Support\RateLimiting;
 
 use App\Support\Idempotency\IdempotencyStore;
+use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -22,7 +23,7 @@ final class RateLimits
         RateLimiter::for('refresh', fn (Request $r) => Limit::perMinute(self::limit('refresh.per_minute'))->by(self::ip($r)));
         RateLimiter::for('location', fn (Request $r) => Limit::perMinute(self::limit('location.per_minute'))->by(self::userOrIp($r)));
         RateLimiter::for('sos', fn (Request $r) => self::sos($r));
-        RateLimiter::for('manual-report', fn (Request $r) => [
+        RateLimiter::for('manual-report', fn (Request $r) => self::isExemptFromManualReport($r) ? Limit::none() : [
             Limit::perHour(self::limit('manual_report.per_hour'))->by('hour:'.self::userOrIp($r)),
             Limit::perDay(self::limit('manual_report.per_day'))->by('day:'.self::userOrIp($r)),
         ]);
@@ -51,6 +52,31 @@ final class RateLimits
             Limit::perMinute(self::limit('sos.per_minute'))->by('min:'.self::userOrIp($request)),
             Limit::perHour(self::limit('sos.per_hour'))->by('hour:'.self::userOrIp($request)),
         ];
+    }
+
+    /** @var list<Closure(Request): bool> requests that don't consume the manual-report quota */
+    private static array $manualReportExemptions = [];
+
+    /**
+     * A module registers a case that must not count against `manual-report` (S8 Q7: the replay of an already
+     * confirmed AI draft). Keeps this class free of module dependencies.
+     *
+     * @param  Closure(Request): bool  $exempt
+     */
+    public static function exemptManualReport(Closure $exempt): void
+    {
+        self::$manualReportExemptions[] = $exempt;
+    }
+
+    private static function isExemptFromManualReport(Request $request): bool
+    {
+        foreach (self::$manualReportExemptions as $exempt) {
+            if ($exempt($request)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function limit(string $key): int
