@@ -4,11 +4,13 @@ version = "0.1.0"
 description = "Istigaba AI service: speech-to-text and report extraction (internal, 127.0.0.1 only)."
 requires-python = ">=3.13,<3.14"
 # Exact versions are pinned in requirements.lock / requirements-dev.lock (pip-compile --generate-hashes).
-# ML dependencies (faster-whisper, transformers/AraBERT) arrive in S8.
+# ML dependencies arrive in S8b only, each behind its own approval (G-DEP-INF).
 dependencies = [
     "fastapi==0.165.0",
     "uvicorn==0.54.0",
     "pydantic-settings==2.16.3",
+    # S8 A3: multipart parsing for POST /transcribe (G-DEP-S8A, approved 2026-12-14).
+    "python-multipart==0.0.34",
 ]
 
 [project.optional-dependencies]
