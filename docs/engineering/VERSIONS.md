@@ -71,9 +71,11 @@ Security overrides (owner decision 2026-11-26): `lodash` 4.18.1 and `decode-uri-
 
 Recorded for later slices: `@maplibre/maplibre-react-native` 11.5.1 (S3), `leaflet` 1.9.4 / `react-leaflet` 5.0.0 (S3), `laravel-echo` 2.6.3 / `pusher-js` 8.6.0: **installed in `apps/web-ops`** (2026-12-11, owner decision on S6-D23; brings `tweetnacl` 1.0.3); recorded for the mobile apps (Track B, S6-mobile Q2).
 
-## Python (apps/ai-service, S0 skeleton)
+## Python (apps/ai-service)
 
-fastapi 0.165.0, uvicorn 0.54.0, pydantic-settings 2.16.3; dev: pytest 9.2.0, httpx 0.28.1, ruff 0.17.6, mypy 2.4.1, pip-tools 7.7.0, pip-audit 2.10.1. Locks are hashed (`pip-compile --generate-hashes`). faster-whisper and AraBERT are pinned in S8.
+fastapi 0.165.0, uvicorn 0.54.0, pydantic-settings 2.16.3, python-multipart 0.0.34 (S8 A3, multipart parsing for `/transcribe`; owner approval G-DEP-S8A, 2026-12-14); dev: pytest 9.2.0, httpx 0.28.1, ruff 0.17.6, mypy 2.4.1, pip-tools 7.7.0, pip-audit 2.10.1. Locks are hashed (`pip-compile --generate-hashes`).
+
+No ML package is installed yet. Speech-to-text uses faster-whisper (evaluation first, `large-v3-turbo`, D-Q4). The extraction encoder is **not chosen**: it is selected on the dev set among the license-verified candidates of S8 C2 (CAMeLBERT, MARBERT, AraBERT, XLM-R; G-D2). Each ML package is pinned only when its install is approved (G-DEP-TRAIN / G-DEP-INF, `docs/plans/S8.md`).
 
 ## CI tools
 
