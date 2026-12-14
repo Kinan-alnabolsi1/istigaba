@@ -1006,3 +1006,17 @@ Plan: `docs/plans/S8.md` rev. 11 (technical content frozen at rev. 10; owner app
 **Next:** owner approves the push; then A6 (confirm → report, operations projection, privacy suite; H1 sign-off as its exit criterion) and A7 (purge job).
 
 **Notes:** the AI create endpoints stay 503 + fallback until activation (`AI_ASSISTANT_ENABLED=false`). CI not yet run for these commits. Track B: nothing new beyond the ordered list.
+
+## S8 — step A6 (2026-12-15)
+
+**Done (local commits on `main`, not pushed):**
+- `44ee5f5` **Reporting** (own commit): `CreateAiBotReportAction` (source `ai_bot`, status `received`, anonymity, T5 description, severity, device location, location text, PriorityMatrix score, first timeline row, `report.created` after commit; SOS refused).
+- `0e4084d` **Contract fix** (owner-approved): confirm 422 schema `oneOf` → `anyOf` (the PHP validator ignores `unevaluatedProperties`, so a `validation_failed` body matched both); `api-types` output unchanged.
+- `0e2498b` **Confirm**: row lock, 404 after the lock for expired/foreign, replay 200 with nothing created, 409 cancelled, 422 `report_type_required` (new ar/en message), SOS 422, description > 4000 → 422; draft `confirmed`, `report_id`, `confirmed_at`, `expires_at` NULL. Shares `throttle:manual-report`; replay exempt through a hook registered by AiDrafts. Privacy map + P14 started.
+- `98f386f` **Operations projection + privacy suite**: `ai_extraction` (input mode, type, severity, location text, T5) on operations responses for AI reports, null otherwise; P14: no source text, transcript, model version, confidence, expiry or identity on operations REST, field REST, WebSocket and notifications; T5 equals `reports.description`.
+- Track B notes: "AI draft operations — what the app shows" (all six operations, every error and its UI, 503 fallback, 168 h expiry and 404).
+- Gates before every commit: Pint, Larastan, full Pest (1171/1171 at the end).
+
+**Owner action:** A6's exit criterion is the **H1 privacy review sign-off**, recorded after the privacy tests pass (they do: `tests/Privacy/AiDraftPrivacyTest.php` P14 and the P8 coverage map). Until it is recorded, A6 isn't formally closed.
+
+**Next:** A7 (purge job and R-MON health check). CI not yet run for these commits.

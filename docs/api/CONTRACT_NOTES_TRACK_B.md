@@ -21,6 +21,7 @@ One list for everything Track B still has to do or check. Details are in the sec
 7. **Re-run the Prism tests** for AI drafts: `pnpm mock:api`, then `PRISM_URL=http://127.0.0.1:4010 pnpm --filter mobile-citizen test ai-drafts.prism` and `ai-flow.prism` (§S8).
 8. **Still open from S7:** TB-S7-1 (field realtime), TB-S7-2 (`GET /field/unit`), TB-S7-3 (History tab with `active=false`) (§S7 close-out).
 9. **Optional:** use `ApiError.fallback` instead of the status/code check in `features/ai-draft/errors.ts` (§S8).
+10. **Read** §S8 "AI draft operations — what the app shows" (2026-12-15): responses, every error code and the UI for each, the 503 fallback and the 168 h expiry.
 
 ## Status legend
 
@@ -116,7 +117,7 @@ The contract types `Error.code` as a free string, so `packages/api-client/src/er
 | `location_consent_required` | 409 | openapi | yes (S1) |
 | `anonymous_sos_not_allowed` | 422 | openapi | yes (S5) |
 | `sos_type_not_allowed` | 422 | openapi | no (S3) |
-| `report_type_required` | 422 | openapi | no (S8 A6) |
+| `report_type_required` | 422 | openapi | yes (S8 A6), confirm only |
 | `input_too_long` | 422 | openapi (S8 A1) | yes (S8 A5), text create only |
 | `report_closed` | 409 | openapi | no (S9) |
 | `report_not_anonymous` | 409 | openapi | no (S4) |
@@ -627,7 +628,7 @@ AI drafts: the contract changes of S8 A1 (plan `docs/plans/S8.md` §3.3, §3.4).
 | Operation | Contract | Backend | Tested |
 |---|---|---|---|
 | `createAiDraftFromText`, `createAiDraftFromAudio`, `getAiDraft`, `updateAiDraft`, `cancelAiDraft` | yes (updated S8 A1) | yes (S8 A5, 2026-12-14); both creates answer 503 + fallback while the assistant is off | yes (Pest, validated against the contract) |
-| `confirmAiDraft` | yes (updated S8 A1) | no (S8 A6) | no |
+| `confirmAiDraft` | yes (updated S8 A1) | yes (S8 A6, 2026-12-15) | yes (Pest, validated against the contract) |
 
 **Contract changes (`packages/api-types` regenerated in the same commit):**
 - **S8-G1:** named examples on all six operations: text and voice drafts, low confidence (type and severity `null`), edited, cancelled, confirmed 201 and replay 200, 409, 422 `report_type_required`, 422 SOS type, 422 audio, 422 `input_too_long`, 413, 503 with fallback.
@@ -635,6 +636,7 @@ AI drafts: the contract changes of S8 A1 (plan `docs/plans/S8.md` §3.3, §3.4).
 - **413 `payload_too_large`** on text create, update and confirm (JSON body over 32 KiB) and on audio create (body over 6 MiB). A proxy 413 may have a non-JSON body: treat **any** 413 as "too large" (S8-G2).
 - **`UpdateAiDraftRequest.extracted_description` gets `maxLength: 4000`** (code points, the manual-report rule). Confirm returns 422 `errors.extracted_description` when the stored description is longer; nothing is created. Nothing is ever truncated: show the full text with the limit.
 - Descriptions only (no schema change): `input_text` = source text (typed text or cleaned transcript), visible only to its author; `extracted_description` = proposed description, editable, becomes the confirmed description; `OperationsAiExtraction.extracted_description` = the confirmed description. `extracted_location_text` is text only, never a map point.
+- **2026-12-15 fix (no client change):** the confirm 422 schema now uses `anyOf` for `ValidationError | Error` (was `oneOf`, which a body with `errors` matched twice). Same bodies; `packages/api-types` output unchanged.
 - **`ApiError.fallback`** (S8 A9, `packages/api-client`, already on `main` locally): `'manual_report' | undefined`, read from the error body; values outside the contract enum are ignored. You can replace the status/code check in `features/ai-draft/errors.ts` with it when convenient (S8-G6).
 
 **Behaviour you can rely on (from the contract descriptions):**
@@ -646,6 +648,30 @@ AI drafts: the contract changes of S8 A1 (plan `docs/plans/S8.md` §3.3, §3.4).
 - **S8-G9:** confirm accepts `{}` or an empty body (`location` optional, the report's only map point).
 - **Review screen (PC-1, P1):** show, next to the Confirm button and **before** confirmation, that the confirmed description will be shared with the operations room and the assigned field unit. Editing is optional; the text is never changed automatically. This is checked on your screen before activation.
 - Quota: text and voice drafts share 10 per hour; only requests where AI processing ran or may have run count. Confirm shares the manual-report limit (10 per hour, 30 per day); a replay isn't counted.
+
+### AI draft operations — what the app shows (S8 A6, 2026-12-15)
+
+All six operations are implemented (Citizen role only; Bearer token). **The assistant is off until activation** (`AI_ASSISTANT_ENABLED=false`): both creates answer 503 with the fallback, quickly. Error bodies are `{code, message, request_id}` (+ `errors` on 422, + `fallback` on 503); show `message`, or your own `errors:<code>` text, never a raw status.
+
+**General rules for every operation:**
+- **503 `ai_component_unavailable`, `fallback: "manual_report"`:** the assistant can't help right now. Open the manual report form and carry the citizen's text over (voice: nothing to carry). Don't retry automatically. No draft exists. Read it from `ApiError.fallback`.
+- **404 `not_found`:** the draft doesn't exist for this citizen, belongs to someone else, or **has expired**. Show "This draft has expired or is no longer available" and go back to the start of the assistant. Don't retry.
+- **429 `rate_limited`:** wait the `Retry-After` seconds; show the wait. The creates have their own 10 per hour (only requests where the AI ran count); confirm shares the manual-report limit (10 per hour, 30 per day).
+- **413 `payload_too_large`** (any body, also a non-JSON 413 from a proxy): "too large". Text create: keep the text; audio: ask for a shorter recording.
+- **500 `internal_error`:** generic error. A retry of a create makes a new draft (there's no idempotency key); a draft the citizen never saw is never shown and expires.
+- **Expiry (G8):** a draft that isn't confirmed expires **168 hours (7 days) after its creation, its last successful edit or its first cancellation**. From that moment get, update, cancel and confirm answer **404**, even before the server deletes the row. A confirmed draft never expires. There is no list endpoint: keep the draft id while the review screen is open.
+- Client timeouts: text 30 s, audio 90 s, confirm 15 s. A timeout is a failure; don't assume a draft exists.
+
+| Operation | Success | Errors and what to show |
+|---|---|---|
+| `createAiDraftFromText` POST `/me/ai-drafts/text`, body `{input_text, is_anonymous?}` | **201** `AiDraft`, `status: pending_review` | 422 **`input_too_long`** (`errors.input_text`): show the message under the composer, keep the full text, offer the manual report; never cut the text. 422 `validation_failed` (`input_text` empty, a wrong type, or an unknown field): field message. 400: malformed body (a client bug). 413, 429, 503, 500: general rules |
+| `createAiDraftFromAudio` POST `/me/ai-drafts/audio`, multipart `audio` + optional `is_anonymous` (`true`/`false`/`1`/`0`) | **201** `AiDraft`, `input_mode: voice`, `input_text` = cleaned transcript | 422 `validation_failed` **`errors.audio`**: not m4a/mp3/wav, over 5 MB, over 60 s, or damaged: show the message and allow a new recording. A file that couldn't be checked in time or a failed transcription is a **503**, not a 422. 400: not multipart. 413 (body over 6 MB), 429, 503, 500: general rules. Delete the local recording on every outcome |
+| `getAiDraft` GET `/me/ai-drafts/{id}` | **200** `AiDraft` | 404: expired or gone (general rules) |
+| `updateAiDraft` PATCH `/me/ai-drafts/{id}`, at least one of `extracted_type_id`, `extracted_severity`, `extracted_location_text` (≤ 255), `extracted_description` (≤ 4000), `is_anonymous` | **200** `AiDraft`, `status: edited`; the expiry moves to 168 h from now | 422 `validation_failed` with the field: `extracted_description` over 4000 characters (show the limit, keep the text), `extracted_type_id` unknown or SOS, `extracted_location_text` over 255, `extracted_severity`, an empty body (`errors.body`), or `input_text` (can't be edited). 409 `invalid_state_transition`: the draft is already confirmed or cancelled: reload it with GET. 404, 413: general rules |
+| `cancelAiDraft` POST `/me/ai-drafts/{id}/cancel` | **200** `AiDraft`, `status: cancelled` (repeating it is also 200 and changes nothing) | 409: already confirmed. 404: general rules |
+| `confirmAiDraft` POST `/me/ai-drafts/{id}/confirm`, body `{}`, empty, or `{location: {latitude, longitude}}` | **201** `{draft, report}`: draft `confirmed` with `report_id`; `report` is a `CitizenReport` (`source: ai_bot`, status `received`). **200** with the same body for a repeat: nothing new is created (safe to retry after a timeout) | 422 **`report_type_required`** (no `errors` map): ask the citizen to choose a type, then PATCH and confirm again. 422 `validation_failed` `errors.extracted_description` (stored description over 4000: shorten it with PATCH first) or `errors.extracted_type_id` (SOS). 409: the draft was cancelled. 404, 413, 429: general rules |
+
+**Review screen (PC-1, P1):** next to the Confirm button and **before** confirming, say that the description will be shared with the operations room and the assigned field unit. Editing is optional; the app never changes the text itself. Send the device location in `confirm` if the citizen allows it: it is the report's only map point (the location text is never turned into coordinates).
 
 **Database migration (S8 A2):**
 - Track A adds the migration `2026_12_14_000001_add_s8_columns_to_ai_extractions` (3 nullable columns and 1 index on `ai_extractions`; `erd_v1.1.dbml` and `erd-explanation.md` updated).
