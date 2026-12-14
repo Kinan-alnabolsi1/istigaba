@@ -1,8 +1,19 @@
+import type { components } from '@istigaba/api-types';
 import { isAxiosError } from 'axios';
+
+/** Contract `Error.fallback`: where the client should send the user when a dependent component fails (FR-014, NFR-020). */
+export type ApiErrorFallback = NonNullable<components['schemas']['Error']['fallback']>;
+
+const FALLBACKS: readonly ApiErrorFallback[] = ['manual_report'];
+
+function parseFallback(value: unknown): ApiErrorFallback | undefined {
+  return FALLBACKS.find((fallback) => fallback === value);
+}
 
 /**
  * Normalised API error: every frontend handles this one shape.
- * Mirrors the contract error body `{code, message, request_id}` (+ `errors` on 422).
+ * Mirrors the contract error body `{code, message, request_id}` (+ `errors` on 422, + `fallback` on 503
+ * `ai_component_unavailable`).
  */
 export class ApiError extends Error {
   readonly status: number;
@@ -10,6 +21,8 @@ export class ApiError extends Error {
   readonly request_id: string | null;
   readonly errors: Record<string, string[]> | undefined;
   readonly retryAfterSeconds: number | undefined;
+  /** Set only when the server names a contract fallback (today only `manual_report`); unknown values are ignored. */
+  readonly fallback: ApiErrorFallback | undefined;
 
   constructor(init: {
     status: number;
@@ -18,6 +31,7 @@ export class ApiError extends Error {
     request_id: string | null;
     errors?: Record<string, string[]> | undefined;
     retryAfterSeconds?: number | undefined;
+    fallback?: ApiErrorFallback | undefined;
   }) {
     super(init.message);
     this.name = 'ApiError';
@@ -26,6 +40,7 @@ export class ApiError extends Error {
     this.request_id = init.request_id;
     this.errors = init.errors;
     this.retryAfterSeconds = init.retryAfterSeconds;
+    this.fallback = init.fallback;
   }
 }
 
@@ -39,6 +54,7 @@ interface ContractErrorBody {
   message: string;
   request_id?: string;
   errors?: Record<string, string[]>;
+  fallback?: unknown;
 }
 
 function isContractErrorBody(value: unknown): value is ContractErrorBody {
@@ -84,6 +100,7 @@ export function toApiError(error: unknown): ApiError {
         request_id: body.request_id ?? requestId,
         errors: body.errors,
         retryAfterSeconds,
+        fallback: parseFallback(body.fallback),
       });
     }
     return new ApiError({

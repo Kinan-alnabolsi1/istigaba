@@ -193,6 +193,64 @@ describe('S0 api-client error normalisation', () => {
     });
   });
 
+  it('FR-014 NFR-020 exposes fallback manual_report on a 503 ai_component_unavailable', async () => {
+    const { client, mock, refresh } = setup();
+    const body = {
+      code: 'ai_component_unavailable',
+      message: 'The assistant is unavailable. Please submit a manual report.',
+      fallback: 'manual_report',
+      request_id: 'req_01',
+    };
+    mock.onPost('/me/ai-drafts/text').reply(503, body);
+
+    const error: unknown = await client.http
+      .post('/me/ai-drafts/text', {})
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 503, ...body });
+    expect(mock.history.post).toHaveLength(1);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('FR-014 leaves fallback undefined when the body has none', async () => {
+    const { client, mock } = setup();
+    mock.onGet('/x').reply(500, { code: 'internal_error', message: 'm', request_id: 'r' });
+    const error: unknown = await client.http.get('/x').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).fallback).toBeUndefined();
+  });
+
+  it.each([['other_flow'], [42], [null], [['manual_report']]])(
+    'FR-014 ignores a fallback value outside the contract enum (%j)',
+    async (fallback) => {
+      const { client, mock } = setup();
+      mock.onPost('/x').reply(503, {
+        code: 'ai_component_unavailable',
+        message: 'm',
+        request_id: 'r',
+        fallback,
+      });
+      const error: unknown = await client.http.post('/x', {}).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).fallback).toBeUndefined();
+      expect((error as ApiError).code).toBe('ai_component_unavailable');
+    },
+  );
+
+  it('FR-014 accepts fallback when constructing an ApiError directly', () => {
+    const error = new ApiError({
+      status: 503,
+      code: 'ai_component_unavailable',
+      message: 'm',
+      request_id: null,
+      fallback: 'manual_report',
+    });
+    expect(error.fallback).toBe('manual_report');
+    expect(
+      new ApiError({ status: 500, code: 'x', message: 'm', request_id: null }).fallback,
+    ).toBeUndefined();
+  });
+
   it('S0 falls back to unknown_error and the X-Request-Id header for non-contract bodies', async () => {
     const { client, mock } = setup();
     mock.onGet('/x').reply(502, '<html>bad gateway</html>', { 'x-request-id': 'hdr-1' });

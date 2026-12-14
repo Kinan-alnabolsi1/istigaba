@@ -1,6 +1,7 @@
 export { createApiClient, DEFAULT_NO_REFRESH_PATHS } from './client';
 export type { ApiClient, ApiClientOptions, Language, RequestOptions } from './client';
 export { ApiError, isApiError, toApiError } from './errors';
+export type { ApiErrorFallback } from './errors';
 export {
   API_ERROR_CODES,
   CLIENT_ERROR_CODES,
