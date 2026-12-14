@@ -107,7 +107,7 @@ The contract types `Error.code` as a free string, so `packages/api-client/src/er
 | `validation_failed` | 422 | openapi | yes |
 | `rate_limited` | 429 | openapi | yes |
 | `internal_error` | 500 | openapi | yes |
-| `ai_component_unavailable` | 503 | openapi | no (S8 A4/A5; documented in S8 A1) |
+| `ai_component_unavailable` | 503 | openapi | yes (S8 A4/A5), with `fallback: manual_report` |
 | `invalid_credentials` | 401 | openapi | yes (S1) |
 | `account_deactivated` | 403 | openapi | yes (S1) |
 | `account_locked` | 429 | openapi | yes (S1) |
@@ -117,7 +117,7 @@ The contract types `Error.code` as a free string, so `packages/api-client/src/er
 | `anonymous_sos_not_allowed` | 422 | openapi | yes (S5) |
 | `sos_type_not_allowed` | 422 | openapi | no (S3) |
 | `report_type_required` | 422 | openapi | no (S8 A6) |
-| `input_too_long` | 422 | openapi (S8 A1) | no (S8 A5) |
+| `input_too_long` | 422 | openapi (S8 A1) | yes (S8 A5), text create only |
 | `report_closed` | 409 | openapi | no (S9) |
 | `report_not_anonymous` | 409 | openapi | no (S4) |
 | `protected_report_type` | 409 | openapi | yes (S2 B-1) |
@@ -626,7 +626,8 @@ AI drafts: the contract changes of S8 A1 (plan `docs/plans/S8.md` §3.3, §3.4).
 
 | Operation | Contract | Backend | Tested |
 |---|---|---|---|
-| `createAiDraftFromText`, `createAiDraftFromAudio`, `getAiDraft`, `updateAiDraft`, `cancelAiDraft`, `confirmAiDraft` | yes (updated S8 A1) | no (S8 A5/A6) | no |
+| `createAiDraftFromText`, `createAiDraftFromAudio`, `getAiDraft`, `updateAiDraft`, `cancelAiDraft` | yes (updated S8 A1) | yes (S8 A5, 2026-12-14); both creates answer 503 + fallback while the assistant is off | yes (Pest, validated against the contract) |
+| `confirmAiDraft` | yes (updated S8 A1) | no (S8 A6) | no |
 
 **Contract changes (`packages/api-types` regenerated in the same commit):**
 - **S8-G1:** named examples on all six operations: text and voice drafts, low confidence (type and severity `null`), edited, cancelled, confirmed 201 and replay 200, 409, 422 `report_type_required`, 422 SOS type, 422 audio, 422 `input_too_long`, 413, 503 with fallback.

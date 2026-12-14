@@ -989,3 +989,20 @@ Plan: `docs/plans/S8.md` rev. 11 (technical content frozen at rev. 10; owner app
 **Next:** owner approves the push. Then A0 (CLAUDE.md fixes, G-DOCS approved): `apps/api/CLAUDE.md` still states the old AI client rule (90 s / 30 s, 1 retry) and placeholder slugs and thresholds, and `apps/ai-service/CLAUDE.md` still lists placeholder slugs and "description = cleaned input text" from the ai-service; the code follows the approved plan (Q10, C1, A-4). Then A5 (draft endpoints).
 
 **Open:** CI not yet run for these commits. Nothing in A3/A4 changes the contract or a shared package, so Track B needs no action.
+
+## S8 — step A5 and housekeeping (2026-12-14)
+
+**Done (local commits on `main`, not pushed):**
+- Local dev DB `istigaba` migrated (`2026_12_14_000001_add_s8_columns_to_ai_extractions`, batch 2; additive, nothing destructive).
+- `275ebc0` Track B notes: one ordered list of open actions at the top of `CONTRACT_NOTES_TRACK_B.md`.
+- `f1ef7cc` `VERSIONS.md`: python-multipart (A3); the encoder is chosen on dev under C2, not pinned.
+- `d7fbd9c` **A5.1** draft model, transition table, C1 slug map, T3 cleanup, body caps.
+- `904a27f` **A5.2** text create; DB-TO write; D-1..D-10 on PostgreSQL 18 with real commits (D-7A backend terminated: no row, reconnect; D-7B client cut after COMMIT through a test-only TCP relay: row complete).
+- `b0d72fe` **Reporting** (own commit, owner-approved scope): `ReportMediaProbeTimedOut` / `ReportMediaProbeUnavailable` extend `InvalidReportMedia`, optional probe timeout (default 8 s); existing Reporting and Assignments tests unchanged and green.
+- `abf4f31` **A5.3** voice create with VAL-1 V-a guards; zero audio files and no staging folder on every path (success, transcribe failure, probe timeout, transcription timeout, ai-service unreachable, extract failure, DB failure, invalid media, probe start failure).
+- `a3d298c` **A5.4** get/update/cancel, `CitizenAiDraftResource`, five routes; contract-validated HTTP tests; route authorization green.
+- Gates before every commit: Pint, Larastan, full Pest (1141/1141 at the end).
+
+**Next:** owner approves the push; then A6 (confirm → report, operations projection, privacy suite; H1 sign-off as its exit criterion) and A7 (purge job).
+
+**Notes:** the AI create endpoints stay 503 + fallback until activation (`AI_ASSISTANT_ENABLED=false`). CI not yet run for these commits. Track B: nothing new beyond the ordered list.
