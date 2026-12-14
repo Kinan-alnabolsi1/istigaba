@@ -978,3 +978,14 @@ Plan: `docs/plans/S8.md` rev. 11 (technical content frozen at rev. 10; owner app
 **Next:** owner approves the push; then tell Track B to pull, run `/sync-track-a` and `php artisan migrate` (A9 and A1 notes included). Remaining S8a steps with all gates approved: A0 (CLAUDE.md fixes only), A3, A4; then A5 → A6 (H1 sign-off as its exit criterion) → A7; A8 waits for G-METRICS / G-TESTPLAN.
 
 **Blockers / open:** S8b items unchanged (people, rubric, data, gold, licenses). The local dev database still needs `php artisan migrate` (only the test DB was migrated). CI not yet run for these commits.
+
+## S8 — steps A4 and A3 (2026-12-14)
+
+**Done (local commits on `main`, not pushed):**
+- `b868a0b` **A4** Laravel side: T-START (`ISTIGABA_START_NS` in `public/index.php`) and a monotonic `Deadline`; `bootstrap_ms` in the access log; `HttpAiServiceGateway` (only audio or `{text}` + request id + internal key; connect 1 s, total min(cap, remaining − 2 s), no call under 1 s; extract retried once only after a connect-phase failure or an early `busy` with ≥ 8 s left; transcription never retried; ERR-MAP classification); `AiComponentUnavailable` (503 + `fallback: manual_report`) and `AiInputTooLong` (422 `input_text`); `AiDraftQuota` (reserve before the call, release when no inference ran; U-4 resolved: native `RateLimiter::decrement`); redaction of descriptions/source text; `config/ai.php` (assistant off). Guzzle 8 reports "never connected" as a typed `ConnectException`, which is how the connect phase is detected. Pint, Larastan, Pest 1016/1016.
+- `2d7fe21` `python-multipart==0.0.34` (G-DEP-S8A), locks regenerated, no other package changed, pip-audit clean.
+- `669c57a` **A3** ai-service: `/transcribe` and `/extract` behind the internal key and the off-by-default gates; fakes in `tests/` only; temp audio deleted on every path; L-2 windows, L-3 48-window limit before inference, L-4 busy, L-6; registry with SHA-256 manifests; OpenAPI snapshot regenerated. ruff, mypy strict, pytest 58/58.
+
+**Next:** owner approves the push. Then A0 (CLAUDE.md fixes, G-DOCS approved): `apps/api/CLAUDE.md` still states the old AI client rule (90 s / 30 s, 1 retry) and placeholder slugs and thresholds, and `apps/ai-service/CLAUDE.md` still lists placeholder slugs and "description = cleaned input text" from the ai-service; the code follows the approved plan (Q10, C1, A-4). Then A5 (draft endpoints).
+
+**Open:** CI not yet run for these commits. Nothing in A3/A4 changes the contract or a shared package, so Track B needs no action.
