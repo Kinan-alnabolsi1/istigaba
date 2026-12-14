@@ -6,12 +6,15 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Screen } from '../../../components/Screen';
 import { auth } from '../../../lib/api';
+import { useRealtime } from '../../../lib/realtime';
 
 export function AuthGate({ onReady }: { onReady: () => void }) {
   const { t } = useTranslation();
   const tokens = useTokens();
   const retry = auth.useBootstrap();
   const status = auth.useSession((s) => s.status);
+  // S6 P4: live updates while signed in and in the foreground (connects and disconnects by itself).
+  useRealtime();
 
   useEffect(() => {
     if (status !== 'booting') onReady();

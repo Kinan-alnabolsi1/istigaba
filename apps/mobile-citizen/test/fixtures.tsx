@@ -9,6 +9,7 @@ import { AppProviders } from '../src/components/AppProviders';
 import { auth } from '../src/lib/api';
 import { useLanguageStore } from '../src/stores/language.store';
 import { useThemeStore } from '../src/stores/theme.store';
+import { useRealtimeStore } from '../src/stores/realtime.store';
 
 export const tokens: TokenPair = {
   access_token: 'access-1',
@@ -94,6 +95,7 @@ export async function resetAll(): Promise<void> {
   await SecureStore.deleteItemAsync('istigaba.refresh_token');
   auth.session.store.setState({ status: 'signedOut', reason: null });
   useThemeStore.setState({ preference: 'system' });
+  useRealtimeStore.setState({ status: 'idle' });
   useLanguageStore.getState().setLanguage('ar');
 }
 

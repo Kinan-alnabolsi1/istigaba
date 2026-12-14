@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, View } from 'react-native';
 import { AppBar } from '../../../components/AppBar';
+import { LiveIndicator } from '../../../components/LiveIndicator';
 import { useMessageText } from '../../../lib/messages';
 import { FilterChips } from '../components/FilterChips';
 import { ReportCard } from '../components/ReportCard';
@@ -80,7 +81,7 @@ export function MyReportsScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <AppBar title={t('mobile:reports.list.title')} />
+      <AppBar title={t('mobile:reports.list.title')} action={<LiveIndicator />} />
       <View className="px-4 pt-4">
         <FilterChips value={filter} onChange={setFilter} />
       </View>

@@ -24,6 +24,7 @@ import { ActiveReportCard } from '../features/my-reports';
 import { NotificationBell } from '../features/notifications';
 import { SosBanner } from '../features/sos';
 import { auth } from '../lib/api';
+import { LiveIndicator } from './LiveIndicator';
 import { Screen } from './Screen';
 
 function HomeIcon({ icon: Icon, filled = false }: { icon: LucideIcon; filled?: boolean }) {
@@ -154,6 +155,7 @@ export function HomeScreen() {
               {me.data.full_name}
             </Text>
           ) : null}
+          <LiveIndicator />
         </View>
         <NotificationBell />
       </View>
