@@ -536,11 +536,19 @@ export const ar = {
         addPhoto: 'إضافة صورة',
         removeAttachment: 'إزالة المرفق',
         sizeMb: '{{size}} ميغابايت',
+        // S7 close-out C3 (plan §12.5): sizes below 1 MB.
+        sizeKb: '{{size}} كيلوبايت',
         imageType: 'يمكن إرفاق صور بصيغة JPEG أو PNG أو WebP فقط.',
         imageSize: 'يجب ألا يتجاوز حجم الصورة {{max}} ميغابايت.',
         pickFailed: 'تعذر فتح الصور. تحقق من إذن الوصول إلى الصور في الإعدادات.',
         sending: 'جارٍ الإرسال… {{percent}}%',
       },
+      // S7 close-out TB-S7-3 (plan §12.2): History tab (active=false, design 08). The empty state
+      // has no design.
+      historyEmptyTitle: 'لا توجد مهام منتهية',
+      historyEmptyBody: 'ستظهر هنا المهام المكتملة والملغاة لوحدتك.',
+      endedToday: 'اليوم {{time}}',
+      endedYesterday: 'أمس {{time}}',
     },
     // S7 P1: Unit tab; availability and location arrive in P5a.
     unit: {
@@ -575,6 +583,13 @@ export const ar = {
       locationUnavailable: 'تعذر تحديد موقعك. تأكد من تفعيل الموقع ثم حاول مرة أخرى.',
       locationTimeout: 'استغرق تحديد موقعك وقتاً طويلاً. حاول مرة أخرى.',
       mapNote: 'تظهر حالة الوحدة وموقعها على خريطة غرفة العمليات عند اختيار وحدة للإسناد.',
+      // S7 close-out TB-S7-2 (plan §12.1): unit read (getMyFieldUnit). Loading, read error, the
+      // no-unit notice and the "never" line have no design.
+      chipLabel: 'جاهزية الوحدة: {{level}}',
+      loading: 'جارٍ تحميل الوحدة…',
+      loadError: 'تعذّر تحميل بيانات الوحدة',
+      noUnit: 'حسابك غير مرتبط بوحدة ميدانية. تواصل مع المسؤول.',
+      locationNever: 'آخر تحديث: لم يُحدَّث بعد',
     },
     // S8 (docs/plans/S8-mobile.md): citizen AI assistant. P1: home card (design 01-home) and the
     // assistant screen header, intro, identity note and composer (design 09-ai-assistant).
