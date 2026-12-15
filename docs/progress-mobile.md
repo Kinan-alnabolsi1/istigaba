@@ -2939,3 +2939,73 @@ Plan: `docs/plans/S10-mobile.md` (approved, Q1–Q12 recommended answers). Nothi
 - Owner device checks: field Missions header indicator; web-ops changes appearing live on both apps (TB-S7-1 "Done when").
 - Track A requests still open: `authorizeChannel` `window.location` check in api-client; `VERSIONS.md` rows.
 - Nothing committed.
+
+## 2026-12-15 — S7 close-out: TB-S7-2 unit read, TB-S7-3 History tab, C3 small fixes (FR-021, FR-031, FR-033) — Implemented, uncommitted
+
+Plan: `docs/plans/S7-mobile.md` §12, approved by the owner on 2026-12-15 with C3. Session start: `git pull --rebase` (only `docs/plans/S8.md` from Track A), baseline field tsc clean, Jest 258 passed / 42 skipped. No Track A file, package or dependency changed.
+
+### C1 — TB-S7-2: unit read with `GET /field/unit` (FR-021)
+
+- `unitApi.get()` (getMyFieldUnit). `useUnit()` reads `['unit','self']`; a 403 (`forbidden`, rep without a unit) is final, other failures retry once. Readers that only display the state (chip, location sender) reuse the cache (`refetchOnMount: false`, `retryOnMount: false`) so a late mount never reads twice.
+- A PATCH 200 is still written to the same key (ticket order kept); a read still in flight is cancelled first, so it can never overwrite the newer answer.
+- Refetch on app foreground (focus manager), on Unit/Missions tab focus (`useRefetchUnitOnFocus`) and on pull-to-refresh (Unit screen).
+- Unit screen: availability preselected from the read; the "not shown yet" notice is no longer rendered; loading (cards locked, nothing checked), read error + Retry, 403 "not linked to a unit" notice (no picker, no location card); location card from the read on first render, "Last updated: never" without a fix.
+- `UnitAvailabilityChip` (dot + label on `avail-{level}-bg/-fg/-border`, accessible "Unit availability: Busy") on the unit card (09) and in the Missions header next to the LiveIndicator (02). Hidden while unknown.
+- On duty = availability from the server ≠ `offline`; unknown (pending, error, 403) = not on duty (D-21). The sender now also starts from the read alone (tab layout), without opening the Unit tab.
+- Map preview (design 09, optional): not done (MapLibre not installed in mobile-field).
+
+### C2 — TB-S7-3: History tab with `active=false` (FR-031)
+
+- `missionsKeys.history = ['missions','list',{active:false}]`, `useHistoryMissions(enabled)`: infinite, 20 per page, first requested when History is opened, never shared with Active.
+- `MissionTabs` controlled (both radios); `MissionsScreen` keeps the tab in local state, per-tab loading / empty (new History empty state) / error + Retry / paging / pull / tab-focus refetch; the "ordered by severity" note on Active only.
+- Client sort removed (`sortMissions` and its test): both lists keep the server order (S7-G3).
+- History card (design 08): severity, type, short id, labelled status badge, end time "Today 23:28" / "Yesterday 09:40" / "14 Nov 16:22" from `completed_at`/`cancelled_at` (assigned time if neither); cancelled card adds the neutral Q7 note (also in its accessible name).
+- Detail: unchanged for completed (design 07) and cancelled (Q7 notice, no step buttons); "Add another action report" is hidden once the report is `closed`.
+- Notification → mission lookup: the second search is now `active=false`.
+- Realtime: `['missions']` prefix invalidation covers History; proved by a test (no code change).
+
+### C3 — smaller S7 findings (FR-033)
+
+- Photo size: whole KB below 1 MB ("30 KB", minimum 1), "1.8 MB" from 1 MB (new key `mobile.missions.action.sizeKb`).
+- 422 on submit: nested `attachment.*` keys go under the photo; a 422 on a field the form does not show displays the server's field message instead of the generic `validation_failed` text. Note: the "generic error" Track A saw on 2026-12-11 came from their :8000 API without `upload_tmp_dir` (PHP temp-file failure), which the app could not map. With the correctly started API the `attachment` message already showed under the photo.
+- Not done here: address line / map preview on detail and completed (MapLibre); the same 422 handling in mobile-citizen (separate session).
+
+### i18n (new keys only, ar + en)
+
+`mobile.missions.{historyEmptyTitle, historyEmptyBody, endedToday, endedYesterday}`, `mobile.missions.action.sizeKb`, `mobile.unit.{chipLabel, loading, loadError, noUnit, locationNever}`. `mobile.missions.historyUnavailable` and `mobile.unit.availabilityUnknown` are now unused and left in place (removal is Track A's call).
+
+### Gates
+
+- mobile-field: `tsc --noEmit` clean, ESLint clean, Prettier clean, Jest **294 passed / 45 skipped** (baseline 258 / 42; the 3 new skips are opt-in Prism smokes: `getMyFieldUnit` 200 and 403, `listFieldAssignments active=false`).
+- `packages/i18n`: typecheck clean, Vitest 8 passed. mobile-citizen typecheck clean. Root `pnpm traceability` exit 0.
+- Prism smokes not run in this session (no `pnpm mock:api` running).
+
+### Not done / open
+
+- **Device checks (owner)** — S7 stays open until they pass:
+  - TB-S7-2: set Busy, restart the app → Busy is selected and the Missions chip says Busy; change availability from another session of unit 2 → shows after focus or pull; the location card shows the server value on first render.
+  - TB-S7-3: as a rep of unit 2 «شرطة المزة 2», History lists the unit's finished missions newest first (more than the 3 rows in the contract notes, because of the 2026-12-14 tests); a completed one opens design 07, a cancelled one the neutral notice without step buttons; a realtime event updates History.
+  - ar/en and light/dark on 02/08/09; compare with the PNGs (no design: unit loading/error/403, History empty/error, chip + live indicator side by side).
+- Track A requests still open: api-client `broadcastingAuthUrl()` `window.location` check; `VERSIONS.md` rows (laravel-echo 2.6.3, pusher-js 8.6.0, netinfo 12.0.1).
+- Nothing committed (commits only when the owner says).
+
+### Device check by the agent (2026-12-15, Pixel_8 emulator, real API + Reverb + queue)
+
+Setup: API `php84 -S 127.0.0.1:8000` with `upload_tmp_dir` (not `artisan serve`), `reverb:start` on 8080, `queue:work`, Metro on 8082 with the API and Reverb on `localhost` through `adb reverse` (8000, 8080, 8081, 8082). Signed in as a unit 2 «شرطة المزة 2» rep; a second session of the other unit 2 rep (police.rep, same unit) made the "change elsewhere" calls.
+
+- TB-S7-2 passed: one `GET /field/unit` at start and one on Unit tab focus; availability preselected and the location card from the read on first render ("updated 9 Dec 16:35"); set Busy → force-stop and reopen → Missions chip Busy and Busy checked; second session sets Available → shown on Missions tab focus; second session sets Offline while the app is in the background → shown on return to the foreground; second session sets Busy → shown after pull-to-refresh on Unit. Chip checked ar/en, light/dark.
+- TB-S7-3 passed: History lists the unit's 2 finished missions (the server has only 2 for unit 2, not "more than 3"), newest first as returned by `active=false`: cancelled «ابتزاز» "Yesterday 21:17" with the neutral notice, completed «انهيار» "Yesterday 20:25". Cancelled detail: Q7 notice, stepper, no step buttons. Completed detail (design 07): steps, action report, "waiting to be closed"; "Add another action report" shown because the report is `mission_completed`, not closed. Checked ar (RTL) and en, light and dark.
+- C3 passed: a 135 KB photo shows "135 KB" (was "0.1 MB"). The form was left without submitting. The 422 paths were not triggered on the device (Jest only).
+- Bug found and fixed: in Arabic the unselected (and any re-mounted) Active label drew «النشطة» without "(1)": Android laid it out a pixel too narrow and wrapped " (1)" onto a hidden second line (the accessibility text was right). `MissionTabs` labels now use `numberOfLines={1}`; new test "both tab labels stay on one line"; verified on the device in both states, light and dark. Gates after the fix: tsc, ESLint, Prettier clean; Jest 295 passed / 45 skipped.
+- Finding, not changed (S7 P5a code): `getCurrentPosition` asks for `Accuracy.Balanced`, which on this emulator needs Google "Location Accuracy". It was off (the Google consent dialog was declined), so every fix failed even with an emulator GPS fix: the periodic sender sent nothing and "Update location now" showed "could not be determined". Location permission was granted to the field app through adb for the test.
+- Not checked by the agent: a realtime event moving a mission into History (needs a dispatcher action), the 403 "no unit" and "never" states (need other data), comparison with the design PNGs.
+- Device left as found: availability Available, language English, theme System. Servers, emulator and Metro left running for the owner's manual check. Nothing committed.
+
+### Owner manual check (2026-12-15) — done
+
+- The owner tested on the emulator with web-ops (localhost:5173) against the same API and Reverb and reported the check finished.
+- A new assignment from web-ops («حادث مروري», unit 2) appeared in Active; Active stays oldest first within the same severity (S7-G3, as designed).
+- Questions answered from the contract, no change: a Busy unit can be assigned (`createAssignment`: "Any unit may be chosen whatever its availability", D-21); "Update location now" stays available while Offline (Q10), while the periodic sender stops (server `location_updated_at` unchanged).
+- Language switch reloads the app (RTL/LTR); the white flash comes from the OS-themed native splash, and the yellow LogBox toast (pre-existing require cycle missions ↔ notifications) is dev-only.
+- Committed: `feat(i18n)` (keys) and `feat(mobile-field)` (code + tests), then this docs commit. Not pushed.
+- Still open: location fix fallback when Google Location Accuracy is off (owner: not now); Track A requests (`broadcastingAuthUrl()` window.location check, `VERSIONS.md` rows); remove the two unused i18n keys (Track A).
