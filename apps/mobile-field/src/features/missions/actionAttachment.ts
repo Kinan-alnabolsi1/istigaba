@@ -25,7 +25,16 @@ export function checkActionImage(image: PickedImage): Message | null {
   return null;
 }
 
-/** "1.8": megabytes with one decimal, Latin digits (design 06). */
-export function formatMb(bytes: number): string {
-  return (bytes / MB).toFixed(1);
+/**
+ * The photo size line (design 06): "1.8 MB" with one decimal from 1 MB, whole kilobytes below it
+ * ("30 KB", at least 1), so a small photo never reads "0.0 MB" (S7 close-out C3). Latin digits.
+ */
+export function formatSize(bytes: number): Message {
+  if (bytes >= MB) {
+    return { key: 'mobile:missions.action.sizeMb', params: { size: (bytes / MB).toFixed(1) } };
+  }
+  return {
+    key: 'mobile:missions.action.sizeKb',
+    params: { size: String(Math.max(1, Math.round(bytes / 1024))) },
+  };
 }

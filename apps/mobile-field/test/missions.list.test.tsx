@@ -1,8 +1,9 @@
-// S7 P1: tabs and missions list (FR-031, NFR-013, NFR-022; designs 02 and 08 (layout), 10 (tab bar)),
-// against a mocked API client in the contract shape (listFieldAssignments, FieldAssignmentSummary).
-// Owner decisions (docs/plans/S7-mobile.md §10.3): Q1 tab bar, Q6 History disabled until S7-G3,
-// Q8 client order by severity then assigned_at, Q9 no availability chip before S7-G1.
-// No realtime: new missions appear on tab focus, app foreground or pull-to-refresh only (P7 later).
+// S7 P1 + close-out (TB-S7-2, TB-S7-3): tabs, missions list, History tab and the header availability
+// chip (FR-031, FR-021, NFR-013, NFR-022; designs 02, 08, 10 (tab bar)), against a mocked API client
+// in the contract shape (listFieldAssignments with active=true/false, FieldAssignmentSummary with
+// completed_at/cancelled_at, getMyFieldUnit). The server orders both lists (S7-G3): Active by
+// severity then oldest assignment, History newest first; the app keeps that order. Realtime is
+// covered in missions.realtime.test.tsx; here the lists refetch on tab focus, foreground and pull.
 import type { Schema } from '@istigaba/api-types';
 import { colorsFor } from '@istigaba/config';
 import { resources } from '@istigaba/i18n';
@@ -13,7 +14,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import MissionsRoute from '../app/(tabs)/index';
 import TabsLayout from '../app/(tabs)/_layout';
 import UnitRoute from '../app/(tabs)/unit';
-import { MissionsScreen, sortMissions } from '../src/features/missions';
+import { MissionsScreen } from '../src/features/missions';
 import { missionsApi } from '../src/features/missions/api/missions.api';
 import { api } from '../src/lib/api';
 import { useLanguageStore } from '../src/stores/language.store';
@@ -118,11 +119,69 @@ const GAS = mission(
   },
 );
 
+const yesterday = (h: number, m: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  d.setHours(h, m, 0, 0);
+  return d.toISOString();
+};
+
+// Design 08: finished missions of the unit, newest first as the server returns them (S7-G3/G4).
+const DONE_TODAY = mission(
+  71,
+  'critical',
+  {
+    mission_status: 'mission_completed',
+    assigned_at: today(22, 45),
+    completed_at: today(23, 28),
+    report_id: '0b9f2c4a-7171-4000-8000-000000000071',
+  },
+  {
+    report_type: { id: 1, category: 'الطوارئ المدنية', name: 'حريق منتهٍ' },
+    status: 'mission_completed',
+  },
+);
+const CANCELLED_TODAY = mission(
+  72,
+  'high',
+  {
+    mission_status: 'cancelled',
+    assigned_at: today(18, 50),
+    cancelled_at: today(19, 14),
+    report_id: '3a77d0e5-7272-4000-8000-000000000072',
+  },
+  { report_type: { id: 3, category: 'الطوارئ المدنية', name: 'انهيار ملغى' }, status: 'assigned' },
+);
+const DONE_YESTERDAY = mission(
+  73,
+  'medium',
+  { mission_status: 'mission_completed', completed_at: yesterday(9, 40) },
+  { report_type: { id: 4, category: 'الطوارئ المدنية', name: 'فيضان منتهٍ' }, status: 'closed' },
+);
+const DONE_OLDER = mission(
+  74,
+  'low',
+  { mission_status: 'mission_completed', completed_at: earlierThisYear() },
+  { report_type: { id: 5, category: 'الطوارئ المدنية', name: 'حاوية منتهية' }, status: 'closed' },
+);
+
 type Options = { query?: Record<string, unknown> };
 type Call = [string, string, Options | undefined];
 let request: jest.Mock;
 let items: Summary[];
+/** The unit's finished missions: what `active=false` returns, newest first. */
+let history: Summary[];
 let listResult: (query: Record<string, unknown>) => Promise<unknown>;
+/** The server's answer to GET /field/unit (getMyFieldUnit, TB-S7-2). */
+let unitResult: () => Promise<unknown>;
+const unitFromServer = (availability: 'available' | 'busy' | 'offline') => ({
+  id: 3,
+  name: 'إطفاء المزة 3',
+  unit_type: 'الدفاع المدني',
+  availability,
+  location: null,
+  location_updated_at: null,
+});
 
 function page(data: Summary[], pageNo = 1, total = data.length) {
   return { data, meta: { page: pageNo, per_page: 20, total } };
@@ -130,9 +189,12 @@ function page(data: Summary[], pageNo = 1, total = data.length) {
 
 function mockApi() {
   items = [GAS, FIRE];
-  listResult = async () => page(items);
+  history = [DONE_TODAY, CANCELLED_TODAY, DONE_YESTERDAY, DONE_OLDER];
+  listResult = async (query) => page(query.active === false ? history : items);
+  unitResult = async () => unitFromServer('busy');
   request = jest.fn(async (...[method, path, options]: Call) => {
     if (method === 'get' && path === '/field/assignments') return listResult(options?.query ?? {});
+    if (method === 'get' && path === '/field/unit') return unitResult();
     throw new Error(`unexpected ${method} ${path}`);
   });
   jest.spyOn(api, 'request').mockImplementation(request as never);
@@ -222,27 +284,59 @@ describe('FR-031 field tab bar', () => {
     expect(await screen.findByText('حريق')).toBeTruthy();
   });
 
-  // P5a replaced P1's interim notice with the unit screen (test/unit.test.tsx); opening the tab still
-  // sends no request, because the unit's state has no field read yet (S7-G1).
-  it('FR-031 FR-021 the unit tab exists with its app bar and opens without any request (S7-G1)', async () => {
+  // P5a replaced P1's interim notice with the unit screen (test/unit.test.tsx); TB-S7-2 reads the
+  // unit's state when the tab opens (getMyFieldUnit).
+  it('FR-031 FR-021 the unit tab exists with its app bar and reads only GET /field/unit', async () => {
     await renderApp(<UnitRoute />);
     expect(screen.getByRole('header', { name: resources.ar.mobile.unit.title })).toBeTruthy();
     expect(screen.getByText(resources.ar.mobile.unit.availabilityTitle)).toBeTruthy();
     expect(screen.queryByText(resources.ar.mobile.unit.notYet)).toBeNull();
     await act(async () => undefined);
-    expect(request).not.toHaveBeenCalled();
+    expect(request.mock.calls.map((c: Call) => [c[0], c[1]])).toEqual([['get', '/field/unit']]);
   });
 });
 
 describe('FR-031 missions list (design 02)', () => {
-  it('FR-031 the header shows the unit type and name from /me, and no availability chip before S7-G1', async () => {
+  const chipName = (level: 'available' | 'busy' | 'offline') =>
+    resources.ar.mobile.unit.chipLabel.replace(
+      '{{level}}',
+      resources.ar.mobile.unit.availability[level],
+    );
+
+  it('FR-031 FR-021 the header shows the unit type and name from /me and the availability chip from the read', async () => {
     await renderApp(<MissionsScreen />);
     expect(await screen.findByRole('header', { name: 'إطفاء المزة 3' })).toBeTruthy();
     expect(screen.getByText('الدفاع المدني')).toBeTruthy();
-    // Q9: availability is unknown to the field app until Track A adds a read (S7-G1).
+    // TB-S7-2 (designs 02/09): the chip says Busy, with a label (never colour alone).
+    const busy = await screen.findByLabelText(chipName('busy'));
+    expect(within(busy).getByText('مشغولة')).toBeTruthy();
+    expect(busy).toHaveStyle({ backgroundColor: light['avail-busy-bg'] });
+  });
+
+  it('FR-021 no chip while the unit read is pending, failed or refused (403)', async () => {
+    unitResult = async () => {
+      throw apiError(403, 'forbidden');
+    };
+    await renderApp(<MissionsScreen />);
+    await screen.findByText('حريق');
+    await act(async () => undefined);
+    for (const level of ['available', 'busy', 'offline'] as const) {
+      expect(screen.queryByLabelText(chipName(level))).toBeNull();
+    }
     for (const label of ['متاحة', 'مشغولة', 'غير متصلة']) {
       expect(screen.queryByText(label)).toBeNull();
     }
+  });
+
+  it('FR-021 returning to the missions tab reads the unit again (a change made elsewhere shows)', async () => {
+    await renderApp(<MissionsScreen />);
+    await screen.findByLabelText(chipName('busy'));
+    unitResult = async () => unitFromServer('available');
+    await act(async () => {
+      for (const effect of mockFocusEffects) effect();
+    });
+    expect(await screen.findByLabelText(chipName('available'))).toBeTruthy();
+    expect(screen.queryByLabelText(chipName('busy'))).toBeNull();
   });
 
   it('FR-031 lists only active assignments, 20 per page, and shows the active total', async () => {
@@ -273,31 +367,17 @@ describe('FR-031 missions list (design 02)', () => {
     expect(ar.status.en_route).toBe('في الطريق');
   });
 
-  it('FR-031 cards are ordered by severity, then oldest assignment first (owner Q8)', async () => {
+  it('FR-031 S7-G3 Active keeps the server order (no client sort) and the "ordered by severity" note', async () => {
+    // Deliberately not severity-sorted: whatever the server sends is drawn in that order.
     const low = mission(11, 'low', { assigned_at: today(8, 0) });
     const none = mission(12, null, { assigned_at: today(7, 0) });
-    const criticalLate = mission(13, 'critical', { assigned_at: today(10, 30) });
-    const criticalEarly = mission(14, 'critical', { assigned_at: today(10, 0) });
-    const high = mission(15, 'high', { assigned_at: today(6, 0) });
-    const medium = mission(16, 'medium', { assigned_at: today(5, 0) });
-    items = [low, none, criticalLate, high, criticalEarly, medium];
+    const critical = mission(13, 'critical', { assigned_at: today(10, 30) });
+    items = [low, none, critical];
     await renderApp(<MissionsScreen />);
     await screen.findByText('مهمة 11');
 
-    expect(cardIds()).toEqual(
-      [criticalEarly, criticalLate, high, medium, low, none].map((m) => m.id),
-    );
-    // The design note is kept with the client order (Q8).
+    expect(cardIds()).toEqual([low, none, critical].map((m) => m.id));
     expect(screen.getByText(ar.orderNote)).toBeTruthy();
-  });
-
-  it('FR-031 sortMissions does not change its input and keeps equal rows stable', () => {
-    const a = mission(21, 'high', { assigned_at: today(9, 0) });
-    const b = mission(22, 'high', { assigned_at: today(9, 0) });
-    const c = mission(23, null, { assigned_at: today(1, 0) });
-    const input = [c, b, a];
-    expect(sortMissions(input).map((m) => m.id)).toEqual([b.id, a.id, c.id]);
-    expect(input.map((m) => m.id)).toEqual([c.id, b.id, a.id]);
   });
 
   it('FR-031 a mission without severity says "not set" and a missing location draws no line', async () => {
@@ -316,24 +396,187 @@ describe('FR-031 missions list (design 02)', () => {
     expect(within(card(older)).getByText(/^أُسندت 14 .+ 16:22$/)).toBeTruthy();
   });
 
-  it('FR-031 History is disabled until Track A defines active=false (owner Q6); tapping it explains why', async () => {
+  it('FR-031 nothing asks for History until the History tab is opened', async () => {
+    await renderApp(<MissionsScreen />);
+    await screen.findByText('حريق');
+    await act(async () => undefined);
+    expect(listCalls().every((q) => q?.active === true)).toBe(true);
+    const history = screen.getByRole('radio', { name: ar.history });
+    expect(history).not.toBeDisabled();
+    expect(history).not.toBeSelected();
+    expect(screen.queryByText(ar.historyUnavailable)).toBeNull();
+  });
+
+  it('FR-031 NFR-022 both tab labels stay on one line in either state (Android wrapped "(n)" in Arabic)', async () => {
+    await renderApp(<MissionsScreen />);
+    await screen.findByText('حريق');
+    const labels = () =>
+      [/^النشطة/, new RegExp(`^${ar.history}$`)].map((name) =>
+        within(screen.getByRole('radio', { name })).getByText(name),
+      );
+    for (const label of labels()) expect(label.props.numberOfLines).toBe(1);
+    await fireEvent.press(screen.getByRole('radio', { name: ar.history }));
+    for (const label of labels()) expect(label.props.numberOfLines).toBe(1);
+  });
+
+  it('FR-031 TB-S7-3 History lists active=false on its own query, newest first as received; Active rows never mix in', async () => {
     await renderApp(<MissionsScreen />);
     await screen.findByText('حريق');
 
-    const history = screen.getByRole('radio', { name: ar.history });
-    expect(history).toBeDisabled();
-    expect(history).not.toBeSelected();
-    expect(screen.queryByText(ar.historyUnavailable)).toBeNull();
+    await fireEvent.press(screen.getByRole('radio', { name: ar.history }));
+    expect(await screen.findByText('حريق منتهٍ')).toBeTruthy();
+    expect(listCalls().at(-1)).toEqual({ active: false, page: 1, per_page: 20 });
+    expect(screen.getByRole('radio', { name: ar.history })).toBeSelected();
+    expect(screen.getByRole('radio', { name: 'النشطة (2)' })).not.toBeSelected();
+    expect(cardIds()).toEqual(history.map((m) => m.id));
+    // The Active rows and the severity note belong to Active only.
+    expect(screen.queryByText('تسرب غاز')).toBeNull();
+    expect(screen.queryByText(ar.orderNote)).toBeNull();
 
-    await fireEvent.press(history);
-    expect(await screen.findByText(ar.historyUnavailable)).toBeTruthy();
-    // The Active list stays; no history request (active=false) is ever sent.
-    expect(screen.getByText('حريق')).toBeTruthy();
-    expect(listCalls().every((q) => q?.active === true)).toBe(true);
-    expect(screen.getByRole('radio', { name: 'النشطة (2)' })).toBeSelected();
+    // Back to Active: its own cached list, its own order, the note again.
+    await fireEvent.press(screen.getByRole('radio', { name: 'النشطة (2)' }));
+    expect(await screen.findByText('تسرب غاز')).toBeTruthy();
+    expect(cardIds()).toEqual([GAS, FIRE].map((m) => m.id));
+    expect(screen.queryByText('حريق منتهٍ')).toBeNull();
+    expect(screen.getByText(ar.orderNote)).toBeTruthy();
   });
 
-  it('FR-031 the next page loads on scroll, the order covers every loaded page, and pull-to-refresh refetches', async () => {
+  it('FR-031 TB-S7-3 a History card shows type, short id, severity, a labelled status and the end time (design 08)', async () => {
+    await renderApp(<MissionsScreen />);
+    await screen.findByText('حريق');
+    await fireEvent.press(screen.getByRole('radio', { name: ar.history }));
+
+    const done = within(await screen.findByTestId(`mission-${DONE_TODAY.id}`));
+    expect(done.getByText(`الطوارئ المدنية · ${isolated('#0B9F2C4A')}`)).toBeTruthy();
+    expect(done.getByText(`الخطورة: ${sevAr.critical}`)).toBeTruthy();
+    expect(done.getByText(ar.status.mission_completed)).toBeTruthy();
+    expect(done.getByText(ar.endedToday.replace('{{time}}', '23:28'))).toBeTruthy();
+    expect(done.queryByText(/أُسندت/)).toBeNull();
+    expect(done.queryByText(ar.detail.cancelledNotice)).toBeNull();
+
+    const cancelled = within(card(CANCELLED_TODAY));
+    expect(cancelled.getByText(ar.status.cancelled)).toBeTruthy();
+    expect(cancelled.getByText(ar.endedToday.replace('{{time}}', '19:14'))).toBeTruthy();
+    // Q7: the neutral note (the cause may be a reassignment or an early close).
+    expect(cancelled.getByText(ar.detail.cancelledNotice)).toBeTruthy();
+
+    expect(
+      within(card(DONE_YESTERDAY)).getByText(ar.endedYesterday.replace('{{time}}', '09:40')),
+    ).toBeTruthy();
+    expect(within(card(DONE_OLDER)).getByText(/^14 .+ 16:22$/)).toBeTruthy();
+
+    // The accessible name reads the status and the end time too.
+    const name = String(card(CANCELLED_TODAY).props.accessibilityLabel);
+    expect(name).toContain(ar.status.cancelled);
+    expect(name).toContain(ar.endedToday.replace('{{time}}', '19:14'));
+  });
+
+  it('FR-031 TB-S7-3 a history row without an end time falls back to its assigned time', async () => {
+    history = [
+      mission(75, 'low', { mission_status: 'mission_completed', assigned_at: today(9, 5) }),
+    ];
+    await renderApp(<MissionsScreen />);
+    await screen.findByText('حريق');
+    await fireEvent.press(screen.getByRole('radio', { name: ar.history }));
+    expect(await screen.findByText('أُسندت اليوم 09:05')).toBeTruthy();
+  });
+
+  it('FR-031 TB-S7-3 History pages on scroll with active=false, and pull-to-refresh refetches History', async () => {
+    const first = [DONE_TODAY, CANCELLED_TODAY];
+    const second = [DONE_YESTERDAY];
+    listResult = async (query) =>
+      query.active === false
+        ? query.page === 1
+          ? page(first, 1, 21)
+          : page(second, 2, 21)
+        : page(items);
+    await renderApp(<MissionsScreen />);
+    await screen.findByText('حريق');
+    await fireEvent.press(screen.getByRole('radio', { name: ar.history }));
+    await screen.findByText('حريق منتهٍ');
+
+    await act(async () => {
+      fireEvent(screen.getByTestId('missions-list'), 'endReached');
+    });
+    expect(await screen.findByText('فيضان منتهٍ')).toBeTruthy();
+    expect(listCalls().at(-1)).toEqual({ active: false, page: 2, per_page: 20 });
+    expect(cardIds()).toEqual([...first, ...second].map((m) => m.id));
+
+    await act(async () => {
+      fireEvent(screen.getByTestId('missions-list'), 'endReached');
+    });
+    const historyCalls = () => listCalls().filter((q) => q?.active === false);
+    expect(historyCalls()).toHaveLength(2);
+
+    await act(async () => {
+      fireEvent(screen.getByTestId('missions-list'), 'refresh');
+    });
+    await waitFor(() => expect(historyCalls().length).toBeGreaterThan(2));
+  });
+
+  it('FR-031 TB-S7-3 empty History has its own empty state; a failure shows Retry', async () => {
+    history = [];
+    await renderApp(<MissionsScreen />);
+    await screen.findByText('حريق');
+    await fireEvent.press(screen.getByRole('radio', { name: ar.history }));
+    expect(await screen.findByText(ar.historyEmptyTitle)).toBeTruthy();
+    expect(screen.getByText(ar.historyEmptyBody)).toBeTruthy();
+    expect(screen.queryByText(ar.emptyTitle)).toBeNull();
+  });
+
+  it('FR-031 TB-S7-3 a History load error shows the cause and Retry loads it', async () => {
+    let fail = true;
+    listResult = async (query) => {
+      if (query.active === false && fail) throw apiError(0, 'network_error');
+      return page(query.active === false ? history : items);
+    };
+    await renderApp(<MissionsScreen />);
+    await screen.findByText('حريق');
+    await fireEvent.press(screen.getByRole('radio', { name: ar.history }));
+    expect(await screen.findByText(ar.loadError, {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByText(resources.ar.errors.network_error)).toBeTruthy();
+    fail = false;
+    await fireEvent.press(screen.getByRole('button', { name: resources.ar.common.retry }));
+    expect(await screen.findByText('حريق منتهٍ')).toBeTruthy();
+  });
+
+  it('FR-031 TB-S7-3 returning to the tab refetches the list on screen (History)', async () => {
+    await renderApp(<MissionsScreen />);
+    await screen.findByText('حريق');
+    await fireEvent.press(screen.getByRole('radio', { name: ar.history }));
+    await screen.findByText('حريق منتهٍ');
+    const historyCalls = () => listCalls().filter((q) => q?.active === false);
+    expect(historyCalls()).toHaveLength(1);
+    history = [
+      mission(
+        76,
+        'high',
+        { mission_status: 'cancelled', cancelled_at: today(23, 50) },
+        {
+          report_type: { id: 9, category: 'x', name: 'مهمة ألغيت للتو' },
+        },
+      ),
+      ...history,
+    ];
+    await act(async () => {
+      for (const effect of mockFocusEffects) effect();
+    });
+    expect(await screen.findByText('مهمة ألغيت للتو')).toBeTruthy();
+    expect(historyCalls()).toHaveLength(2);
+  });
+
+  it('FR-031 TB-S7-3 a History card opens the mission detail', async () => {
+    await renderApp(<MissionsScreen />);
+    await screen.findByText('حريق');
+    await fireEvent.press(screen.getByRole('radio', { name: ar.history }));
+    await fireEvent.press(await screen.findByTestId(`mission-${CANCELLED_TODAY.id}`));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/missions/[assignmentId]',
+      params: { assignmentId: CANCELLED_TODAY.id },
+    });
+  });
+
+  it('FR-031 the next page loads on scroll, pages keep the server order, and pull-to-refresh refetches', async () => {
     const low = mission(41, 'low');
     const medium = mission(42, 'medium');
     const critical = mission(43, 'critical');
@@ -349,7 +592,7 @@ describe('FR-031 missions list (design 02)', () => {
     });
     expect(await screen.findByText('مهمة 43')).toBeTruthy();
     expect(listCalls()[1]).toEqual({ active: true, page: 2, per_page: 20 });
-    expect(cardIds()).toEqual([critical, medium, low, none].map((m) => m.id));
+    expect(cardIds()).toEqual([low, medium, critical, none].map((m) => m.id));
 
     await act(async () => {
       fireEvent(screen.getByTestId('missions-list'), 'endReached');
@@ -530,7 +773,7 @@ describe('NFR-022 missions list language, direction and theme', () => {
     // The reference keeps the same LTR isolate in English (no regression of the LTR layout).
     expect(fire.getByText(`الطوارئ المدنية · ${isolated('#0B9F2C4A')}`)).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Active (2)' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'History' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'History' })).not.toBeDisabled();
     expect(screen.getByText(en.orderNote)).toBeTruthy();
     // Text is laid out from the start edge (logical alignment for RTL/LTR).
     expect(fire.getByText('حريق').props.className).toContain('text-start');
@@ -543,7 +786,10 @@ describe('NFR-022 missions list language, direction and theme', () => {
       'active',
       'activeCount',
       'history',
-      'historyUnavailable',
+      'historyEmptyTitle',
+      'historyEmptyBody',
+      'endedToday',
+      'endedYesterday',
       'assignedToday',
       'assignedOn',
       'orderNote',

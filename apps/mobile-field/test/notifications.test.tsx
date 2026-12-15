@@ -637,7 +637,7 @@ describe('FR-031 S7 P6 field notification opens its mission (owner Q12, N-G4 ope
     expect(assignmentCalls()).toEqual([{ active: true, page: 1, per_page: 100 }]);
   });
 
-  it('FR-031 without an active match it searches the unit full list (history) and picks the newest assignment', async () => {
+  it('FR-031 without an active match it searches the unit history (active=false) and picks the newest assignment', async () => {
     const reportId = CANCELLED.report_id as string;
     const older = mission(3, reportId, {
       mission_status: 'mission_completed',
@@ -656,11 +656,11 @@ describe('FR-031 S7 P6 field notification opens its mission (owner Q12, N-G4 ope
     };
 
     await expect(findMissionForReport(reportId)).resolves.toBe(newer.id);
-    // `active=false` is not defined by the contract yet (S7-G3): the full list has no filter.
+    // TB-S7-3 (S7-G3): the second lookup is the History list (mission_completed + cancelled).
     expect(assignmentCalls()).toEqual([
       { active: true, page: 1, per_page: 100 },
-      { page: 1, per_page: 100 },
-      { page: 2, per_page: 100 },
+      { active: false, page: 1, per_page: 100 },
+      { active: false, page: 2, per_page: 100 },
     ]);
   });
 
@@ -671,9 +671,7 @@ describe('FR-031 S7 P6 field notification opens its mission (owner Q12, N-G4 ope
     await expect(findMissionForReport(GAS.report_id as string)).resolves.toBeNull();
     const asked = assignmentCalls();
     expect(asked.filter((q) => q?.active === true).map((q) => q?.page)).toEqual([1, 2, 3, 4, 5]);
-    expect(asked.filter((q) => q?.active === undefined).map((q) => q?.page)).toEqual([
-      1, 2, 3, 4, 5,
-    ]);
+    expect(asked.filter((q) => q?.active === false).map((q) => q?.page)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('FR-011 FR-031 tapping a new-mission notification marks it read and opens the unit mission for its report', async () => {

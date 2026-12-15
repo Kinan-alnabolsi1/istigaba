@@ -1,6 +1,8 @@
-// Active missions of the unit (FR-031). Server data stays in TanStack Query. No polling: the list
-// refetches on tab focus, app foreground (foregroundRefetch) and pull-to-refresh until realtime
-// (P7, blocked by Track A RT-G1..G3).
+// Missions of the unit (FR-031): Active (`active=true`) and History (`active=false`, TB-S7-3), each
+// on its own query key; never one list filtered on the client. The server orders both (S7-G3):
+// Active by severity then oldest assignment, History newest first. Server data stays in TanStack
+// Query. No polling: the lists refetch on realtime hints (`['missions']` prefix), tab focus, app
+// foreground (foregroundRefetch) and pull-to-refresh.
 import { isApiError } from '@istigaba/api-client';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { missionsApi, type MissionPage } from '../api/missions.api';
@@ -11,6 +13,7 @@ export const missionsKeys = {
   all: ['missions'] as const,
   lists: ['missions', 'list'] as const,
   active: ['missions', 'list', { active: true }] as const,
+  history: ['missions', 'list', { active: false }] as const,
   detail: (assignmentId: string) => ['missions', 'detail', assignmentId] as const,
 };
 
@@ -41,5 +44,20 @@ export function useActiveMissions() {
       missionsApi.list({ active: true, page: pageParam, per_page: PAGE_SIZE }),
     initialPageParam: 1,
     getNextPageParam: nextPage,
+  });
+}
+
+/**
+ * History (TB-S7-3): the unit's `mission_completed` and `cancelled` assignments, newest first,
+ * PAGE_SIZE per page. `enabled` stays false until the History tab is first opened.
+ */
+export function useHistoryMissions(enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: missionsKeys.history,
+    queryFn: ({ pageParam }) =>
+      missionsApi.list({ active: false, page: pageParam, per_page: PAGE_SIZE }),
+    initialPageParam: 1,
+    getNextPageParam: nextPage,
+    enabled,
   });
 }

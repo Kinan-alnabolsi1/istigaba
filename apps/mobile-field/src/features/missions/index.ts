@@ -2,5 +2,4 @@
 export { MissionsScreen } from './screens/MissionsScreen';
 export { MissionDetailScreen } from './screens/MissionDetailScreen';
 export { FieldActionScreen } from './screens/FieldActionScreen';
-export { sortMissions } from './format';
 export { findMissionForReport } from './findMission';

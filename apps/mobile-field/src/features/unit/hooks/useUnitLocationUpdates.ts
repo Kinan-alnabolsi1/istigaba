@@ -1,9 +1,11 @@
-// Periodic unit location (S7 P5a, FR-021, owner Q10; apps/mobile-field/CLAUDE.md "Location"): every
-// 60 s while the app is in the foreground and the unit is on duty, i.e. the last availability the
-// server returned in this session is not `offline`. While that availability is unknown (S7-G1: no
-// field read of the unit) the sender does not run: "on duty" is never guessed (D-21).
-// Mounted once in the signed-in tab layout. Stops on background, on `offline` and on sign-out; on
-// sign-out the unit state is also forgotten. No background location (D-32).
+// Periodic unit location (S7 P5a + TB-S7-2, FR-021, owner Q10; apps/mobile-field/CLAUDE.md
+// "Location"): every 60 s while the app is in the foreground and the unit is on duty, i.e. the
+// availability the server last returned (the read, or a PATCH answer) is not `offline`. While that
+// availability is unknown (read pending, failed, or 403 for a rep without a unit) the sender does not
+// run: "on duty" is never guessed (D-21).
+// Mounted once in the signed-in tab layout, so the read starts there. Stops on background, on
+// `offline` and on sign-out; on sign-out the unit state is also forgotten. No background location
+// (D-32).
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
@@ -25,7 +27,7 @@ export function useUnitLocationUpdates(): void {
   const queryClient = useQueryClient();
   const availability = useUnitState()?.availability;
   const active = useAppActive();
-  const onDuty = availability === 'available' || availability === 'busy';
+  const onDuty = availability !== undefined && availability !== 'offline';
   const enabled = onDuty && active;
 
   const [updates] = useState(() =>
