@@ -4,6 +4,8 @@ Status: **Revision 9 (2026-12-14), research only, waiting for owner approval.** 
 **This study holds no decision status.** Every decision and its status (Approved / Pending Approval / Proposed / Blocked) is in `docs/plans/S8.md` §7, the single register. Where this study says "recommended" or "proposed", the register gives the status. Approved so far: dataset-driven ML (Q2), strict split (Q3), Whisper evaluation (Q4), and **only the minimum gold size of 600 (GP-0)**. The other gold requirements (GP-1..GP-10) are Pending Approval, each separately.
 Companion: `docs/plans/S8.md` (plan rev. 10). Track B: `docs/plans/S8-mobile.md`.
 
+> **Superseded data plan (owner decisions 2026-12-15/16):** the human-annotation route in this study (elicited contributors, annotators, double annotation and adjudication, the human gold set, G-D5 "no synthetic data", GP-0's "human-annotated" gold) is **superseded** by the approved synthetic-data decision in `docs/plans/S8b-synth.md`: Claude-generated messages from seeded scenario cards, blind LLM verification, all 14 governorates, splits 3,000 / 500 / ≥ 600 and no external participants. The sections below are kept as the record of the earlier proposal; where they conflict with `S8b-synth.md` or the S8 register, those win. The severity rubric (§5.8) stays in force with the owner decisions recorded there.
+
 Evidence labels used throughout:
 - **[V]** verified from the primary source (dataset card, model card, paper text, API metadata) on 2026-12-11/12. Source in §11.
 - **[P]** published third-party measurement (not on our hardware).
@@ -147,12 +149,16 @@ No published source reports Syrian-specific WER for any Whisper model, and none 
 
 ### 5.2 Acquisition
 
+> **Superseded** by the synthetic-data decision (`S8b-synth.md`, owner 2026-12-15/16); kept as the record of the earlier human-annotation proposal.
+
 1. **Elicited reports (primary).** Syrian contributors (students, volunteers) write, in their own dialect, how they would report a given scenario. Scenarios are drawn from a matrix of type × severity × region × phenomenon (negation, history, ambiguity, missing info, spelling, code-switching). Contributors are asked to vary wording and are never shown model output. Each contributor signs a consent form for academic use and agrees not to include real names, phone numbers or addresses of real people.
 2. **Relabeled public sentences (secondary).** Real (non-synthetic) Syrian sentences from Nâbra / Levanti / Shami that describe incidents, only after each license is confirmed, kept in a separate subset with the license recorded.
 3. **No synthetic data in the initial dataset (G-D5).** Machine-generated sentences are not collected. Any later use (training only, flagged, ablated, never in dev or gold) needs a separate owner approval.
 4. **Never:** Istigaba production drafts or reports, which are citizen data (H3, NFR-014, retention rules). Scraped social media without license.
 
 ### 5.3 Annotation methodology
+
+> **Superseded** by the synthetic-data decision (`S8b-synth.md`, owner 2026-12-15/16); kept as the record of the earlier human-annotation proposal.
 
 - **Guidelines v1 (to write and get approved):** definition and examples of each of the 12 types and their boundaries (e.g. gas leak vs fire, theft vs suspicious activity, medical emergency vs health hazard); the severity rubric; negation ("ما في حريق" → `not_an_incident`); historical incidents ("السنة الماضية صار حريق" → `not_an_incident` unless it's ongoing); multiple incidents (the primary one plus a note); location-span rules.
 - **Severity rubric:** §5.8 (v0.4, review required before annotation).
@@ -172,6 +178,8 @@ No published source reports Syrian-specific WER for any Whisper model, and none 
 - **Splits:** stratified by type × severity × region. **Contributor-disjoint**: no contributor's text appears in more than one split, so the test measures generalization to new people.
 
 ### 5.5 Dataset sizes (justified)
+
+> **Superseded** by the synthetic-data decision (`S8b-synth.md`, owner 2026-12-15/16); kept as the record of the earlier human-annotation proposal.
 
 | Split | Size | Justification |
 |---|---|---|
@@ -214,7 +222,7 @@ Under I-1 and I-2, severity, location and abstention have **separate S8b accepta
 - **Gold-set discipline:** the frozen-candidate protocol in §5.10 (GP-7, Pending Approval): restricted storage, committed hash, aggregate-only output, run log, **at most 3 runs per gold version**, no gold error inspection. Never used for training, tuning, rule writing, threshold setting or model selection.
 - **NFR-005 is never marked satisfied** from training, dev, synthetic or hand-picked results.
 
-### 5.8 Severity annotation rubric v0.4 (C4, SEV-U, SEV-H, SEV-E, SEV-R — Pending Approval; review required before any annotation)
+### 5.8 Severity annotation rubric v0.5 (owner decisions 2026-12-16: injury and illness scale IS-1..IS-6, SEV-U U-a, SEV-H on, SEV-R R-b, SEV-E, theft levels and U1–U5; **C4 closed by the owner on 2026-12-17**)
 
 **Purpose.** One repeatable way for annotators to assign `low | medium | high | critical` to a citizen's message, so that two annotators with the same text reach the same level. The levels feed the FR-022 priority score and the map, but the operator always decides. **Four levels only**; `insufficient` is an annotation marker meaning "no reliable severity", never a fifth level (the model returns `null` for it). The Priority Matrix (FR-022) is not changed by this rubric.
 
@@ -235,13 +243,13 @@ Under I-1 and I-2, severity, location and abstention have **separate S8b accepta
 
 | Grade | Severity | Stated or clearly implied evidence |
 |---|---|---|
-| Life-threatening | `critical` | Not breathing, unconscious, heavy bleeding, chest pain with collapse, stroke signs, trapped with injury, a death at the scene |
-| Serious | `high` | Fracture or suspected fracture («انكسرت»), burn larger than a hand or on the face, head injury while conscious, severe pain or unable to move a limb, bleeding that doesn't stop |
-| Moderate | `medium` | Needs medical care but stable: a cut that bleeds a little, sprain, painful bruises |
-| Minor | `low` | Scratches, small bruises, «جرح بسيط», «خدوش», «رضوض خفيفة» |
+| Life-threatening | `critical` | Not breathing or choking; unconscious / not responding; **heavy bleeding** (spurting, soaking clothes, a pool of blood); trapped with an injury; a death at the scene. Illness: chest pain with collapse, sweating or breathlessness; stroke signs; a seizure that doesn't stop; severe allergic reaction with breathing difficulty; poisoning with drowsiness |
+| Serious | `high` | Fracture or suspected fracture («انكسرت», deformity); **cannot stand on or move a limb** (IS-1); head injury while conscious with vomiting, dizziness or confusion; burn **larger than a palm** or on the face (IS-4); bleeding that **continues despite pressure** (IS-5); deep wound; **severe pain** through the fixed phrase list, which includes «وجع ما بينحمل» and «عم يصرّخ من الوجع» (IS-6). Illness: breathing difficulty while still able to talk; high fever in an infant under 1 year, or fever with a stiff neck or rash; fainted and still confused or dizzy |
+| Moderate | `medium` | Needs care but stable: a cut **still bleeding a little** or needing stitches (IS-2); sprain or swelling but can bear weight; painful bruises; blistered burn smaller than a palm. Illness: fever or vomiting without danger signs; **fainted briefly and now fully alert** (IS-3); moderate pain; a stable flare of a known illness |
+| Minor | `low` | Scratches, small bruises, a small cut **whose bleeding has stopped** (IS-2), a redness-only burn, «جرح بسيط», «خدوش», «رضوض خفيفة». Illness: mild symptoms needing no urgent care |
 | **Unspecified** (SEV-U) | `medium` | An injury is stated without any degree («مجروح», «مصاب», «في جرحى»). `medium` is the lowest level the stated fact establishes (someone is hurt and needs care); missing degree never raises it. Consciousness alone («بس عم يحكي») only rules out life-threatening |
 
-**SEV-U options (Pending Approval):** **U-a (recommended):** unspecified → `medium`, escalators apply. U-b: unspecified → `high` as a safety policy, with escalators **not** applied to unspecified injuries (an injured child stays `high`). U-c: unspecified → `insufficient` (null; the citizen chooses). U-a follows the evidence-only principle; U-b gives more urgent triage for unclear injuries but makes "injured" alone a `high`; U-c loses information.
+**SEV-U: U-a approved by the owner on 2026-12-16.** Options as reviewed: **U-a (approved):** unspecified → `medium`, escalators apply. U-b: unspecified → `high` as a safety policy, with escalators **not** applied to unspecified injuries (an injured child stays `high`). U-c: unspecified → `insufficient` (null; the citizen chooses). U-a follows the evidence-only principle; U-b gives more urgent triage for unclear injuries but makes "injured" alone a `high`; U-c loses information.
 
 **Time terms.**
 - *Current*: happening now, or happened or was discovered within the last 24 hours, or still has an ongoing consequence (a person still missing, property still not recovered).
@@ -254,7 +262,7 @@ Under I-1 and I-2, severity, location and abstention have **separate S8b accepta
 |---|---|---|
 | 1 Current-incident check | Negated («ما في شي»), historical, a question or unrelated | type `no_type`, severity `insufficient`. **Stop** |
 | 2 Type check | An incident whose type can't be told among the 12 | type `no_type`; severity from the **general definitions** using stated evidence only (no anchors, no defaults), then steps 6 and 8; if no definition is met → `insufficient`. **Stop** |
-| 3 Resolved, no harm | Resolved **and** no one hurt | `low`. **Stop** (no escalator, no default). **SEV-R (Pending Approval):** if substantial property damage is stated (fixed phrase list in guidelines v1, e.g. «احترق البيت كله», «انهار السقف»), option R-a keeps `low`; option R-b gives `medium` |
+| 3 Resolved, no harm | Resolved **and** no one hurt | `low`. **Stop** (no escalator, no default). **SEV-R = R-b (approved 2026-12-16):** if substantial property damage is stated (fixed phrase list in guidelines v1, e.g. «احترق البيت كله», «انهار السقف»), the result is `medium` |
 | 3b Resolved with harm | Resolved **but** someone hurt | Grade the harm with the **injury scale**, then steps 6 and 8. **Stop** |
 | 4 Anchor | The **highest** anchor cell of the type's row met by **stated or clearly implied** evidence. If a person's injury is stated, the base is the higher of the anchor and the injury-scale grade (injury floor) | Evidence-based base level → step 6 |
 | 5 No anchor met | (a) The message has **no** cue about people, scale or status → **type default**, then step 8 only (**no escalator on a default**). (b) Cues exist but no anchor fits → base from the **general definitions** → step 6 | Base level |
@@ -284,7 +292,7 @@ Under I-1 and I-2, severity, location and abstention have **separate S8b accepta
 | `collapse` | People under rubble (stated) | Partial collapse of an occupied structure | Collapse of an empty wall/structure; road partly blocked | Cracks or small falling pieces, no one near | `high` |
 | `flood` | People trapped or swept by water | Water entering homes | Flooded streets, roads blocked | Water pooling and receding | `medium` |
 | `traffic_accident` | Life-threatening injury, trapped victims, or two or more seriously injured | Serious injury | Moderate or **unspecified** injury (SEV-U); damage only with the road blocked | Minor injury only; damage only, cars moved aside | `medium` |
-| `theft` | Armed robbery in progress | Robbery with threat or injury, just now | Theft just happened, offender gone | Theft discovered later, no one hurt | `low` |
+| `theft` | Armed robbery currently in progress | Theft with a weapon or an explicit threat that doesn't meet the `critical` anchor | Theft in progress or within the last hour, no weapon, no threat | Theft discovered later (more than an hour ago) with the offender stated to be gone, no weapon or threat; this level doesn't by itself establish whether anybody was hurt (U4) | `low` (see the theft note) |
 | `suspicious_activity` | Visible weapon with stated intent to harm | Attempted break-in in progress | Repeated suspicious behaviour now | Suspicious person seen earlier, gone | `low` |
 | `harassment` | Assault with a weapon, or a life-threatening injury | Ongoing physical harassment or assault | Ongoing verbal harassment or stalking | Incident earlier today, no current danger | `medium` |
 | `blackmail` | Threat to life with a deadline | Threat of physical harm | Online blackmail / threat to publish | Attempt earlier today, no current threat | `medium` |
@@ -292,12 +300,31 @@ Under I-1 and I-2, severity, location and abstention have **separate S8b accepta
 | `medical_emergency` | Life-threatening (injury scale or illness: not breathing, unconscious, heart-attack/stroke signs) | Serious (injury scale; or high fever in an infant, severe pain) | Moderate or **unspecified** injury (SEV-U); a stable illness needing care | Minor injury or illness | `high` (illness or emergency with no degree stated, e.g. «في حالة إسعافية») |
 | `health_hazard` | Mass poisoning / many people sick now | Contaminated water supply affecting many homes | Sewage overflow, rotting waste near homes | Nuisance (bad smell, stray animals) | `medium` |
 
+**SEV-E (owner approved 2026-12-16):** the escalator mechanics above apply exactly: E1 a child, elderly, disabled or pregnant person is the one at risk or hurt; E2 five or more people affected; E3 the situation explicitly worsening or spreading. At most one escalator applies, raising the level by exactly one, capped at `critical`; escalators never stack, apply only to evidence-based levels (never to a type default), don't apply when their evidence is already in the matched anchor, and missing or unknown evidence never activates one.
+
+**SEV-H precision (2026-12-16):** plain not-knowing («ما بعرف إذا…») never raises a level, even when the same message also contains a hedge-like phrase; it is missing evidence (step 8).
+
+**SEV decisions (owner, 2026-12-16):** SEV-U = **U-a** (an injury of unstated degree is `medium`, and escalators apply to it); SEV-H = **on** (explicit hedged evidence between two adjacent levels selects the higher); SEV-R = **R-b** (resolved, nobody hurt, substantial property damage stated → `medium`). Reference rules and tests: `synth-tools-v2/tools/rubric_rules.py`, `test_sev_rules.py` (outside git).
+
+**Theft levels (owner decision and clarification, 2026-12-16):** the `theft` row above follows them. The specific `critical` anchor (armed robbery currently in progress) takes precedence over the general weapon/threat rule (`high`). Boundary: exactly one hour ago is `medium`; more than an hour ago with the offender stated to be gone is `low` (with nobody hurt stated, or, in U4, with the injury status not stated, which is **not** evidence that nobody was hurt). Three distinct `low` paths: the type default (U1, U2′), later with the offender gone, and the confirmed resolved no-harm path (step 3). **Resolved theft with an injury** follows step 3b: the injury scale, then SEV-E where it applies; the weapon/threat and time anchors are not used. **Owner-confirmed interactions (2026-12-16):** (1) weapon/threat `high` + an independent E1 escalator → `critical` (one escalator, capped, no double counting); (2) a resolved theft with nobody hurt stated is graded by step 3 before the weapon/threat anchor: `low`, or `medium` with substantial damage stated (SEV-R). Nothing is inferred: an unstated time is not "later", an unstated offender status is not "gone", an unstated injury status is not "nobody hurt". **Theft patterns U1–U5 (owner approved 2026-12-16):**
+
+| ID | Pattern | Approved severity / behaviour |
+|---|---|---|
+| U1 | Time unknown, not in progress, no weapon or threat | `low` through the theft type default; it does **not** claim the theft happened later |
+| U2 | Theft ended, offender explicitly still present, no weapon or threat | `medium` |
+| U2′ | More than an hour ago, offender status not stated | `low` through the type default; it does **not** infer that the offender left |
+| U3 | Injury reported, no weapon or threat | The time-based theft level, raised to the injury-scale grade (IS v0.5; SEV-U: no degree = `medium`) if that grade is higher; SEV-E only on its evidence-based conditions, never counting an escalator already inside the injury grade |
+| U4 | Discovered later, offender explicitly gone, injury status not stated | `low`; it is **not** evidence that nobody was hurt |
+| U5 | Theft type default and the resolved path | Both kept. Two distinct `low` paths: the **type-default low** (U1, U2′; claims nothing about time, offender or injuries) and the **confirmed resolved low** (resolved with nobody hurt stated; SEV-R: `medium` when substantial damage is stated) |
+
+Following the decision order, a resolved theft with nobody hurt (step 3) is graded before the weapon/threat rule (step 4); an armed robbery in progress stays `critical`. Reference rule and boundary tests: `synth-tools-v2/tools/rubric_rules.py`, `test_theft_rubric.py` (outside git, `S8b-synth.md` §11.3).
+
 **Resolutions of review items:**
 - *Unknown occupants (rev. 4 item):* «ما بعرف إذا في حدا جوا» is **missing** evidence, so the level stays at the anchor met (`fire` in a building → `high`). Only stated or clearly implied trapping reaches `critical`. A hedge («خايفين يكون في حدا محبوس») follows SEV-H.
 - *Child injury (rev. 4 item):* «مجروح» has no degree → unspecified → `medium` (SEV-U U-a); E1 adds one level → `high`, not `critical`. A child reaches `critical` only with a stated serious injury (+E1) or a life-threatening injury.
 - *Step 8 (rev. 4 item):* applies only to ambiguous or hedged evidence between adjacent levels. Missing evidence never raises a level, and conflicting or non-adjacent evidence gives `insufficient` (→ `null`).
-- *Burn and pain evidence (v0.4):* a burn grades as serious only when its stated extent meets the scale (larger than a hand, or on the face). Pain grades as severe only through phrases on the fixed list in guidelines v1. Whether «عم يصرّخ من الوجع» should join that list is part of the G-RUBRIC review; adding it would make example 2 `high`.
-- *Resolved with substantial damage (SEV-R, v0.4):* step 3 gave `low` to every resolved, no-harm case, while the general definitions reserve `low` for **minor** damage and put contained damage at `medium`. R-a keeps step 3 and rewords the `low` definition to "any damage once the incident is over". **R-b (recommended)** gives `medium` when substantial damage is stated, which matches the existing definitions. The owner decides; until then both outcomes are shown (example 21).
+- *Burn and pain evidence (v0.5, IS-4 and IS-6 approved 2026-12-16):* a burn grades as serious only when its stated extent meets the scale (larger than a palm, or on the face). Pain grades as severe only through phrases on the fixed list, which now includes «عم يصرّخ من الوجع»; example 2 is therefore `high`.
+- *Resolved with substantial damage (SEV-R, v0.4):* step 3 gave `low` to every resolved, no-harm case, while the general definitions reserve `low` for **minor** damage and put contained damage at `medium`. R-a keeps step 3 and rewords the `low` definition to "any damage once the incident is over". **R-b** gives `medium` when substantial damage is stated, which matches the existing definitions. **Approved by the owner on 2026-12-16 (R-b)**; example 21 is `medium`.
 - *Carried from v0.2:* missing-person default only when age/vulnerability is unknown; found/returned, fire out, leak fixed → step 3/3b; no de-escalation step.
 - *Consistency fix:* the `harassment` critical anchor now uses the injury scale's wording (a "serious" injury is `high` everywhere; `critical` needs a weapon or a life-threatening injury).
 
@@ -306,7 +333,7 @@ Under I-1 and I-2, severity, location and abstention have **separate S8b accepta
 | # | Message | Steps | Type / severity |
 |---|---|---|---|
 | 1 | «انطفى الحريق بالمطبخ وما حدا تأذى، بس الدخان عبّى البيت» | 3 resolved, no harm | `fire` / `low` |
-| 2 | «الحريق انطفى بس جارنا انحرق بإيده وعم يصرّخ من الوجع» | 3b: a burn on the hand of **unstated extent** (the scale's serious grade needs a burn larger than a hand or on the face); «عم يصرّخ من الوجع» is **not** on the fixed severe-pain phrase list, so no serious grade is established → **unspecified injury** → SEV-U; age not stated («جارنا» doesn't establish it), so no evidence establishes E1 and no escalator applies | `fire` / **`medium`** under U-a (rev. 4/5: `high`); `high` under U-b |
+| 2 | «الحريق انطفى بس جارنا انحرق بإيده وعم يصرّخ من الوجع» | 3b: resolved with an injury; the burn on the hand has **unstated extent**, but «عم يصرّخ من الوجع» is on the severe-pain list (IS-6) → serious → `high`; age not stated («جارنا» doesn't establish it), so no escalator applies | `fire` / `high` (v0.4: `medium`) |
 | 3 | «في حريق بالبناية اللي جنبنا، ما بعرف إذا في حدا جوا» | 4: fire in a building → `high`; occupants **missing** → no change at 8 | `fire` / **`high`** (v0.2: `critical`) |
 | 4 | «الحريق صار تحت السيطرة بس لسا في نار بالسطح» | 4: under control, still burning | `fire` / `medium` |
 | 5 | «في ريحة غاز قوية بالبناية من الصبح» | 4: strong smell inside | `gas_leak` / `high` |
@@ -323,16 +350,18 @@ Under I-1 and I-2, severity, location and abstention have **separate S8b accepta
 | 16 | «سيارة صدمت ولد عمره ٦ سنين، بس خدوش بسيطة بإيده وعم يحكي طبيعي» | 4: minor injury → `low`; 6: E1 child → +1 | `traffic_accident` / `medium` |
 | 17 | «سيارة صدمت بنت عمرها ٨ سنين وانكسرت إجرها، عم تبكي بس واعية» | 4: fracture → serious → `high`; 6: E1 child → +1 | `traffic_accident` / `critical` |
 | 18 | «حادث عالطريق، الشوفير انكسرت إيده وراسه عم ينزف شوي بس واعي» | 4: a **stated fracture** → serious → `high` (the fracture alone sets the level); age not stated («الشوفير» doesn't establish it), so no evidence establishes E1 and no escalator applies | `traffic_accident` / `high` |
-| 19 | «في حريق بالبناية وخايفين يكون في ناس محبوسين بالطابق التالت» | 4: fire in a building → `high`; 8: **hedged** trapping (SEV-H) → adjacent higher | `fire` / `critical` (under SEV-H as recommended; `high` if SEV-H is declined) |
+| 19 | «في حريق بالبناية وخايفين يكون في ناس محبوسين بالطابق التالت» | 4: fire in a building → `high`; 8: **hedged** trapping (SEV-H) → adjacent higher | `fire` / `critical` (SEV-H approved 2026-12-16) |
 | 20 | «في حريق بالبناية وفي ناس محبوسين بالطابق التالت عم يصرخوا» | 4: trapped people **stated** | `fire` / `critical` |
-| 21 | «انطفى الحريق بس المطبخ كله احترق، وما حدا تأذى» | 3: resolved, no one hurt; substantial damage stated → SEV-R | `fire` / `low` under R-a; `medium` under R-b |
+| 21 | «انطفى الحريق بس المطبخ كله احترق، وما حدا تأذى» | 3: resolved, no one hurt; substantial damage stated → SEV-R | `fire` / `medium` (SEV-R = R-b, approved 2026-12-16) |
 
-**Owner review points:** SEV-U (unspecified injury: U-a vs U-b vs U-c; example 2), SEV-R (resolved with substantial damage: R-a vs R-b; example 21), the severe-pain phrase list, SEV-H (whether a hedge may raise to the adjacent level; example 19), SEV-E (escalators on evidence-based levels only; E1 makes a child's minor injury `medium` and serious injury `critical`, examples 16–17), the type defaults (a policy choice), and the 24-hour current/historical boundary (examples 6 and 7). Pilot target: quadratic-weighted κ ≥ 0.70 (U-7). Cells with frequent pilot disagreement are rewritten before the data waves.
+**Owner review points (historical, all decided on 2026-12-16; see the decision notes in this section):** SEV-U (unspecified injury: U-a vs U-b vs U-c; example 2), SEV-R (resolved with substantial damage: R-a vs R-b; example 21), the severe-pain phrase list, SEV-H (whether a hedge may raise to the adjacent level; example 19), SEV-E (escalators on evidence-based levels only; E1 makes a child's minor injury `medium` and serious injury `critical`, examples 16–17), the type defaults (a policy choice), and the 24-hour current/historical boundary (examples 6 and 7). Pilot target: quadratic-weighted κ ≥ 0.70 (U-7). Cells with frequent pilot disagreement are rewritten before the data waves.
 
 ### 5.9 Input length (Q12)
 See `S8.md` §3.8: no user-facing input limit until the B6 token-length study; bounded limits L-1..L-6 (32 KiB body caps on create, update and confirm; provisional windows and window cap; processing bound; description ≤ 4000 code points per S6-D2; location span > 255 → null); sliding windows; never truncation; the full text always stays in `input_text` and the initial proposed description.
 
 ### 5.10 Gold test protocol and approval distinctions (GP-0..GP-10)
+
+> **Superseded** by the synthetic-data decision (`S8b-synth.md`, owner 2026-12-15/16); kept as the record of the earlier human-annotation proposal.
 
 **Approval status (from the S8.md register):**
 
