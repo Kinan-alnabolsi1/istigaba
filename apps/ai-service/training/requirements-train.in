@@ -1,0 +1,9 @@
+# S8b training environment (G-D9: separate from the service lock and the benchmark lock).
+# Colab: torch is the runtime's preinstalled CUDA build (its version is recorded in every run
+# manifest); install the rest with `pip install -r requirements-train.in`.
+# Local (Windows, Python 3.13): torch==2.16.0 CPU wheel from the PyTorch CPU index, only for the
+# smoke test and the ONNX export parity check.
+transformers==5.27.1
+onnx==1.23.2
+onnxruntime==1.32.0
+numpy==2.5.5

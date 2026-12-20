@@ -1,0 +1,127 @@
+{
+  "status": "DRAFT_ONLY",
+  "track": "A",
+  "scope": "offline synthetic classification only",
+  "selection": "Attempt 2",
+  "as_of": "2026-12-20",
+  "freeze": {
+    "code_commit": null,
+    "approved_plan_sha256": null,
+    "evaluator_sha256": null,
+    "tag": null,
+    "proposed_tag": "s8b-gp7-syr-synth-v1-mix-a2",
+    "run_authorized": false,
+    "run_number": null
+  },
+  "candidate": {
+    "version": "s8b-camelbert-mix-v1-critical-dev",
+    "manifest_sha256": "d3128971d7834adef15d4eacc76a9df65c0fce25f1b8a0f4cba1fbeb7436a1fc",
+    "files_sha256": {
+      "calibration.json": "721f85a41c131dc9a4f327971fb54731447662df53074d9bbc21377bcd1e89f1",
+      "dev.json": "b0578b23d789b7614a80d05e4e3a836c8ddce29fe394a51c39cb9688d1a73877",
+      "labels.json": "59ccbd4e0a78c0ea96a8c9efa1965041c7c73b743019965a4c81f800df178623",
+      "model.onnx": "ac41fad0f958ba93294e46837dab337463c79d74ae99e6ef118313dad7d07f3b",
+      "tokenizer/tokenizer.json": "eb9c76bb8a6fa645f11b297bfd1932060bf2e309e37597ba9e422892c6dced30"
+    },
+    "source": {
+      "repo": "CAMeL-Lab/bert-base-arabic-camelbert-mix",
+      "revision": "c0404c182edd81ebeda5340198fd0202fd308d57",
+      "license": "apache-2.0"
+    },
+    "run": "s8b-camelbert-mix-v1",
+    "best_step": 376,
+    "run_manifest_sha256": "6020c2310a0b90df84e0d02c4d8ae71a39e93036f3645ac5158270960a62cfc8",
+    "export_manifest_sha256": "5ab8ee821090fb6c25c778c517a2e085fe0e23ced19838f468bb6fb84a473583",
+    "comparison_sha256": "577fa3ec6a563f8b09aedd90bfa48a0b0156d37ab6421824c01994cee57f20b2",
+    "calibration": {
+      "aggregation": "mean_logits",
+      "max_len": 128,
+      "type_temperature": 0.7,
+      "severity_temperature": 0.95
+    },
+    "thresholds": {
+      "type": 0.45,
+      "severity": 0.5,
+      "critical": 0.2
+    },
+    "critical_policy": "type and high already accepted, critical strictly above low and medium and at least 0.20, preserve nulls",
+    "overlap_tokens": 31,
+    "thresholds_sha256": "4d511d9887fe635328b2dca55b62f421cbc40b7c5aefaac859491c62c0e17ce7"
+  },
+  "normalization": {
+    "inference": "raw text into pinned tokenizer, no external folding",
+    "normalizer": {
+      "type": "BertNormalizer",
+      "clean_text": true,
+      "handle_chinese_chars": true,
+      "strip_accents": null,
+      "lowercase": false
+    },
+    "pre_tokenizer": {
+      "type": "BertPreTokenizer"
+    },
+    "model": "WordPiece",
+    "tokenizer_sha256": "eb9c76bb8a6fa645f11b297bfd1932060bf2e309e37597ba9e422892c6dced30",
+    "leakage": "synth-tools-v2.4 tokens(fold=True), set Jaccard >= 0.8",
+    "comparison_tools_sha256": {
+      "textnorm.py": "1346e600dc7d662a34d42ca13fb7adc473263ce0ad627b51d6081ddd366b9a10",
+      "checks.py": "fbaa42270f4bf05b802af4d1514cc3c07d3041489d020884472bda554b720786",
+      "gazetteer.json": "6f23ef433c40918187f75fe3e22335c884efacd5a9dd09185a4883a84636cd71"
+    }
+  },
+  "normalization_sha256": "93070fbeb36a52f7b264b8e9f8f66f69f70bf9bab38982b3ddfa596dccaffa4e",
+  "hash_encoding": "SHA-256 of exact bytes unless noted. Thresholds and normalization use sorted compact UTF-8 JSON, separators comma and colon, no ASCII escaping or trailing newline. Working files use LF.",
+  "dataset": {
+    "name": "syr-synth-v1",
+    "rubric": "0.5",
+    "verified_unrestricted_sha256": {
+      "train": "53a852ad016cd58dec7c01f9e87665101b5a6f8a13b3d94a4ce27d47b3881b5c",
+      "dev": "4d157946ef8a8db6a4787b7337a8c284d93d24c802dfef6fe1052ffa6a6ce266"
+    },
+    "quotas_commit": "e9520e4801730fb7436f29b6fbb331425223f1d6",
+    "restricted_evidence_source": "docs/plans/S8b-synth.md section 17.2 only",
+    "restricted_reverified": false,
+    "expected_test_sha256": "ba3689bd8a59b64b7d0fb8df7f06c9130e5c83214b7ca0c390adb7fd19d23ca9",
+    "expected_split_manifest_sha256": "3ff0683f418db9f104a93b39b3de7d9bcf6b25bfbfc2480e93e949aa3044a826",
+    "expected_rows": 600,
+    "expected_per_incident_type": 45,
+    "expected_no_type": 60,
+    "expected_severity": {
+      "critical": 113,
+      "high": 144,
+      "medium": 145,
+      "low": 138,
+      "insufficient": 60
+    },
+    "expected_governorates": {
+      "Suwayda": 42,
+      "Tartus": 42,
+      "each_of_other_12": 43
+    },
+    "actual_hard_tag_counts": null
+  },
+  "preparation_only": {
+    "working_files_sha256_lf": {
+      "app/services/interfaces.py": "e6d125be28355323912062b55c95fce7c145c46fb875893f79d7faee52576e45",
+      "app/services/incident_onnx.py": "e33eec4f364e40a2d364c4d64570ee03e332a4b2edafb6a0904f07538aa77905",
+      "app/services/registry.py": "5f8cdb14c68d948767549d833d04e8f9c2ffbd6ef97208b076802c31bd97d2b8",
+      "app/api/routes/extract.py": "ac629b3c31db9b5b2d0e43435e58f697192b9a16c5a14c3451103a05868ee194",
+      "app/schemas/ai.py": "c8643043c0cfe30de38fb9f4e78ad6da420dfa003cd3a0cf99b15b5596df3da9",
+      "app/core/config.py": "bfc23244583efdc5bcf4564bb59cebde825853161d948e1c8f77ee2b33605cd2",
+      "training/labels.py": "56a71d40263cc05ea125178dd559db6882d4022510676a25c995e1d3def8914a",
+      "training/manifest.py": "9d028edd184564141471705ae5af8576c11bf87fb8eb9231410b21e36a0a3e14",
+      "training/fixture.py": "c168a728e0ebb5aaa1d9cbd37f2aef3377aec632d45ca0247d41329cefaac22c",
+      "requirements.lock": "4290f34f6781957933d647bb02f4af3fda9e898f803a440f324d4eef397e258f",
+      "requirements-inference.lock": "17df85ecc0566772946fcb6a8a5878fc8644b5e201ce04de1b56d828b3ee9be3"
+    },
+    "runtime": {
+      "python": "3.13.17",
+      "provider": "CPUExecutionProvider",
+      "onnxruntime": "1.32.0",
+      "tokenizers": "0.23.3",
+      "numpy": "2.5.5",
+      "fastapi": "0.165.0",
+      "pydantic": "2.14.4"
+    }
+  }
+}

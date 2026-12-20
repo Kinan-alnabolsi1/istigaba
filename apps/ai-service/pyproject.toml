@@ -39,13 +39,22 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF", "T20", "PL", "P
 ignore = ["PLR2004"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "PLR2004"]
+"tests/**" = ["S101", "PLR2004", "S311"]
+# S8b offline tooling (not the service): optional ML imports are lazy, RNGs are seeded for
+# reproducibility (not security), and Arabic text in strings/docstrings is intended.
+"eval/**" = ["PLC0415", "S311", "RUF001", "RUF002", "RUF003"]
+"training/**" = ["PLC0415", "S311", "RUF001", "RUF002", "RUF003", "PLR0913"]
 
 [tool.mypy]
 python_version = "3.13"
 strict = true
 packages = ["app", "tests"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# Offline S8b tooling: ML packages live only in the separate speech-bench / training envs (G-D9).
+module = ["huggingface_hub.*", "pyarrow.*", "faster_whisper.*", "ctranslate2.*", "soundfile.*", "numpy.*", "torch.*", "transformers.*", "onnx.*", "tokenizers.*", "onnxruntime.*", "jiwer.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

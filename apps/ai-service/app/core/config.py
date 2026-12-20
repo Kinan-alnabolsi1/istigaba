@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     # S8 feature gates (feasibility §7): both off until activation is approved (G-ACTIVATE).
     # Off → 503 `ai_disabled` without inference.
     stt_enabled: bool = False
+    stt_device: Literal["cuda", "cpu", "auto"] = "cuda"
     extraction_enabled: bool = False
 
     # Private folder for the temporary audio file (H2: deleted in `finally` on every path).

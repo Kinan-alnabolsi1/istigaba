@@ -47,7 +47,7 @@ def _response(result: Extraction, extractor: IncidentExtractor) -> ExtractRespon
     if result.severity is not None and result.severity not in set(Severity):
         raise InferenceError("severity outside the four levels")
     type_label = result.type_slug if result.type_confidence >= thresholds.type else None
-    severity_label = result.severity if result.severity_confidence >= thresholds.severity else None
+    severity_label, severity_confidence = result.severity_suggestion(thresholds)
     location = result.location_text
     # L-6: a span longer than the column is dropped, never cut.
     if location is not None and len(location) > LOCATION_MAX:
@@ -59,7 +59,7 @@ def _response(result: Extraction, extractor: IncidentExtractor) -> ExtractRespon
         ),
         severity=SeverityLabel(
             label=Severity(severity_label) if severity_label else None,
-            confidence=result.severity_confidence,
+            confidence=severity_confidence,
         ),
         location_text=location,
         nlp_model_version=result.nlp_model_version,
@@ -82,7 +82,10 @@ async def _run(
 
     try:
         # L-3: decided before any inference.
-        if extractor.window_count(body.text) > settings.max_extract_windows:
+        if (
+            await run_in_threadpool(extractor.window_count, body.text)
+            > settings.max_extract_windows
+        ):
             raise ServiceError(422, "input_too_long")
         async with slots.admit():
             result = await run_in_threadpool(extractor.extract, body.text)

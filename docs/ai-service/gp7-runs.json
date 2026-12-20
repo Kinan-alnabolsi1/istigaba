@@ -1,0 +1,7 @@
+{
+  "dataset": "syr-synth-v1",
+  "protocol": "GP-7 classification v1",
+  "maximum_runs": 3,
+  "history": "No prior restricted classification runs per the pre-freeze handoff, Git history and local records. Dev, fixture and speech runs are separate.",
+  "runs": []
+}

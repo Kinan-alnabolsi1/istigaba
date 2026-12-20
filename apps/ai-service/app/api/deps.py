@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from app.core.config import Settings, get_settings
 from app.core.security import require_internal_key
@@ -17,16 +17,14 @@ def protected_router() -> APIRouter:
     return APIRouter(dependencies=[Depends(require_internal_key)])
 
 
-@lru_cache
-def get_transcriber() -> Transcriber:
-    """S8a: no STT model (FasterWhisperTranscriber arrives in S8b, B8)."""
-    return UnavailableTranscriber()
+def get_transcriber(request: Request) -> Transcriber:
+    model: Transcriber = getattr(request.app.state, "transcriber", UnavailableTranscriber())
+    return model
 
 
-@lru_cache
-def get_extractor() -> IncidentExtractor:
-    """S8a: no extraction model (OnnxIncidentExtractor arrives in S8b, B7)."""
-    return UnavailableExtractor()
+def get_extractor(request: Request) -> IncidentExtractor:
+    model: IncidentExtractor = getattr(request.app.state, "extractor", UnavailableExtractor())
+    return model
 
 
 @lru_cache

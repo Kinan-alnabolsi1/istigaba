@@ -27,6 +27,7 @@ class Thresholds:
 
     type: float
     severity: float
+    critical: float | None = None
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,22 @@ class Extraction:
     severity_confidence: float
     location_text: str | None
     nlp_model_version: str
+    critical_runner_up_confidence: float | None = None
+
+    def severity_suggestion(self, thresholds: Thresholds) -> tuple[str | None, float]:
+        """Apply the optional critical threshold only to high/critical ambiguity."""
+        if (
+            thresholds.critical is not None
+            and self.type_slug is not None
+            and self.type_confidence >= thresholds.type
+            and self.severity == "high"
+            and self.severity_confidence >= thresholds.severity
+            and self.critical_runner_up_confidence is not None
+            and self.critical_runner_up_confidence >= thresholds.critical
+        ):
+            return "critical", self.critical_runner_up_confidence
+        label = self.severity if self.severity_confidence >= thresholds.severity else None
+        return label, self.severity_confidence
 
 
 class ModelNotLoadedError(Exception):

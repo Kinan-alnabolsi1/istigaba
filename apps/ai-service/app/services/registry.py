@@ -47,6 +47,24 @@ def _str(data: dict[str, object], key: str) -> str:
     return value
 
 
+def _thresholds(data: object) -> Thresholds | None:
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise RegistryError("manifest thresholds must be an object")
+    type_t, severity_t = data.get("type"), data.get("severity")
+    if not isinstance(type_t, int | float) or not isinstance(severity_t, int | float):
+        raise RegistryError("manifest thresholds are incomplete")
+    critical = data.get("critical")
+    if "critical" in data and (
+        isinstance(critical, bool)
+        or not isinstance(critical, int | float)
+        or not 0 < critical <= severity_t <= 1
+    ):
+        raise RegistryError("manifest critical threshold is invalid")
+    return Thresholds(type=float(type_t), severity=float(severity_t), critical=critical)
+
+
 def load_manifest(model_dir: Path) -> Manifest:
     path = model_dir / MANIFEST
     if not path.is_file():
@@ -58,6 +76,11 @@ def load_manifest(model_dir: Path) -> Manifest:
     if not isinstance(data, dict):
         raise RegistryError("manifest.json must be an object")
 
+    # B8 download manifests predate the nested service manifest shape.
+    if "source" not in data and "sha256" in data:
+        data["source"] = {"repo": data.get("source_repo"), "revision": data.get("revision")}
+        data["files"] = data["sha256"]
+        data["version"] = model_dir.name
     source = data.get("source")
     files = data.get("files")
     if not isinstance(source, dict) or not isinstance(files, dict) or not files:
@@ -75,16 +98,6 @@ def load_manifest(model_dir: Path) -> Manifest:
             raise RegistryError("model file checksum mismatch")
         checked[name] = expected.lower()
 
-    thresholds = data.get("thresholds")
-    parsed: Thresholds | None = None
-    if thresholds is not None:
-        if not isinstance(thresholds, dict):
-            raise RegistryError("manifest thresholds must be an object")
-        type_t, severity_t = thresholds.get("type"), thresholds.get("severity")
-        if not isinstance(type_t, int | float) or not isinstance(severity_t, int | float):
-            raise RegistryError("manifest thresholds are incomplete")
-        parsed = Thresholds(type=float(type_t), severity=float(severity_t))
-
     dataset = data.get("dataset_version")
     return Manifest(
         name=_str(data, "name"),
@@ -93,5 +106,5 @@ def load_manifest(model_dir: Path) -> Manifest:
         source_revision=_str(source, "revision"),
         dataset_version=dataset if isinstance(dataset, str) else None,
         files=checked,
-        thresholds=parsed,
+        thresholds=_thresholds(data.get("thresholds")),
     )
