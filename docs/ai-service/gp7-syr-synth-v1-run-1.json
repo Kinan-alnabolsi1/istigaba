@@ -1,0 +1,709 @@
+{
+  "run": 1,
+  "custodian": "Codex",
+  "utc": "2026-12-20T21:01:17.274211+00:00",
+  "code_commit": "6f37e6bd26cb8f7c30e5dd369627b6eca7ed9982",
+  "tag": "s8b-gp7-syr-synth-v1-mix-a2",
+  "freeze_sha256": "c97a732ab1fb313eb2d655a465f2401376b7d5c1467489b1a0836f202e107848",
+  "candidate_manifest_sha256": "d3128971d7834adef15d4eacc76a9df65c0fce25f1b8a0f4cba1fbeb7436a1fc",
+  "test_sha256": "ba3689bd8a59b64b7d0fb8df7f06c9130e5c83214b7ca0c390adb7fd19d23ca9",
+  "plan_sha256": "0f812d1965b63e0c3af761083ceb546443c85a850c442427c049887d4d956e4a",
+  "checks": {
+    "hard_tag_counts": {
+      "ambiguity": 38,
+      "missing_info": 38,
+      "negation": 48,
+      "past_event": 43,
+      "spelling_variants": 24,
+      "two_incidents": 18
+    },
+    "hard_items": 209,
+    "split_hashes_and_counts": true,
+    "seed_variant_role_place_id_isolation": true,
+    "exact_or_near_duplicates": 0
+  },
+  "metrics": {
+    "type": {
+      "n": 600,
+      "correct": 584,
+      "accuracy": 0.9733333333333334,
+      "accuracy_ci95": [
+        0.9571240661880865,
+        0.9835201901856102
+      ],
+      "labels": [
+        "fire",
+        "gas_leak",
+        "collapse",
+        "flood",
+        "traffic_accident",
+        "theft",
+        "suspicious_activity",
+        "harassment",
+        "blackmail",
+        "missing_person",
+        "medical_emergency",
+        "health_hazard",
+        "no_type"
+      ],
+      "per_class": {
+        "fire": {
+          "support": 45,
+          "hits": 43,
+          "predicted": 44,
+          "precision": 0.9772727272727273,
+          "recall": 0.9555555555555556,
+          "f1": 0.9662921348314607,
+          "recall_ci95": [
+            0.8517248923056439,
+            0.9877258732932802
+          ]
+        },
+        "gas_leak": {
+          "support": 45,
+          "hits": 44,
+          "predicted": 46,
+          "precision": 0.9565217391304348,
+          "recall": 0.9777777777777777,
+          "f1": 0.967032967032967,
+          "recall_ci95": [
+            0.8843331823158513,
+            0.9960664011171668
+          ]
+        },
+        "collapse": {
+          "support": 45,
+          "hits": 44,
+          "predicted": 44,
+          "precision": 1.0,
+          "recall": 0.9777777777777777,
+          "f1": 0.9887640449438202,
+          "recall_ci95": [
+            0.8843331823158513,
+            0.9960664011171668
+          ]
+        },
+        "flood": {
+          "support": 45,
+          "hits": 44,
+          "predicted": 44,
+          "precision": 1.0,
+          "recall": 0.9777777777777777,
+          "f1": 0.9887640449438202,
+          "recall_ci95": [
+            0.8843331823158513,
+            0.9960664011171668
+          ]
+        },
+        "traffic_accident": {
+          "support": 45,
+          "hits": 44,
+          "predicted": 45,
+          "precision": 0.9777777777777777,
+          "recall": 0.9777777777777777,
+          "f1": 0.9777777777777777,
+          "recall_ci95": [
+            0.8843331823158513,
+            0.9960664011171668
+          ]
+        },
+        "theft": {
+          "support": 45,
+          "hits": 45,
+          "predicted": 45,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "recall_ci95": [
+            0.9213484012671117,
+            1
+          ]
+        },
+        "suspicious_activity": {
+          "support": 45,
+          "hits": 42,
+          "predicted": 42,
+          "precision": 1.0,
+          "recall": 0.9333333333333333,
+          "f1": 0.9655172413793104,
+          "recall_ci95": [
+            0.8214339803640811,
+            0.977067967400749
+          ]
+        },
+        "harassment": {
+          "support": 45,
+          "hits": 45,
+          "predicted": 47,
+          "precision": 0.9574468085106383,
+          "recall": 1.0,
+          "f1": 0.9782608695652174,
+          "recall_ci95": [
+            0.9213484012671117,
+            1
+          ]
+        },
+        "blackmail": {
+          "support": 45,
+          "hits": 44,
+          "predicted": 44,
+          "precision": 1.0,
+          "recall": 0.9777777777777777,
+          "f1": 0.9887640449438202,
+          "recall_ci95": [
+            0.8843331823158513,
+            0.9960664011171668
+          ]
+        },
+        "missing_person": {
+          "support": 45,
+          "hits": 45,
+          "predicted": 46,
+          "precision": 0.9782608695652174,
+          "recall": 1.0,
+          "f1": 0.989010989010989,
+          "recall_ci95": [
+            0.9213484012671117,
+            1
+          ]
+        },
+        "medical_emergency": {
+          "support": 45,
+          "hits": 43,
+          "predicted": 46,
+          "precision": 0.9347826086956522,
+          "recall": 0.9555555555555556,
+          "f1": 0.945054945054945,
+          "recall_ci95": [
+            0.8517248923056439,
+            0.9877258732932802
+          ]
+        },
+        "health_hazard": {
+          "support": 45,
+          "hits": 44,
+          "predicted": 46,
+          "precision": 0.9565217391304348,
+          "recall": 0.9777777777777777,
+          "f1": 0.967032967032967,
+          "recall_ci95": [
+            0.8843331823158513,
+            0.9960664011171668
+          ]
+        },
+        "no_type": {
+          "support": 60,
+          "hits": 57,
+          "predicted": 61,
+          "precision": 0.9344262295081968,
+          "recall": 0.95,
+          "f1": 0.9421487603305785,
+          "recall_ci95": [
+            0.8629948352365148,
+            0.9828504978356043
+          ]
+        }
+      },
+      "confusion": [
+        [
+          43,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          44,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          44,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          44,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          44,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          45,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          42,
+          0,
+          0,
+          0,
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          45,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          44,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          45,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          43,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          44,
+          1
+        ],
+        [
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          57
+        ]
+      ],
+      "macro_f1": 0.9768560022097579,
+      "balanced_accuracy": 0.9739316239316239
+    },
+    "governorates": {
+      "aleppo": {
+        "correct": 43,
+        "n": 43,
+        "accuracy": 1.0,
+        "ci95": [
+          0.9179901967742088,
+          1
+        ]
+      },
+      "damascus": {
+        "correct": 43,
+        "n": 43,
+        "accuracy": 1.0,
+        "ci95": [
+          0.9179901967742088,
+          1
+        ]
+      },
+      "daraa": {
+        "correct": 42,
+        "n": 43,
+        "accuracy": 0.9767441860465116,
+        "ci95": [
+          0.8794100655939282,
+          0.9958829127256661
+        ]
+      },
+      "deir_ezzor": {
+        "correct": 42,
+        "n": 43,
+        "accuracy": 0.9767441860465116,
+        "ci95": [
+          0.8794100655939282,
+          0.9958829127256661
+        ]
+      },
+      "hama": {
+        "correct": 41,
+        "n": 43,
+        "accuracy": 0.9534883720930233,
+        "ci95": [
+          0.8454450199593604,
+          0.9871507399056197
+        ]
+      },
+      "hasakah": {
+        "correct": 40,
+        "n": 43,
+        "accuracy": 0.9302325581395349,
+        "ci95": [
+          0.8139101309875802,
+          0.9759884104227854
+        ]
+      },
+      "homs": {
+        "correct": 41,
+        "n": 43,
+        "accuracy": 0.9534883720930233,
+        "ci95": [
+          0.8454450199593604,
+          0.9871507399056197
+        ]
+      },
+      "idlib": {
+        "correct": 41,
+        "n": 43,
+        "accuracy": 0.9534883720930233,
+        "ci95": [
+          0.8454450199593604,
+          0.9871507399056197
+        ]
+      },
+      "latakia": {
+        "correct": 43,
+        "n": 43,
+        "accuracy": 1.0,
+        "ci95": [
+          0.9179901967742088,
+          1
+        ]
+      },
+      "quneitra": {
+        "correct": 41,
+        "n": 43,
+        "accuracy": 0.9534883720930233,
+        "ci95": [
+          0.8454450199593604,
+          0.9871507399056197
+        ]
+      },
+      "raqqa": {
+        "correct": 43,
+        "n": 43,
+        "accuracy": 1.0,
+        "ci95": [
+          0.9179901967742088,
+          1
+        ]
+      },
+      "rif_dimashq": {
+        "correct": 42,
+        "n": 43,
+        "accuracy": 0.9767441860465116,
+        "ci95": [
+          0.8794100655939282,
+          0.9958829127256661
+        ]
+      },
+      "suwayda": {
+        "correct": 40,
+        "n": 42,
+        "accuracy": 0.9523809523809523,
+        "ci95": [
+          0.8421014760304115,
+          0.9868424750910944
+        ]
+      },
+      "tartus": {
+        "correct": 42,
+        "n": 42,
+        "accuracy": 1.0,
+        "ci95": [
+          0.916201209134296,
+          1
+        ]
+      }
+    },
+    "severity": {
+      "n": 540,
+      "correct": 482,
+      "accuracy": 0.8925925925925926,
+      "accuracy_ci95": [
+        0.8636492506190123,
+        0.915989728945791
+      ],
+      "labels": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "per_class": {
+        "low": {
+          "support": 138,
+          "hits": 129,
+          "predicted": 135,
+          "precision": 0.9555555555555556,
+          "recall": 0.9347826086956522,
+          "f1": 0.945054945054945,
+          "recall_ci95": [
+            0.8807023020857077,
+            0.9653126853355334
+          ]
+        },
+        "medium": {
+          "support": 145,
+          "hits": 127,
+          "predicted": 141,
+          "precision": 0.900709219858156,
+          "recall": 0.8758620689655172,
+          "f1": 0.8881118881118881,
+          "recall_ci95": [
+            0.8123073312000472,
+            0.9200155099198438
+          ]
+        },
+        "high": {
+          "support": 144,
+          "hits": 124,
+          "predicted": 140,
+          "precision": 0.8857142857142857,
+          "recall": 0.8611111111111112,
+          "f1": 0.8732394366197183,
+          "recall_ci95": [
+            0.7951980395854984,
+            0.908258222477864
+          ]
+        },
+        "critical": {
+          "support": 113,
+          "hits": 102,
+          "predicted": 112,
+          "precision": 0.9107142857142857,
+          "recall": 0.9026548672566371,
+          "f1": 0.9066666666666666,
+          "recall_ci95": [
+            0.8340616204388923,
+            0.9447715173743675
+          ]
+        }
+      },
+      "confusion": [
+        [
+          129,
+          5,
+          1,
+          0
+        ],
+        [
+          4,
+          127,
+          9,
+          1
+        ],
+        [
+          2,
+          6,
+          124,
+          9
+        ],
+        [
+          0,
+          3,
+          6,
+          102
+        ]
+      ],
+      "macro_f1": 0.9032682341133045,
+      "null_by_level": [
+        3,
+        4,
+        3,
+        2
+      ],
+      "returned": 528,
+      "critical": {
+        "total": 113,
+        "detected": 102,
+        "under": 9,
+        "null": 2,
+        "under_rate": 0.07964601769911504,
+        "miss_rate": 0.09734513274336283,
+        "false_alerts": 10,
+        "precision": 0.9107142857142857,
+        "recall": 0.9026548672566371
+      },
+      "under": 21,
+      "under_rate": 0.03888888888888889,
+      "under_rate_returned": 0.03977272727272727,
+      "mae": 0.10037878787878787,
+      "qwk": 0.9461945610512867
+    },
+    "location": {
+      "exact": 540,
+      "accuracy": 0.9,
+      "token_matches": 1102,
+      "predicted_tokens": 1137,
+      "gold_tokens": 1189,
+      "token_precision": 0.969217238346526,
+      "token_recall": 0.926829268292683,
+      "token_f1": 0.9475494411006019,
+      "presence_precision": 0.9883040935672515,
+      "presence_recall": 0.9638783269961977,
+      "gazetteer_hits": 2,
+      "gazetteer_rate": 0.003898635477582846
+    },
+    "pass": {
+      "type_i1": true,
+      "severity_qwk": true,
+      "critical_under": true,
+      "location_token_f1": true
+    },
+    "abstention": {
+      "type": {
+        "total": 600,
+        "shown": 539,
+        "labelled": 540,
+        "labelled_shown": 536,
+        "coverage": 0.8983333333333333,
+        "labelled_coverage": 0.9925925925925926,
+        "correct_shown": 527,
+        "selective_accuracy": 0.9777365491651205,
+        "false_abstention_rate": 0.007407407407407408,
+        "abstention_precision": 0.9344262295081968
+      },
+      "severity": {
+        "total": 600,
+        "shown": 531,
+        "labelled": 540,
+        "labelled_shown": 528,
+        "coverage": 0.885,
+        "labelled_coverage": 0.9777777777777777,
+        "correct_shown": 482,
+        "selective_accuracy": 0.9077212806026366,
+        "false_abstention_rate": 0.022222222222222223,
+        "abstention_precision": 0.8260869565217391
+      },
+      "location": {
+        "total": 600,
+        "shown": 513,
+        "labelled": 526,
+        "labelled_shown": 507,
+        "coverage": 0.855,
+        "labelled_coverage": 0.9638783269961977,
+        "correct_shown": 472,
+        "selective_accuracy": 0.9200779727095516,
+        "false_abstention_rate": 0.03612167300380228,
+        "abstention_precision": 0.7816091954022989
+      }
+    }
+  }
+}

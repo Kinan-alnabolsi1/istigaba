@@ -3,5 +3,48 @@
   "protocol": "GP-7 classification v1",
   "maximum_runs": 3,
   "history": "No prior restricted classification runs per the pre-freeze handoff, Git history and local records. Dev, fixture and speech runs are separate.",
-  "runs": []
+  "runs": [
+    {
+      "run": 1,
+      "custodian": "Codex",
+      "utc": "2026-12-20T21:01:17.274211+00:00",
+      "code_commit": "6f37e6bd26cb8f7c30e5dd369627b6eca7ed9982",
+      "tag": "s8b-gp7-syr-synth-v1-mix-a2",
+      "freeze_sha256": "c97a732ab1fb313eb2d655a465f2401376b7d5c1467489b1a0836f202e107848",
+      "candidate_manifest_sha256": "d3128971d7834adef15d4eacc76a9df65c0fce25f1b8a0f4cba1fbeb7436a1fc",
+      "test_sha256": "ba3689bd8a59b64b7d0fb8df7f06c9130e5c83214b7ca0c390adb7fd19d23ca9",
+      "plan_sha256": "0f812d1965b63e0c3af761083ceb546443c85a850c442427c049887d4d956e4a",
+      "checks": {
+        "hard_tag_counts": {
+          "ambiguity": 38,
+          "missing_info": 38,
+          "negation": 48,
+          "past_event": 43,
+          "spelling_variants": 24,
+          "two_incidents": 18
+        },
+        "hard_items": 209,
+        "split_hashes_and_counts": true,
+        "seed_variant_role_place_id_isolation": true,
+        "exact_or_near_duplicates": 0
+      },
+      "report": "gp7-syr-synth-v1-run-1.json",
+      "report_sha256": "84b1ddbc81381fffff4dd06c296185dda62917623301a64523a72f587906c5d4",
+      "type_correct": 584,
+      "type_n": 600,
+      "min_incident_recall": 0.9333333333333333,
+      "critical_under": 9,
+      "critical_null": 2,
+      "critical_n": 113,
+      "severity_qwk": 0.9461945610512867,
+      "location_token_f1": 0.9475494411006019,
+      "verdicts": {
+        "type_i1": true,
+        "severity_qwk": true,
+        "critical_under": true,
+        "location_token_f1": true
+      },
+      "remaining_authorized_runs": 0
+    }
+  ]
 }
