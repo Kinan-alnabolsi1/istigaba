@@ -8,7 +8,7 @@ file after every pull (see `docs/engineering/TRACK_SYNC.md`).
 `openapi.yaml` stays the contract. This file only says what is **implemented** and what mobile has to know.
 If the two disagree, the contract wins. Report the gap to Track A and do not code around it.
 
-## Track B — open actions, in order (updated 2026-12-14)
+## Track B — open actions, in order (S8 refreshed 2026-12-21)
 
 One list for everything Track B still has to do or check. Details are in the section named on each line.
 
@@ -19,9 +19,9 @@ One list for everything Track B still has to do or check. Details are in the sec
 5. **Check only — S2 error codes:** `cannot_modify_self` and `report_type_taken` must be in `FIELD_FOR_CODE` (`null` is fine; admin-only codes, no screen needed). Already present on `main` (§S2 A0).
 6. **Check only — S2 password maximum:** `.max(PASSWORD_MAX_LENGTH)` (128) with `validation:passwordMax` on register and change password, and **no** maximum on login. Already present in `packages/mobile-auth/src/schemas.ts` on `main` (§S2 A0).
 7. **Re-run the Prism tests** for AI drafts: `pnpm mock:api`, then `PRISM_URL=http://127.0.0.1:4010 pnpm --filter mobile-citizen test ai-drafts.prism` and `ai-flow.prism` (§S8).
-8. **Still open from S7:** TB-S7-1 (field realtime), TB-S7-2 (`GET /field/unit`), TB-S7-3 (History tab with `active=false`) (§S7 close-out).
+8. **S7** — consult the latest Track B S7 close-out on the synced branch. The original TB-S7 checklist below is historical.
 9. **Optional:** use `ApiError.fallback` instead of the status/code check in `features/ai-draft/errors.ts` (§S8).
-10. **Read** §S8 "AI draft operations — what the app shows" (2026-12-15): responses, every error code and the UI for each, the 503 fallback and the 168 h expiry.
+10. **S8 client changes and acceptance** — use the [S8 checklist](#s8-mobile-integration-checklist) below and the [local demonstration](../ai-service/s8-expo-demo.md).
 
 ## Status legend
 
@@ -623,7 +623,7 @@ time zone. ar/en and light/dark checked. Jest tests named FR-031 cover the two l
 
 ## S8 — Contract Notes for Track B (2026-12-14)
 
-AI drafts: the contract changes of S8 A1 (plan `docs/plans/S8.md` §3.3, §3.4). **The backend doesn't implement the AI endpoints yet** (S8a A5/A6); until the assistant is activated after S8b, every create request answers **503 `ai_component_unavailable` with `fallback: manual_report`**. Your Prism tests see the new examples now.
+All six draft operations are implemented, contract-tested and available to authenticated citizens. By default both creates return 503 with `fallback: manual_report`. The [local demo](../ai-service/s8-expo-demo.md) enables them for its process only. No new public API change in the final audit. The internal multipart filename is fixed and Laravel discards the recording immediately after transcription.
 
 | Operation | Contract | Backend | Tested |
 |---|---|---|---|
@@ -651,7 +651,7 @@ AI drafts: the contract changes of S8 A1 (plan `docs/plans/S8.md` §3.3, §3.4).
 
 ### AI draft operations — what the app shows (S8 A6, 2026-12-15)
 
-All six operations are implemented (Citizen role only; Bearer token). **The assistant is off until activation** (`AI_ASSISTANT_ENABLED=false`): both creates answer 503 with the fallback, quickly. Error bodies are `{code, message, request_id}` (+ `errors` on 422, + `fallback` on 503); show `message`, or your own `errors:<code>` text, never a raw status.
+All six operations are implemented (Citizen role only; Bearer token). Outside the local demo, the default `AI_ASSISTANT_ENABLED=false` makes both creates return 503 with manual fallback. Error bodies are `{code, message, request_id}` (+ `errors` on 422, + `fallback` on 503); show `message`, or your own `errors:<code>` text, never a raw status.
 
 **General rules for every operation:**
 - **503 `ai_component_unavailable`, `fallback: "manual_report"`:** the assistant can't help right now. Open the manual report form and carry the citizen's text over (voice: nothing to carry). Don't retry automatically. No draft exists. Read it from `ApiError.fallback`.
@@ -678,9 +678,23 @@ All six operations are implemented (Citizen role only; Bearer token). **The assi
 - It is additive only: no existing column, row or table is changed or dropped, and a backfill only sets `expires_at` on non-confirmed rows (none expected).
 - The new columns are internal and never appear in any API response, so they cause no contract or `api-types` change for Track B.
 - After pulling, anyone running the API locally must run `php artisan migrate` in `apps/api` (and refresh the test database). Mobile apps running against Prism are not affected.
-- The AI endpoints still return 503 `ai_component_unavailable` with `fallback: manual_report` until activation.
+- The two creates use the off-by-default gate. Review, cancel and confirm are separate from inference.
 
 **Action needed on your side:**
 - Pull, run `/sync-track-a`, run `php artisan migrate` in `apps/api` if you run the API locally, re-run your Prism tests (`ai-drafts.prism.test.ts`, `ai-flow.prism.test.tsx`).
 - **Required:** replace the placeholder `input_too_long: null` with a mapping to the `input_text` field, and show the message in the composer without truncating the text.
 - Optional: use `ApiError.fallback`.
+
+### S8 mobile integration checklist
+
+**Graduation handoff · 2026-12-21.** Pull synchronized `main`, then run `/sync-track-a` on Track B. Shared config commit `bbab14a` adds two named exports without changing the API schema. Use the [local Expo walkthrough](../ai-service/s8-expo-demo.md) for joint acceptance. Production remains disabled. The deployment deferral covers formal speech and production-class evidence only. Track B integration and device checks below remain pending.
+
+Track A inspected the existing citizen flow read-only. Keep the existing text, voice, edit, cancel, confirm and manual fallback screens. Use the real API after pulling the published changes and running `/sync-track-a`. If the command detects only the new shared config and notes, the older A1 contract may already be on your baseline. Still address the following client gaps.
+
+1. **PC-1 / P1.** In the citizen review screen, next to Confirm and visible before sending, explain in Arabic and English that the confirmed description is visible to operations and the assigned field unit. Allow edits. Hiding identity does not remove personal details typed into the description. No automatic rewriting or optional P1+ feature is requested.
+2. **Text and review.** Map `input_too_long` to `input_text` in the mobile error map. Keep the full composer text and offer manual reporting on that 422. The approved limits apply to the editable description (4,000 Unicode code points) and location (255). Track A exposes `AI_DRAFT_DESCRIPTION_MAX_LENGTH` and `AI_DRAFT_LOCATION_MAX_LENGTH` from `@istigaba/config`. Count code points, including non-BMP characters correctly. Show the whole proposal, mark an overlong field before sending and handle the confirm 422 even when the proposal was unchanged. No input character cap or truncation.
+3. **G5.** Set the citizen API timeouts to 30,000 ms for text, 90,000 ms for audio and 15,000 ms for confirm. The reviewed client still used 65,000 / 150,000 and the default on confirm. Do not automatically replay a timed-out create.
+4. **Failure states.** Handle any HTTP 413 by status, including a proxy body with no API code. Preserve text and edits, or request a shorter recording. A 404 on a missing or expired draft must lead back to the assistant with an expired/unavailable message. Keep the existing 503 manual fallback, 429 wait and 409 refresh. Using the typed fallback property is optional.
+5. **Verify.** Cover these changes with the citizen tests and Prism examples, then check the real Laravel flow on device with Track A. Verify recording cleanup, corrected descriptions, optional location, anonymity, one report on confirm and the matching private queue update. Capture the review notice before Confirm and verify both languages. Verify the assigned field unit receives the reviewed description through the existing report view. Do not display original input, confidence, model versions or anonymous identity on staff surfaces.
+
+The demo uses Track A's Windows host with the Android emulator on that host. A separate development clone needs its own eligible local bundles for inference. No model, SYRA media, data file or secret moves through Git or the mobile client.
