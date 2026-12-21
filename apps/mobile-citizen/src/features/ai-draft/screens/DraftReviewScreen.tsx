@@ -11,6 +11,8 @@
 //   calls `cancelAiDraft`, once; the screen is left only after the cancel succeeded. The iOS swipe is
 //   off for this route (AuthGate), so no back path skips the dialog.
 // - A confirmed or cancelled draft is read-only (409 on PATCH/confirm/cancel reloads it).
+// - PC-1 (P1): next to Confirm, before sending, a note says the confirmed description is shared with
+//   the operations room and the assigned field unit (Contract Notes §S8). The text is never rewritten.
 // Loading, error, saving, read-only states, the type sheet and the dialog have no design (needs review).
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toApiError } from '@istigaba/api-client';
@@ -27,6 +29,7 @@ import { Screen } from '../../../components/Screen';
 import { useMessageText, useTranslate } from '../../../lib/messages';
 import { myReportsKeys } from '../../my-reports';
 import { aiDraftsApi, type AiDraft } from '../api/aiDrafts.api';
+import { PrivacyNote } from '../components/PrivacyNote';
 import {
   DeviceLocationLine,
   DiscardButton,
@@ -40,7 +43,6 @@ import { useDeviceLocation } from '../hooks/useDeviceLocation';
 import {
   changedFields,
   createReviewSchema,
-  DRAFT_LOCATION_TEXT_MAX_LENGTH,
   draftToForm,
   isDraftId,
   isEditable,
@@ -59,6 +61,14 @@ function useLeave() {
   return {
     back: () => (router.canGoBack() ? router.back() : router.dismissTo('/')),
     home: () => router.dismissTo('/'),
+    /**
+     * S8-G8: a fresh assistant, not the earlier one in the stack (it still holds the gone draft and
+     * keeps its composer closed): back to home, then the assistant opens anew.
+     */
+    assistant: () => {
+      router.dismissTo('/');
+      router.push('/ai-draft');
+    },
     report: (id: string) => router.replace({ pathname: '/reports/[id]', params: { id } }),
   };
 }
@@ -274,7 +284,6 @@ function ReviewForm({ draft }: { draft: AiDraft }) {
                 onChangeText={field.onChange}
                 onBlur={field.onBlur}
                 error={fieldState.error?.message}
-                maxLength={DRAFT_LOCATION_TEXT_MAX_LENGTH}
                 editable={!working}
               />
             )}
@@ -313,6 +322,11 @@ function ReviewForm({ draft }: { draft: AiDraft }) {
         <View className="flex-1" />
         {formError ? <FormMessage tone="danger" message={text(formError)} /> : null}
         <View className="gap-2">
+          {/* PC-1 (P1): visible next to Confirm before anything is sent. */}
+          <PrivacyNote
+            text={t('mobile:aiDraft.review.sharedNotice')}
+            testID="ai-review-shared-notice"
+          />
           <Button
             icon={Check}
             label={t('mobile:aiDraft.review.confirm')}
@@ -341,12 +355,14 @@ export function DraftReviewScreen() {
   const draftId = isDraftId(params.draftId) ? params.draftId : null;
   const query = useAiDraft(draftId);
 
+  // S8-G8: 404 = expired (168 h), gone or not the caller's; also after a 404 on PATCH, confirm or
+  // cancel, which reloads the draft. Final: no retry, back to the start of the assistant.
   const notFound = query.isError && toApiError(query.error).status === 404;
   if (draftId === null || notFound) {
     return (
       <StateView>
-        <FormMessage tone="info" message={t('mobile:aiDraft.review.unavailable')} />
-        <Button label={t('mobile:aiDraft.review.home')} onPress={leave.home} />
+        <FormMessage tone="info" message={t('mobile:aiDraft.review.expired')} />
+        <Button label={t('mobile:aiDraft.review.backToAssistant')} onPress={leave.assistant} />
       </StateView>
     );
   }

@@ -15,13 +15,13 @@ export type ConfirmAiDraftResponse = Schema<'ConfirmAiDraftResponse'>;
 type CreateAiTextDraftRequest = Schema<'CreateAiTextDraftRequest'>;
 
 /**
- * Per-request timeouts for the AI pipeline, longer than the client's 30 s default: the backend calls
- * `/extract` (30 s + 1 retry) and, for audio, `/transcribe` (90 s) first; the contract expects the
- * audio pipeline within 2 minutes (NFR-003). Provisional values from the S8 plan §17 until Track A
- * answers S8-G5.
+ * Client timeouts for the AI pipeline (S8-G5, Contract Notes §S8): text 30 s, audio 90 s, confirm
+ * 15 s (server deadlines 15 s and 60 s). A timeout is a failure: a create is never replayed
+ * automatically, and a draft the server may have created is never shown (it expires).
  */
-export const AI_TEXT_DRAFT_TIMEOUT_MS = 65_000;
-export const AI_AUDIO_DRAFT_TIMEOUT_MS = 150_000;
+export const AI_TEXT_DRAFT_TIMEOUT_MS = 30_000;
+export const AI_AUDIO_DRAFT_TIMEOUT_MS = 90_000;
+export const AI_CONFIRM_TIMEOUT_MS = 15_000;
 
 /** The multipart part name and file name of the recording (`CreateAiAudioDraftRequest.audio`). */
 const AUDIO_PART = 'audio';
@@ -123,6 +123,7 @@ export const aiDraftsApi = {
     return api.request('post', '/me/ai-drafts/{draftId}/confirm', {
       path: { draftId },
       body,
+      config: { timeout: AI_CONFIRM_TIMEOUT_MS },
     });
   },
 };

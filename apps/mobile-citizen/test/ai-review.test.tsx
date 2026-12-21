@@ -196,22 +196,36 @@ describe('FR-016 review screen: loading the draft (S8 P4)', () => {
     expect(get).toHaveBeenCalledTimes(3);
   });
 
-  it('FR-016 a 404 draft (purged or not the caller’s) reads "no longer available" and offers home', async () => {
+  it('FR-016 S8-G8 a 404 draft (expired, purged or not the caller’s) reads "expired" and leads back to the assistant', async () => {
     get.mockRejectedValueOnce(apiError(404, 'not_found'));
     await show();
 
-    expect(await screen.findByText(ar.unavailable)).toBeTruthy();
+    expect(await screen.findByText(ar.expired)).toBeTruthy();
     // A 404 is final: no automatic retry.
     expect(get).toHaveBeenCalledTimes(1);
-    await fireEvent.press(screen.getByRole('button', { name: ar.home }));
+    await fireEvent.press(screen.getByRole('button', { name: ar.backToAssistant }));
+    // A fresh assistant, not the earlier one that still holds the gone draft.
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+    expect(mockRouter.push).toHaveBeenCalledWith('/ai-draft');
+  });
+
+  it('FR-017 S8-G8 a 404 on confirm (expired meanwhile) shows the expired state and never claims success', async () => {
+    await renderReview();
+    get.mockRejectedValue(apiError(404, 'not_found'));
+    confirm.mockRejectedValueOnce(apiError(404, 'not_found'));
+    await fireEvent.press(confirmButton());
+
+    expect(await screen.findByText(ar.expired)).toBeTruthy();
+    expect(screen.getByRole('button', { name: ar.backToAssistant })).toBeTruthy();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(alerts.map((a) => a.title)).not.toContain(ar.sent);
   });
 
   it('FR-016 an id that is not a uuid is never sent to the server', async () => {
     mockParams = { draftId: 'not-a-uuid' };
     await show();
 
-    expect(await screen.findByText(ar.unavailable)).toBeTruthy();
+    expect(await screen.findByText(ar.expired)).toBeTruthy();
     expect(get).not.toHaveBeenCalled();
   });
 
@@ -238,6 +252,15 @@ describe('FR-015 FR-016 review screen: prefill and "Not determined" (design 11)'
     expect(screen.getByTestId('review-anonymous-switch').props.value).toBe(false);
     expect(screen.getByText(ar.anonymousBody)).toBeTruthy();
     expect(screen.getByTestId('back-arrow-right')).toBeTruthy();
+  });
+
+  it('FR-017 NFR-022 PC-1 the shared-description notice is shown before Confirm in Arabic and English (S8)', async () => {
+    await renderReview();
+    expect(screen.getByTestId('ai-review-shared-notice')).toBeTruthy();
+    expect(screen.getByText(ar.sharedNotice)).toBeTruthy();
+    expect(ar.sharedNotice).not.toBe(en.sharedNotice);
+    expect(en.sharedNotice).toMatch(/operations room/);
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   it('FR-015 a voice draft shows the voice banner', async () => {
@@ -364,6 +387,38 @@ describe('FR-016 FR-017 confirm: PATCH the edits, then confirm (Q9)', () => {
     expect(await screen.findByText(resources.ar.validation.tooLong)).toBeTruthy();
     expect(update).not.toHaveBeenCalled();
     expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('FR-016 an unchanged proposal over 4000 code points is shown whole and marked before any request (S8)', async () => {
+    const long = 'ح'.repeat(4001);
+    get.mockResolvedValue(draft({ extracted_description: long }));
+    await renderReview();
+
+    // The whole proposal is shown: nothing is cut.
+    expect(descriptionInput().props.value).toBe(long);
+    await fireEvent.press(confirmButton());
+
+    expect(await screen.findByText(resources.ar.validation.tooLong)).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('FR-016 counts code points: 4000 non-BMP characters are within the description limit (S8)', async () => {
+    await renderReview();
+    await fireEvent.changeText(descriptionInput(), '🔥'.repeat(4000));
+    await fireEvent.press(confirmButton());
+
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(update).toHaveBeenCalledWith(DRAFT_ID, { extracted_description: '🔥'.repeat(4000) });
+  });
+
+  it('FR-016 the location field has no input cap, so a longer proposal is never cut (S8)', async () => {
+    const long = 'م'.repeat(300);
+    get.mockResolvedValue(draft({ extracted_location_text: long }));
+    await renderReview();
+
+    expect(locationInput().props.maxLength).toBeUndefined();
+    expect(locationInput().props.value).toBe(long);
   });
 
   it('FR-016 a failed PATCH never confirms, keeps the edits and allows a retry', async () => {

@@ -8,10 +8,12 @@
 // - P5 (S8 plan §13.2, Q12, Q14): 503 `ai_component_unavailable` (only that code) replaces this screen
 //   with the manual form, the text in the `description` route param, once per visit; nothing is sent
 //   there by itself. 429 shows the wait and a "Write a manual report" link the citizen may press.
+// - 422 `input_too_long` (Contract Notes §S8): its message and the same manual link sit directly
+//   below the composer, which keeps the full text (never cut).
 // - P3 (Q2): the voice screen returns here with `draftId`; the transcript becomes the user bubble.
 // One draft per visit (Q11): after a draft exists the composer is disabled. Nothing here confirms a
 // draft or creates a report: the card only opens the review (FR-017, H5).
-import { Text } from '@istigaba/ui';
+import { Button, FormMessage, Text } from '@istigaba/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -131,6 +133,9 @@ export function AssistantScreen() {
       ? describeAiDraftError(draftQuery.error, 'input_text')
       : null;
   const shownFailure = failure ?? loadFailure;
+  /** `input_too_long` is shown under the composer, every other failure as a chat bubble. */
+  const composerFailure = shownFailure?.tooLong && !pending ? shownFailure : null;
+  const openManual = () => router.push(manualLinkHref(value));
 
   return (
     <View className="flex-1 bg-background">
@@ -155,15 +160,12 @@ export function AssistantScreen() {
           {draft && !pending ? (
             <ResultBubble draft={draft} onReview={() => router.push(reviewHref(draft.id))} />
           ) : null}
-          {shownFailure && !pending ? (
+          {shownFailure && !pending && !composerFailure ? (
             <ErrorBubble
               message={text(shownFailure.message)}
               action={
                 shownFailure.rateLimited
-                  ? {
-                      label: t('mobile:aiDraft.fallback.manualLink'),
-                      onPress: () => router.push(manualLinkHref(value)),
-                    }
+                  ? { label: t('mobile:aiDraft.fallback.manualLink'), onPress: openManual }
                   : undefined
               }
             />
@@ -183,6 +185,20 @@ export function AssistantScreen() {
             canSend={canSend}
             canRecord={!pending && !hasDraft}
           />
+          {composerFailure ? (
+            <View
+              testID="ai-composer-error"
+              accessibilityLiveRegion="polite"
+              className="gap-2 px-4 pb-3"
+            >
+              <FormMessage tone="danger" message={text(composerFailure.message)} />
+              <Button
+                variant="outline"
+                label={t('mobile:aiDraft.fallback.manualLink')}
+                onPress={openManual}
+              />
+            </View>
+          ) : null}
         </SafeAreaView>
       </KeyboardAvoidingView>
     </View>

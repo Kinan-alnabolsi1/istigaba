@@ -241,6 +241,7 @@ describeIfPrism('Prism: assistant text and voice flows (S8 P2/P3)', () => {
     expect(failure).toEqual({
       unavailable: true,
       rateLimited: false,
+      tooLong: false,
       message: { key: 'errors:ai_component_unavailable' },
     });
   });

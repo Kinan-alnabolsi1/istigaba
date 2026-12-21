@@ -4,6 +4,7 @@
 //   changed against the draft, so an untouched null stays null on the server and nothing is sent
 //   when nothing changed (the contract needs at least one property, `minProperties: 1`).
 import type { Schema } from '@istigaba/api-types';
+import { AI_DRAFT_DESCRIPTION_MAX_LENGTH, AI_DRAFT_LOCATION_MAX_LENGTH } from '@istigaba/config';
 import type { Translate } from '@istigaba/mobile-auth';
 import { z } from 'zod';
 import type { AiDraft, UpdateAiDraftRequest } from '../api/aiDrafts.api';
@@ -11,8 +12,14 @@ import type { AiDraft, UpdateAiDraftRequest } from '../api/aiDrafts.api';
 export type SeverityLevel = Schema<'SeverityLevel'>;
 export const SEVERITY_LEVELS: readonly SeverityLevel[] = ['low', 'medium', 'high', 'critical'];
 
-/** `UpdateAiDraftRequest.extracted_location_text`: `maxLength: 255`. */
-export const DRAFT_LOCATION_TEXT_MAX_LENGTH = 255;
+/**
+ * Length in Unicode code points, the unit of the contract's `maxLength` (a non-BMP character such as
+ * an emoji counts once). The limits come from `@istigaba/config` (`UpdateAiDraftRequest`: description
+ * 4000, location 255). An overlong field is marked before sending; the text is never cut.
+ */
+export function codePointLength(value: string): number {
+  return Array.from(value).length;
+}
 
 /** The type shown in the select: the draft's own `ReportTypeRef` or a manual report type. */
 export interface ReviewType {
@@ -32,11 +39,15 @@ export function createReviewSchema(translate: Translate) {
     severity: z.enum(['low', 'medium', 'high', 'critical']).nullable(),
     location_text: z
       .string()
-      .refine((value) => value.trim().length <= DRAFT_LOCATION_TEXT_MAX_LENGTH, {
+      .refine((value) => codePointLength(value.trim()) <= AI_DRAFT_LOCATION_MAX_LENGTH, {
         message: translate('validation:tooLong'),
       }),
-    // The contract sets no length for the description.
-    description: z.string(),
+    // Checked also when unchanged: confirm answers 422 for a stored description over the limit.
+    description: z
+      .string()
+      .refine((value) => codePointLength(value.trim()) <= AI_DRAFT_DESCRIPTION_MAX_LENGTH, {
+        message: translate('validation:tooLong'),
+      }),
     is_anonymous: z.boolean(),
   });
 }

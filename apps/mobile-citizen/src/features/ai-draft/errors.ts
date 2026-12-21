@@ -5,8 +5,7 @@ import { toFormErrors, type Message } from '@istigaba/mobile-auth';
 /**
  * True only for 503 `ai_component_unavailable`: the speech-to-text or extraction component is down
  * and the citizen is offered the manual form (FR-014, NFR-020). Any other 503 or 5xx is a generic
- * failure. `ApiError` does not carry the contract's `fallback` field (S8-G6), so the status and code
- * decide.
+ * failure. The status and code decide.
  */
 export function isAiUnavailable(error: unknown): boolean {
   if (error === undefined || error === null) return false;
@@ -19,6 +18,11 @@ export interface AiDraftFailure {
   unavailable: boolean;
   /** 429: the wait is shown with a "Write a manual report" link the citizen may press (Q14). */
   rateLimited: boolean;
+  /**
+   * 422 `input_too_long` (text create only): the full text stays in the composer and the manual report
+   * is offered with the same link (Contract Notes §S8). The text is never cut.
+   */
+  tooLong: boolean;
   /** The localized message to show. Never the request body or a guessed value. */
   message: Message;
 }
@@ -37,6 +41,7 @@ export function describeAiDraftError(
   return {
     unavailable: isAiUnavailable(error),
     rateLimited: error !== null && error !== undefined && toApiError(error).status === 429,
+    tooLong: error !== null && error !== undefined && toApiError(error).code === 'input_too_long',
     message: fields[field] ?? form ?? { key: 'errors:unknown_error' },
   };
 }

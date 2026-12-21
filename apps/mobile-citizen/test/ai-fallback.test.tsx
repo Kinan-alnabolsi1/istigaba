@@ -5,7 +5,7 @@
 // 429 offers a "Write a manual report" link that the citizen has to press.
 import { resources } from '@istigaba/i18n';
 import type { Schema } from '@istigaba/api-types';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { Alert } from 'react-native';
 import { AssistantScreen, VoiceMessageScreen } from '../src/features/ai-draft';
@@ -119,6 +119,31 @@ describe('NFR-020 FR-013 text: 503 ai_component_unavailable → manual form with
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/reports/new',
       params: { description: TEXT },
+    });
+  });
+
+  it('FR-013 422 input_too_long keeps the full text, shows its message and offers the manual link (S8)', async () => {
+    const long = `${TEXT} `.repeat(400).trim();
+    jest
+      .spyOn(aiDraftsApi, 'createFromText')
+      .mockRejectedValue(
+        apiError(422, 'input_too_long', { errors: { input_text: ['Too long.'] } }),
+      );
+    await renderApp(<AssistantScreen />);
+    await sendText(long);
+
+    expect(await screen.findByText(errorsAr.input_too_long)).toBeTruthy();
+    // Directly below the composer, not as a chat bubble.
+    const below = screen.getByTestId('ai-composer-error');
+    expect(within(below).getByText(errorsAr.input_too_long)).toBeTruthy();
+    expect(screen.queryByTestId('ai-bubble-error')).toBeNull();
+    // Never cut: the whole text is back in the composer, and nothing hands over by itself.
+    expect(screen.getByPlaceholderText(ai.assistant.placeholder).props.value).toBe(long);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    await fireEvent.press(within(below).getByRole('button', { name: ai.fallback.manualLink }));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/reports/new',
+      params: { description: long },
     });
   });
 

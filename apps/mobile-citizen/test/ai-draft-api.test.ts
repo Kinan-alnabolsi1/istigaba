@@ -4,6 +4,7 @@
 import { ApiError } from '@istigaba/api-client';
 import {
   AI_AUDIO_DRAFT_TIMEOUT_MS,
+  AI_CONFIRM_TIMEOUT_MS,
   AI_TEXT_DRAFT_TIMEOUT_MS,
   aiDraftsApi,
 } from '../src/features/ai-draft/api/aiDrafts.api';
@@ -55,14 +56,14 @@ describe('FR-013 POST /me/ai-drafts/text', () => {
     expect(sent[0]?.data).toEqual({ input_text: 'حريق في مطبخ الجيران' });
   });
 
-  it('FR-013 NFR-003 uses the AI text timeout instead of the 30 s default and passes the abort signal', async () => {
+  it('FR-013 NFR-003 uses the 30 s AI text timeout (S8-G5) and passes the abort signal', async () => {
     respond(201, draft());
     const controller = new AbortController();
 
     await aiDraftsApi.createFromText('نص', { signal: controller.signal });
 
     expect(sent[0]?.timeout).toBe(AI_TEXT_DRAFT_TIMEOUT_MS);
-    expect(AI_TEXT_DRAFT_TIMEOUT_MS).toBeGreaterThan(30_000);
+    expect(AI_TEXT_DRAFT_TIMEOUT_MS).toBe(30_000);
     expect(sent[0]?.signal).toBe(controller.signal);
   });
 
@@ -102,7 +103,7 @@ describe('FR-014 FR-018 POST /me/ai-drafts/audio', () => {
     expect((config?.headers as Record<string, string>)['Content-Type']).toBe('multipart/form-data');
   });
 
-  it('FR-014 NFR-003 uses the AI audio timeout, passes the signal and reports upload progress', async () => {
+  it('FR-014 NFR-003 uses the 90 s AI audio timeout (S8-G5), passes the signal and reports upload progress', async () => {
     const post = jest
       .spyOn(api.http, 'post')
       .mockResolvedValue({ data: draft({ input_mode: 'voice' }), status: 201 } as never);
@@ -116,7 +117,7 @@ describe('FR-014 FR-018 POST /me/ai-drafts/audio', () => {
 
     const config = post.mock.calls[0]?.[2] as PostConfig;
     expect(config?.timeout).toBe(AI_AUDIO_DRAFT_TIMEOUT_MS);
-    expect(AI_AUDIO_DRAFT_TIMEOUT_MS).toBeGreaterThan(AI_TEXT_DRAFT_TIMEOUT_MS);
+    expect(AI_AUDIO_DRAFT_TIMEOUT_MS).toBe(90_000);
     expect(config?.signal).toBe(controller.signal);
     config?.onUploadProgress?.({ loaded: 50, total: 200, bytes: 50, lengthComputable: true });
     config?.onUploadProgress?.({ loaded: 10, bytes: 10, lengthComputable: false });
@@ -194,6 +195,15 @@ describe('FR-017 POST /me/ai-drafts/{draftId}/confirm', () => {
     expect(sent[0]?.method).toBe('post');
     expect(sent[0]?.url).toBe(`/me/ai-drafts/${DRAFT_ID}/confirm`);
     expect(sent[0]?.data).toEqual({});
+  });
+
+  it('FR-017 NFR-003 uses the 15 s confirm timeout (S8-G5)', async () => {
+    respond(201, confirmedDraft());
+
+    await aiDraftsApi.confirm(DRAFT_ID);
+
+    expect(sent[0]?.timeout).toBe(AI_CONFIRM_TIMEOUT_MS);
+    expect(AI_CONFIRM_TIMEOUT_MS).toBe(15_000);
   });
 
   it('FR-017 sends only the device location when one is given', async () => {
