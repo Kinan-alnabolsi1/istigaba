@@ -553,3 +553,47 @@ All Prism/Jest work above green; gates green; Android emulator pass on Prism for
 ## 20. Out of scope
 
 Backend/ai-service/contract/api-client changes; realtime; chat; area alerts; on-device transcription; audio playback; offline queueing; NFR-003/NFR-005 measurement before Track A is ready; any change to S6 or S7 status.
+
+## 21. Track A sync 2026-12-21 and joint phone test
+
+Sync `24b5244` → `84f30c2` (`/sync-track-a`). Contract Notes §S8 mark all six operations **Backend + Tested**; both creates answer 503 + `fallback: manual_report` unless Track A's local demo is running. The §16 entry conditions are met except the reachable stack, which the joint test below provides.
+
+### 21.1 Client changes (owner-approved 2026-12-21)
+
+- **S8-G5 timeouts:** text 30 s, audio 90 s, confirm 15 s (`aiDrafts.api.ts`). A timeout is a failure; a create is never replayed automatically.
+- **`input_too_long`:** mapped to `input_text` in `packages/mobile-auth` (the Track A placeholder `null` is replaced). The message and the "Write a manual report" link sit directly below the composer; the composer keeps the full text, never cut.
+- **413:** any 413 reads `errors:payload_too_large`, also a proxy body without a contract code (S8-G2).
+- **Review limits:** description 4000 and location 255 Unicode code points from `@istigaba/config` (`AI_DRAFT_DESCRIPTION_MAX_LENGTH`, `AI_DRAFT_LOCATION_MAX_LENGTH`). An overlong proposal is shown whole and marked before any request, also when unchanged. The location field no longer has `maxLength` (it could cut the proposal).
+- **PC-1 (P1):** a notice next to Confirm, before sending: the confirmed description is shared with the operations room and the assigned field unit, even when the identity is hidden (`mobile.aiDraft.review.sharedNotice`, ar + en).
+- **S8-G8 expired draft (owner decision 2026-12-21):** a 404 (expired, gone, not the caller's; also after a 404 on PATCH or confirm) shows `mobile.aiDraft.review.expired` and "Back to the assistant", which opens a fresh assistant (home, then `/ai-draft`). `review.unavailable` is now unused and left in place.
+- **503 fallback** unchanged: status 503 + `ai_component_unavailable` decides; `ApiError.fallback` is not used.
+
+### 21.2 Joint test on a physical Android phone (with Track A, real backend)
+
+Setup (no `.env` change; the variables are set in the Metro shell only):
+
+1. Track A's machine runs `node scripts/s8-demo.mjs --serve` (API 8000, Reverb 8080, AI 8001, worker, Web Ops 5173, all on loopback). The phone is connected to **that** machine by USB with USB debugging on, and the citizen development build is installed on it.
+2. Forward the ports over USB, so the loopback-bound services stay off the LAN:
+   ```powershell
+   adb reverse tcp:8000 tcp:8000
+   adb reverse tcp:8080 tcp:8080
+   adb reverse tcp:8081 tcp:8081
+   ```
+3. Start Metro for the real API with `EXPO_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1`, `EXPO_PUBLIC_REVERB_HOST=localhost`, `EXPO_PUBLIC_REVERB_PORT=8080`, `EXPO_PUBLIC_REVERB_SCHEME=http`, then `pnpm --filter mobile-citizen start:api`. The dev badge must say the real API, not Prism.
+4. Sign in as `citizen1@demo.istigaba.test` (demo password from Track A's local API config, off screen). Web Ops beside it as the dispatcher, Reports queue visible, live indicator on.
+
+Checks (record pass/fail per row in `docs/progress-mobile.md`):
+
+| # | Check | Expected |
+|---|---|---|
+| J1 | Text draft (fictional prompt from `docs/ai-service/s8-expo-demo.md`) | Draft card; no report in Web Ops before confirm |
+| J2 | Review screen, ar and en, light and dark | PC-1 notice visible above Confirm before sending; RTL correct |
+| J3 | Edit description and location, choose type/severity, hide identity, allow device location, Confirm once | One report, `ai_bot`, received; Web Ops shows the reviewed description, anonymous reporter, no name/phone/raw input/model data; live queue update |
+| J4 | Voice draft (under 60 s), then review and confirm | Transcript bubble; recording deleted on the phone after the call; one report |
+| J5 | Assign the report to a unit in Web Ops; open it in the field app | The unit sees the reviewed description only, anonymous label |
+| J6 | Paste a very long text (Track A to confirm whether the server limit is reachable) | `input_too_long` below the composer, full text kept, manual link opens the form with the text |
+| J7 | Stop the AI service (Track A) and send text | 503 → manual form with the text, nothing sent |
+| J8 | Expired draft (Track A expires one in the DB, or a wrong id) | Expired message, "Back to the assistant" opens a fresh assistant |
+| J9 | NFR-003 timing for 3 recordings (short, ~30 s, ~59 s) | Start of recording → report created, median and worst under 2 min; note phone, network, model version |
+
+Out of the phone test: server-side zero-audio (Track A tests), NFR-005 accuracy (Track A test plan).

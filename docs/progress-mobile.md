@@ -3009,3 +3009,16 @@ Setup: API `php84 -S 127.0.0.1:8000` with `upload_tmp_dir` (not `artisan serve`)
 - Language switch reloads the app (RTL/LTR); the white flash comes from the OS-themed native splash, and the yellow LogBox toast (pre-existing require cycle missions ↔ notifications) is dev-only.
 - Committed: `feat(i18n)` (keys) and `feat(mobile-field)` (code + tests), then this docs commit. Not pushed.
 - Still open: location fix fallback when Google Location Accuracy is off (owner: not now); Track A requests (`broadcastingAuthUrl()` window.location check, `VERSIONS.md` rows); remove the two unused i18n keys (Track A).
+
+## 2026-12-21 — Track A sync and S8 client gaps (FR-013, FR-014, FR-016, FR-017, NFR-003, NFR-020, NFR-022) — Implemented, committed
+
+**Sync:** `/sync-track-a`, baseline `24b5244` → `84f30c2` (48 commits; S6 close-out, S7, S8). Lockfile already installed (`pnpm install --frozen-lockfile`: up to date). S7 close-out items were already on `main` (History, unit read, server order, field realtime). Details and the joint phone test: `docs/plans/S8-mobile.md` §21.
+
+**Changed (Track B only):**
+- `packages/mobile-auth/src/errors.ts`: `input_too_long` → `input_text` (replaces Track A's placeholder `null`); any 413 → `errors:payload_too_large` (S8-G2).
+- `apps/mobile-citizen` ai-draft: G5 timeouts 30/90/15 s; `input_too_long` message and manual link below the composer, full text kept; review limits 4000/255 code points from `@istigaba/config`, no `maxLength` truncation; PC-1 notice above Confirm; 404 → expired message and "Back to the assistant" (owner decision 2026-12-21); outdated `ApiError.fallback` comment removed, 503 fallback unchanged.
+- `packages/i18n` (new keys only): `mobile.aiDraft.review.{sharedNotice, expired, backToAssistant}`. `mobile.aiDraft.review.unavailable` is now unused and left in place.
+
+**Gates:** mobile-citizen, mobile-field, `@istigaba/ui`, `@istigaba/mobile-auth` typecheck clean; Jest citizen 942 passed / 31 skipped with Prism (`ai-drafts.prism`, `ai-flow.prism` included), field 295 / 45; mobile-auth Vitest 84 / 16; i18n 8; ESLint and Prettier clean; root `pnpm traceability` exit 0. Prism started only for the tests, then stopped.
+
+**Open:** joint test on a physical phone against the real backend with Track A (plan §21.2, J1–J9), incl. NFR-003 timing; "Back to the assistant" navigation (home, then `/ai-draft`) to confirm on the device. Not pushed.
