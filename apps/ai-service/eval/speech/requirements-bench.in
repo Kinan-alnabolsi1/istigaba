@@ -1,0 +1,12 @@
+# S8b B8 Whisper benchmark environment (G-D9: separate from the service lock and the training lock).
+# Local only (Windows, Python 3.13, RTX 4050). Never installed in CI or production.
+faster-whisper==1.2.1
+ctranslate2==4.9.4
+nvidia-cublas-cu12==12.9.2.10
+nvidia-cudnn-cu12==9.29.0.40
+jiwer==4.0.0
+pyarrow==26.0.1
+# faster-whisper 1.2.1 passes av.open(metadata_errors=...), removed in newer PyAV: pin 16.1.0.
+av==16.1.0
+soundfile==0.14.0
+huggingface-hub==2.8.0
