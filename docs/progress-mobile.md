@@ -3022,3 +3022,9 @@ Setup: API `php84 -S 127.0.0.1:8000` with `upload_tmp_dir` (not `artisan serve`)
 **Gates:** mobile-citizen, mobile-field, `@istigaba/ui`, `@istigaba/mobile-auth` typecheck clean; Jest citizen 942 passed / 31 skipped with Prism (`ai-drafts.prism`, `ai-flow.prism` included), field 295 / 45; mobile-auth Vitest 84 / 16; i18n 8; ESLint and Prettier clean; root `pnpm traceability` exit 0. Prism started only for the tests, then stopped.
 
 **Open:** joint test on a physical phone against the real backend with Track A (plan §21.2, J1–J9), incl. NFR-003 timing; "Back to the assistant" navigation (home, then `/ai-draft`) to confirm on the device. Not pushed.
+
+## 2026-12-21 — S8 J6 input confirmed by Track A (FR-013) — Tests added, committed; real-backend run pending (joint phone session)
+
+- Track A confirmed J6 is reachable on the real backend: `'!'.repeat(4600)` → 422 `input_too_long` with `errors.input_text`. Plan §21.2 row J6 updated with the input and expected results.
+- Jest (`ai-fallback.test.tsx`, mocked API): the 4600 characters are sent once and kept exactly in the composer; message and manual link below the composer; no draft card, review, report request or automatic hand-over; the link carries the full text.
+- Opt-in real-API test `real-api.ai-drafts.test.ts` (skipped without `REAL_API_URL`): 422 `input_too_long`, `errors.input_text`, mapped to `errors:input_too_long`, report list of a new citizen stays empty. Not run yet: no backend reachable on this machine; run it in the joint session.

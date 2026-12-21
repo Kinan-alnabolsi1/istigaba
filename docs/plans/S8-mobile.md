@@ -591,9 +591,11 @@ Checks (record pass/fail per row in `docs/progress-mobile.md`):
 | J3 | Edit description and location, choose type/severity, hide identity, allow device location, Confirm once | One report, `ai_bot`, received; Web Ops shows the reviewed description, anonymous reporter, no name/phone/raw input/model data; live queue update |
 | J4 | Voice draft (under 60 s), then review and confirm | Transcript bubble; recording deleted on the phone after the call; one report |
 | J5 | Assign the report to a unit in Web Ops; open it in the field app | The unit sees the reviewed description only, anonymous label |
-| J6 | Paste a very long text (Track A to confirm whether the server limit is reachable) | `input_too_long` below the composer, full text kept, manual link opens the form with the text |
+| J6 | Paste `'!'.repeat(4600)` (Track A confirmed 2026-12-21: the real backend answers 422 `input_too_long` with `errors.input_text`) | All 4600 characters stay in the composer; the localized message and the manual link sit directly below it; no draft card, no review, no new report in My Reports or Web Ops; the link opens the manual form with the full text. API side: `real-api.ai-drafts.test.ts` |
 | J7 | Stop the AI service (Track A) and send text | 503 → manual form with the text, nothing sent |
 | J8 | Expired draft (Track A expires one in the DB, or a wrong id) | Expired message, "Back to the assistant" opens a fresh assistant |
 | J9 | NFR-003 timing for 3 recordings (short, ~30 s, ~59 s) | Start of recording → report created, median and worst under 2 min; note phone, network, model version |
+
+Before the phone, the API side of J6 can run from the Metro machine (same USB forwarding or the API reachable on `localhost`): `REAL_API_URL=http://127.0.0.1:8000/api/v1 pnpm --filter mobile-citizen exec jest test/real-api.ai-drafts.test.ts` (registers a new citizen).
 
 Out of the phone test: server-side zero-audio (Track A tests), NFR-005 accuracy (Track A test plan).
