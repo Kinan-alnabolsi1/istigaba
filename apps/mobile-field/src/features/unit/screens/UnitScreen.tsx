@@ -1,20 +1,26 @@
-// Unit tab (S7 P5a, FR-021, design 09): unit card, availability radio cards, unit location card and
-// the operations-map note.
-// S7-G1 is open: there is no field read of the unit, so opening this screen sends no request. The
-// availability and location shown are only what the server returned to a PATCH in this session;
-// before that nothing is preselected and the unit card has no availability chip (owner Q9). The
-// chip and the preselection on open are P5b. No map tile until a dev build with MapLibre.
-// The unknown-state notice and every busy/failure state have no design (needs review).
+// Unit tab (S7 P5a + TB-S7-2, FR-021, design 09): unit card with the availability chip, availability
+// radio cards, unit location card and the operations-map note. The state comes from the read
+// (getMyFieldUnit), refetched on foreground, tab focus and pull-to-refresh, and from PATCH answers.
+// No map tile until a dev build with MapLibre. Loading, the read error, the no-unit notice (403) and
+// every busy/failure state have no design (needs review).
 import { toFormErrors } from '@istigaba/mobile-auth';
-import { FormMessage, Info, Shield, Text, useTokens } from '@istigaba/ui';
+import { Button, FormMessage, Info, Shield, Text, useTokens } from '@istigaba/ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { AppBar } from '../../../components/AppBar';
 import { auth } from '../../../lib/api';
 import { useMessageText } from '../../../lib/messages';
 import { AvailabilityPicker } from '../components/AvailabilityPicker';
+import { UnitAvailabilityChip } from '../components/UnitAvailabilityChip';
 import { UnitLocationCard } from '../components/UnitLocationCard';
-import { useSetAvailability, useUnitState, useUpdateLocationNow } from '../hooks/useUnit';
+import {
+  isNoUnit,
+  useRefetchUnitOnFocus,
+  useSetAvailability,
+  useUnit,
+  useUpdateLocationNow,
+} from '../hooks/useUnit';
 
 function UnitCard() {
   const tokens = useTokens();
@@ -34,6 +40,7 @@ function UnitCard() {
           {unit.unit_type}
         </Text>
       </View>
+      <UnitAvailabilityChip />
     </View>
   );
 }
@@ -42,37 +49,83 @@ export function UnitScreen() {
   const { t } = useTranslation();
   const tokens = useTokens();
   const text = useMessageText();
-  const unit = useUnitState();
+  const read = useUnit();
+  const unit = read.data;
   const availability = useSetAvailability();
   const location = useUpdateLocationNow();
+  const [pulling, setPulling] = useState(false);
+  useRefetchUnitOnFocus();
+
+  const noUnit = !unit && isNoUnit(read.error);
+  const readFailed = !unit && read.isError && !noUnit;
   const availabilityError = availability.error
     ? (toFormErrors(availability.error, 'other').form ?? { key: 'errors:unknown_error' })
     : null;
 
+  const refresh = async () => {
+    setPulling(true);
+    try {
+      await read.refetch();
+    } finally {
+      setPulling(false);
+    }
+  };
+
   return (
     <View className="flex-1 bg-background">
       <AppBar title={t('mobile:unit.title')} />
-      <ScrollView contentContainerClassName="gap-4 p-4">
+      <ScrollView
+        testID="unit-scroll"
+        contentContainerClassName="gap-4 p-4"
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void refresh()} />}
+      >
         <UnitCard />
-        <AvailabilityPicker
-          confirmed={unit?.availability}
-          pending={availability.pending}
-          onChange={availability.set}
-        />
-        {!unit ? <FormMessage tone="info" message={t('mobile:unit.availabilityUnknown')} /> : null}
-        {availabilityError && !availability.pending ? (
-          <FormMessage
-            tone="danger"
-            title={t('mobile:unit.availabilityFailed')}
-            message={text(availabilityError)}
-          />
-        ) : null}
-        <UnitLocationCard
-          unit={unit}
-          phase={location.phase}
-          error={location.error}
-          onUpdate={location.run}
-        />
+        {noUnit ? (
+          <FormMessage tone="info" message={t('mobile:unit.noUnit')} />
+        ) : (
+          <>
+            {read.isPending ? (
+              <Text className="text-start" style={{ color: tokens['text-secondary'] }}>
+                {t('mobile:unit.loading')}
+              </Text>
+            ) : null}
+            {readFailed ? (
+              <View className="gap-3">
+                <FormMessage
+                  tone="danger"
+                  title={t('mobile:unit.loadError')}
+                  message={text(
+                    toFormErrors(read.error, 'other').form ?? { key: 'errors:unknown_error' },
+                  )}
+                />
+                <Button
+                  variant="outline"
+                  label={t('common:retry')}
+                  onPress={() => void read.refetch()}
+                />
+              </View>
+            ) : null}
+            <AvailabilityPicker
+              confirmed={unit?.availability}
+              pending={availability.pending}
+              locked={read.isPending}
+              onChange={availability.set}
+            />
+            {availabilityError && !availability.pending ? (
+              <FormMessage
+                tone="danger"
+                title={t('mobile:unit.availabilityFailed')}
+                message={text(availabilityError)}
+              />
+            ) : null}
+            <UnitLocationCard
+              unit={unit}
+              phase={location.phase}
+              error={location.error}
+              onUpdate={location.run}
+            />
+          </>
+        )}
         <View className="flex-row items-start gap-2">
           <Info size={18} color={tokens['text-secondary']} strokeWidth={2} />
           <Text

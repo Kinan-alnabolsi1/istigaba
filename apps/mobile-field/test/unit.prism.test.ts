@@ -2,12 +2,11 @@
  * @jest-environment node
  */
 // Node environment: real HTTP to Prism (the React Native test environment has no network).
-// Contract smoke test of the unit screen (S7 P5a, FR-021): updateMyFieldUnit (PATCH /field/unit)
-// against the Prism mock of docs/api/openapi.yaml. Opt-in: start `pnpm mock:api`, then
+// Contract smoke test of the unit screen (S7 P5a + TB-S7-2, FR-021): getMyFieldUnit (GET /field/unit)
+// and updateMyFieldUnit (PATCH /field/unit) against the Prism mock of docs/api/openapi.yaml. Opt-in: start `pnpm mock:api`, then
 // PRISM_URL=http://127.0.0.1:4010 pnpm --filter mobile-field test
 // Prism validates the request body (`--errors`: minProperties 1, additionalProperties false, enum,
-// GeoPoint ranges) but keeps no state and checks no role. There is no field read of the unit (S7-G1),
-// so nothing here reads the current state.
+// GeoPoint ranges) but keeps no state and checks no role.
 import type * as ApiClient from '@istigaba/api-client';
 import { ApiError } from '@istigaba/api-client';
 import { unitApi } from '../src/features/unit/api/unit.api';
@@ -51,6 +50,15 @@ const rawPatch = (body: unknown, headers: Record<string, string> = {}) =>
   api.http.patch('/field/unit', body, { headers });
 
 describeIfPrism('Prism contract smoke: unit availability and location', () => {
+  it('FR-021 getMyFieldUnit returns a FieldUnit', async () => {
+    await expect(unitApi.get()).resolves.toEqual(fieldUnit);
+  });
+
+  it('FR-021 getMyFieldUnit Prefer: code=403 (no unit) is an ApiError 403', async () => {
+    const error = await failure(api.http.get('/field/unit', { headers: { Prefer: 'code=403' } }));
+    expect(error.status).toBe(403);
+  });
+
   it.each(['available', 'busy', 'offline'] as const)(
     'FR-021 updateMyFieldUnit {availability: %s} returns a FieldUnit',
     async (availability) => {

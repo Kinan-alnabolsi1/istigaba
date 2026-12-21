@@ -1,9 +1,8 @@
 // Notification → mission lookup (S7 P6: FR-011, FR-031; owner Q12 while Track A N-G4 is open).
 // `Notification` carries `report_id` only, while field reads go by assignment id. The unit's own
 // assignments (listFieldAssignments, x-ownership: the server returns only the caller's unit) are
-// searched for that report: the active ones first, then the unit's full list, because the contract
-// does not define `active=false` yet (S7-G3) and an unfiltered call is "all assignments of my unit".
-// The newest match by `assigned_at` wins. Nothing is cached or stored: the detail screen loads the
+// searched for that report: the active ones first, then the unit's History (`active=false`:
+// mission_completed + cancelled, S7-G3 / TB-S7-3). The newest match by `assigned_at` wins. Nothing is cached or stored: the detail screen loads the
 // mission itself and handles a 404.
 import {
   missionsApi,
@@ -39,10 +38,10 @@ function newest(matches: MissionSummary[]): MissionSummary | undefined {
 
 /**
  * The id of the unit's newest assignment for `reportId`, searching the active missions first and
- * then the unit's full list; null when the unit has none. Errors (network, 401, 5xx) propagate.
+ * then the unit's History; null when the unit has none. Errors (network, 401, 5xx) propagate.
  */
 export async function findMissionForReport(reportId: string): Promise<string | null> {
   const active = newest(await matchesIn({ active: true }, reportId));
   if (active) return active.id;
-  return newest(await matchesIn({}, reportId))?.id ?? null;
+  return newest(await matchesIn({ active: false }, reportId))?.id ?? null;
 }

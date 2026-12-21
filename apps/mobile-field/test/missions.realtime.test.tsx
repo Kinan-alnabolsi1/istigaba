@@ -5,6 +5,7 @@ import { startRealtimeClient, type RealtimeClientOptions } from '@istigaba/mobil
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
+import { missionsKeys } from '../src/features/missions/hooks/useMissions';
 import { auth } from '../src/lib/api';
 import { useRealtime } from '../src/lib/realtime';
 import { useRealtimeStore } from '../src/stores/realtime.store';
@@ -100,6 +101,20 @@ describe('field realtime', () => {
       await act(async () => lastOptions().onEvent(event));
     }
     expect(invalidate.mock.calls).toEqual(Array(4).fill([{ queryKey: ['missions'] }]));
+  });
+
+  it('FR-031 TB-S7-3 an event marks both the Active and the History lists stale (prefix match)', async () => {
+    await renderSignedIn();
+    const page = {
+      pages: [{ data: [], meta: { page: 1, per_page: 20, total: 0 } }],
+      pageParams: [1],
+    };
+    queryClient.setQueryData(missionsKeys.active, page);
+    queryClient.setQueryData(missionsKeys.history, page);
+    expect(missionsKeys.history).toEqual(['missions', 'list', { active: false }]);
+    await act(async () => lastOptions().onEvent('assignment.reassigned'));
+    expect(queryClient.getQueryState(missionsKeys.active)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(missionsKeys.history)?.isInvalidated).toBe(true);
   });
 
   it('FR-011 notification.created refetches the notification list and unread count', async () => {

@@ -1,5 +1,7 @@
 # S7 Assignments + field — mobile plan (Track B: mobile-field, mobile-citizen)
 
+**Current state (2026-12-15):** P7 (field realtime, TB-S7-1) is done and checked on a device (2026-12-14). What is left is TB-S7-2 (P5b, unit read) and TB-S7-3 (History tab), planned in §12; S7 closes (P8b) after both are checked on a device. The phase list below is the original plan and is kept as written.
+
 Status: **Approved by the owner on 2026-12-07, with the recommended answers to Q1–Q13** (§10.3, "Owner decisions"). The two packages in §9 are approved for `mobile-field`; they are installed only at the start of the phase that needs them (`expo-image-picker` in P4, `expo-location` in P5a), not before. The new Track A requests S7-G1..G9 (§6.2) are approved to be sent to Track A and are still open. No code, package, contract or Track A file is changed by this plan. S6 mobile stays **suspended at P3** (see §3.3). Progress is logged in `docs/progress-mobile.md` (append-only) once execution starts.
 
 Labels used: **Confirmed** (stated in the roadmap, SRS, contract or an approved decision), **Proposed** (this plan's suggestion), **Needs Confirmation**, **Blocked by Track A**, **No Design**.
@@ -398,3 +400,74 @@ S7-G1 (P5b), N-G4 (P6, unless Q12), RT-G1..G3 + S6 P4 (P7), S7-G9 (real-API run)
 - S6 P4–P6 (realtime foundation, field `private-user.{id}` notifications, S6 closure): stay in S6, suspended at P3; this plan does not change their state or close any RT/N gap.
 - Background location, OS push (D-32), offline queueing of transitions or reports.
 - MapLibre maps and the EAS map build decision (deferred, as in the citizen app).
+
+## 12. S7 close-out: TB-S7-2 and TB-S7-3 (approved by the owner on 2026-12-15, with C3)
+
+Source: `docs/api/CONTRACT_NOTES_TRACK_B.md`, "S7 close-out — Requests to Track B (2026-12-11)". TB-S7-1 is done (commits `6fd9cf3..9c4f2ea`, device check 2026-12-14). Track A has nothing pending: `getMyFieldUnit`, `listFieldAssignments?active=false`, `completed_at`/`cancelled_at` are in `openapi.yaml`, `packages/api-types` and the API. No Track A file, package or dependency changes. Baseline at `0b1cd10`: `tsc` clean, Jest 258 passed / 42 skipped.
+
+Order: C1 (TB-S7-2), then C2 (TB-S7-3), each tests first (red → green), each its own commit when the owner says. C3 is optional.
+
+### 12.1 C1 — Unit read with `GET /field/unit` (TB-S7-2, P5b; FR-021, D-21)
+
+- `features/unit/api/unit.api.ts`: add `get()` → `GET /field/unit` (`getMyFieldUnit`, 200 `FieldUnit`, 403 `forbidden` for a rep without a unit). Replace the stale "no field read" header comment.
+- `features/unit/hooks/useUnit.ts`:
+  - `useUnit()`: `useQuery` on the existing key `unitKeys.self` = `['unit','self']` with `queryFn: unitApi.get`. No retry on 403 (final); other failures retry once (app default). Default `staleTime`, so the app's focus manager refetches it on foreground. It stays in memory only and is still removed on sign-out (`useUnitLocationUpdates` cleanup).
+  - The PATCH 200 keeps writing into the same key (ticket order unchanged). New: before writing, `cancelQueries(['unit','self'])`, so a read that was in flight when the PATCH answered can never overwrite the newer answer.
+  - `useUnitState()` becomes the data of `useUnit()` (the `skipToken` cache-only query goes away).
+  - Refetch when the Unit tab or the Missions tab gets focus again (same `useFocusEffect` pattern as the missions list), plus foreground and pull-to-refresh on the Unit screen. No realtime event carries unit state, so the read is the only source.
+- Unit screen (design 09):
+  - The availability radio is preselected from the read. The "not shown yet" notice (`mobile:unit.availabilityUnknown`) is no longer rendered.
+  - While the first read is pending: the radio cards are shown locked with nothing checked and a loading line (no design). Read failure (network/5xx): error message + Retry, nothing checked (never guessed).
+  - 403 `forbidden`: a "not linked to a unit" notice replaces the picker and the location card; no chip, no location sending (no design).
+  - Unit card gets the availability chip (design 09).
+  - Location card from the read on first render: "Unit location · updated HH:mm" + coordinates; with no fix (`location` / `location_updated_at` null) it says "never" (new key).
+- Availability chip: new `UnitAvailabilityChip` in `features/unit` (dot + localized label on the `avail-{level}-bg/-fg` tokens, accessible label "Unit availability: Busy"; never colour alone), exported from `features/unit/index.ts`. Missions header (design 02): the AppBar action becomes chip + `LiveIndicator`. Hidden while the read is pending, failed or 403.
+- On duty (`useUnitLocationUpdates`): `availability !== 'offline'` from the read (or the PATCH answer written to the same key). Unknown (pending, error, 403) = not on duty, so no sending; D-21 stays (availability never changes automatically).
+- Optional map preview (design 09): **not in this step.** MapLibre is not installed in `mobile-field` (new dependency + native build); stays a known difference (§7.4).
+- Tests, `test/unit.test.tsx` (names carry FR-021): the read preselects the radio and fills the chip on the Unit card and the Missions header; the location card shows the server value on first render and "never" without a fix; a PATCH 200 updates the same cache entry (chip and radio follow); a refetch on tab focus/foreground shows a change made elsewhere; 403 shows the notice, no selection, no chip, no sender; a read error shows Retry and no selection; the sender starts on a read of `busy`/`available` and stays off on `offline`/unknown; a slow read never overwrites a newer PATCH answer. Existing "no preselection before a known state" tests are rewritten for the read. `test/unit.prism.test.ts`: `getMyFieldUnit` smoke.
+
+### 12.2 C2 — History tab with `active=false` (TB-S7-3; FR-031)
+
+- `hooks/useMissions.ts`: `missionsKeys.history = ['missions','list',{active:false}]`; `useHistoryMissions()` = infinite query, `active: false`, `PAGE_SIZE` 20, same `nextPage`. Enabled only once History has been opened (no request on first load of Missions). Never shares a key or a cache with Active.
+- `MissionTabs.tsx`: both segments are real radios (`value` / `onChange`), selection announced through `accessibilityState`; the disabled History, its hint and its notice go away. Active keeps its count.
+- `MissionsScreen.tsx`: tab state is local screen state (not Zustand, not persisted). The list shows the selected query; each tab has its own loading, empty (History: new keys), error + Retry and "loading more" states; pull-to-refresh and the tab-focus refetch act on the visible list. The "ordered by severity" note stays on Active only. The header comment is updated (no more Q6/Q9 text).
+- Drop the client sort (S7-G3: the server orders Active by severity, then oldest; History newest first): remove `sortMissions` from `format.ts`, from `features/missions/index.ts` and its test; the list renders pages in server order. A new test proves the order is kept as received.
+- Card (design 08): `MissionCard` takes the time line by status. Active: "Assigned today 22:45" (unchanged). History: `completed_at` or `cancelled_at` as "Today 23:28" / "Yesterday 09:40" / "14 Nov 16:22" in the device time zone (falls back to `assigned_at` if the server sent neither). Status badge "Mission completed" / "Assignment cancelled" (existing labels, dot + text). A cancelled card adds the neutral Q7 note (existing `mobile:missions.detail.cancelledNotice`; the design's "reassigned" wording is not used because the cause can be D-01 or D-03). Severity chip, type, category · short id and location stay as on Active. Accessible label includes the end time and status.
+- Detail from History: the existing screen already renders completed (design 07) and cancelled (Q7 notice, no step buttons). One fix: "Add another action report" is hidden when `report.status === 'closed'` (TB-S7-3 item 3: only while the report is not closed); "Back to missions" stays.
+- `findMission.ts` (notification → mission): the second lookup uses `active: false` instead of the unfiltered list; comment updated. Behaviour (newest match wins, bounded pages) unchanged.
+- Realtime: no code change expected. `['missions']` invalidation is a prefix match and covers `['missions','list',{active:false}]`; a test in `test/missions.realtime.test.tsx` proves it.
+- Tests (names carry FR-031): `test/missions.list.test.tsx` — History selectable, calls `active=false` with its own key, never mixes rows with Active, second page on scroll, empty and error states, completed/cancelled times and badges, the cancelled note, server order kept on both tabs; `test/missions.detail.test.tsx` — cancelled mission from History has no step buttons and shows the notice, completed mission with a closed report has no "Add another"; `test/notifications.test.tsx` — lookup uses `active=false`; `test/missions.realtime.test.tsx` — an event refetches the History list; `test/missions.prism.test.ts` — `active=false` smoke.
+
+### 12.3 New i18n keys (append only, `mobile.*`, ar + en; wording open to review)
+
+| Key | en | ar |
+|---|---|---|
+| `mobile.missions.historyEmptyTitle` | No finished missions | لا توجد مهام منتهية |
+| `mobile.missions.historyEmptyBody` | Completed and cancelled missions of your unit will appear here. | ستظهر هنا المهام المكتملة والملغاة لوحدتك. |
+| `mobile.missions.endedToday` | Today {{time}} | اليوم {{time}} |
+| `mobile.missions.endedYesterday` | Yesterday {{time}} | أمس {{time}} |
+| `mobile.unit.chipLabel` | Unit availability: {{level}} | جاهزية الوحدة: {{level}} |
+| `mobile.unit.loading` | Loading the unit… | جارٍ تحميل الوحدة… |
+| `mobile.unit.loadError` | The unit could not be loaded | تعذّر تحميل بيانات الوحدة |
+| `mobile.unit.noUnit` | Your account is not linked to a field unit. Contact the administrator. | حسابك غير مرتبط بوحدة ميدانية. تواصل مع المسؤول. |
+| `mobile.unit.locationNever` | Last updated: never | آخر تحديث: لم يُحدَّث بعد |
+
+`mobile.missions.historyUnavailable` and `mobile.unit.availabilityUnknown` become unused. They are left in place (existing keys are never edited or removed by Track B); removing them is a Track A call.
+
+### 12.4 No design, needs review
+
+Unit: loading, read error, 403 notice, "never" line. History: loading, empty, error. Missions header with chip and live indicator side by side (design 02 has only the chip).
+
+### 12.5 Optional C3 — smaller S7 findings (field app only; only if the owner says so)
+
+- Field action submit: a 422 shows the field message (e.g. `attachment`) instead of the generic error.
+- Attachment size: "KB" below 1 MB instead of "0.0 MB" (new key `mobile.missions.action.sizeKb`).
+- Not here: address line / map preview on detail and completed (MapLibre), and the same 422 fix in `mobile-citizen` (separate session).
+
+### 12.6 Gates and device checks
+
+- Gates per step in `apps/mobile-field`: `npx tsc --noEmit`, ESLint, Prettier, `npx jest`; `packages/i18n` typecheck/tests for the new keys.
+- Device (Pixel_8, real API on 8000, Reverb, queue; signed in as a representative of unit 2 «شرطة المزة 2»):
+  - C1: set Busy, restart → Busy is selected and the Missions chip says Busy; change availability from another session (second rep of unit 2) → shows after focus or pull; the location card shows the server value on first render. ar/en, light/dark.
+  - C2: History lists the unit's finished missions newest first (more than the 3 rows in the contract notes: the owner added more on 2026-12-14); a completed one opens design 07, a cancelled one the neutral notice without step buttons; a realtime event updates History. ar/en, light/dark.
+- Then: progress entry in `docs/progress-mobile.md` (append only) and P8b "S7 mobile complete" once both device checks pass.

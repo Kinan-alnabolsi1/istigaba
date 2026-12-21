@@ -7,7 +7,7 @@ import { Button, FormMessage, ImageIcon, Text, Trash2, useTokens } from '@istiga
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { useMessageText } from '../../../lib/messages';
-import { formatMb } from '../actionAttachment';
+import { formatSize } from '../actionAttachment';
 
 export interface AttachedPhoto {
   uri: string;
@@ -55,7 +55,7 @@ export function ActionAttachmentField({
                 className="text-start"
                 style={{ color: tokens['text-secondary'] }}
               >
-                {t('mobile:missions.action.sizeMb', { size: formatMb(photo.size) })}
+                {text(formatSize(photo.size))}
               </Text>
             ) : null}
           </View>

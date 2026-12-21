@@ -1,7 +1,8 @@
 // Unit location (design 09): "Unit location · updated 22:58", coordinates (Latin digits) and
-// "Update location now". The time and coordinates come only from the server's 200 FieldUnit, never
-// from the device fix, so a point is shown as sent only after the server confirmed it. No map tile
-// until a dev build with MapLibre (plan §7.4). Permission, fix and send failures: no design.
+// "Update location now". The time and coordinates come only from the server's FieldUnit (the read
+// or a PATCH 200), never from the device fix, so a point is shown as sent only after the server
+// confirmed it; a unit without a fix says "never" (TB-S7-2). No map tile until a dev build with
+// MapLibre (plan §7.4). Permission, fix and send failures: no design.
 import { toFormErrors } from '@istigaba/mobile-auth';
 import { Button, Crosshair, FormMessage, Num, Text, useLang, useTokens } from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';
@@ -91,15 +92,16 @@ export function UnitLocationCard({
                   missions already imports this feature, so importing its formatter would cycle. */}
               {`\u2066${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)}\u2069`}
             </Num>
-          ) : (
+          ) : unit ? (
+            // The server has no fix for this unit (no "never" before the read has answered).
             <Text
               variant="caption"
               className="text-start"
               style={{ color: tokens['text-secondary'] }}
             >
-              {t('mobile:unit.locationNotSent')}
+              {t('mobile:unit.locationNever')}
             </Text>
-          )}
+          ) : null}
         </View>
       </View>
       <Button

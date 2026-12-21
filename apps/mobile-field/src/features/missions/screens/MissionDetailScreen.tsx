@@ -76,14 +76,17 @@ function ActionReportButtons({ mission }: { mission: MissionDetail }) {
       />
     );
   }
+  // TB-S7-3: another action report only while the report is not closed.
   return (
     <>
-      <Button
-        variant="outline"
-        icon={Pencil}
-        label={t('mobile:missions.action.addAnother')}
-        onPress={openForm}
-      />
+      {mission.report.status === 'closed' ? null : (
+        <Button
+          variant="outline"
+          icon={Pencil}
+          label={t('mobile:missions.action.addAnother')}
+          onPress={openForm}
+        />
+      )}
       <Button
         label={t('mobile:missions.detail.backToMissions')}
         onPress={() => router.dismissTo('/')}

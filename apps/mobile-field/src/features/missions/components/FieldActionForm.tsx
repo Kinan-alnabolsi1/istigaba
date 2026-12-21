@@ -131,12 +131,17 @@ export function FieldActionForm({
     }
     if (result.error === null) return;
     const failure = toFormErrors(result.error, 'other');
-    // A 422 on a field is shown under it; anything else above the button.
+    // A 422 on a field is shown under it; anything else above the button. Nested keys of the file
+    // part ("attachment.0") belong to the photo. A 422 on a field this form does not show gives the
+    // server's own message rather than the generic one (S7 close-out C3).
+    const fields = Object.entries(failure.fields);
     const textError = failure.fields.action_taken;
-    const fileError = failure.fields.attachment;
+    const fileError = fields.find(
+      ([key]) => key === 'attachment' || key.startsWith('attachment.'),
+    )?.[1];
     if (textError) setError('action_taken', { type: 'server', message: text(textError) });
     if (fileError) setPhotoError(fileError);
-    if (!textError && !fileError) setFormError(failure.form);
+    if (!textError && !fileError) setFormError(fields[0]?.[1] ?? failure.form);
   });
 
   return (

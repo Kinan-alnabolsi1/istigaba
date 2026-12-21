@@ -1,10 +1,11 @@
-// Field missions list, Active tab (FR-031; design 02). Navy app bar with the unit type and name from
-// /me; the availability chip is not shown until Track A adds a field read of the own unit (owner Q9,
-// S7-G1). Active / History switch: History is disabled until Track A defines `active=false` (owner
-// Q6, S7-G3). Cards are ordered by severity then oldest assignment, within the loaded pages (owner
-// Q8). The list refetches when the tab is focused again, when the app returns to the foreground and
-// on pull-to-refresh; there is no polling and no realtime yet (P7, Track A RT-G1..G3).
-// Loading, empty and error states have no design page (S7 plan §7.3, needs review).
+// Field missions list (FR-031; designs 02 and 08). Navy app bar with the unit type and name from /me
+// and the unit availability chip from the unit read (TB-S7-2, FR-021). Active / History switch
+// (TB-S7-3): Active is `active=true`, History is `active=false` (mission_completed + cancelled), each
+// on its own query; History is first requested when its tab is opened. The server orders both lists
+// (S7-G3: Active by severity then oldest assignment, History newest first) and the app keeps that
+// order; the "ordered by severity" note is shown on Active only. The list on screen refetches when the
+// tab is focused again, when the app returns to the foreground, on pull-to-refresh and on realtime
+// hints (`['missions']`). Loading, empty and error states have no design page (S7 plan §7.3, §12.4).
 import { toFormErrors } from '@istigaba/mobile-auth';
 import { Button, FileText, FormMessage, Info, Text, useTokens } from '@istigaba/ui';
 import { useQueryClient } from '@tanstack/react-query';
@@ -16,24 +17,25 @@ import { AppBar } from '../../../components/AppBar';
 import { LiveIndicator } from '../../../components/LiveIndicator';
 import { auth } from '../../../lib/api';
 import { useMessageText } from '../../../lib/messages';
+import { UnitAvailabilityChip, useRefetchUnitOnFocus } from '../../unit';
 import { MissionCard } from '../components/MissionCard';
-import { MissionTabs } from '../components/MissionTabs';
-import { sortMissions } from '../format';
-import { missionsKeys, useActiveMissions } from '../hooks/useMissions';
+import { MissionTabs, type MissionTab } from '../components/MissionTabs';
+import { missionsKeys, useActiveMissions, useHistoryMissions } from '../hooks/useMissions';
 
-function EmptyState() {
+function EmptyState({ tab }: { tab: MissionTab }) {
   const { t } = useTranslation();
   const tokens = useTokens();
+  const history = tab === 'history';
   return (
     <View className="items-center gap-2 px-6 py-12">
       <View className="h-14 w-14 items-center justify-center rounded-full bg-muted">
         <FileText size={26} color={tokens['text-secondary']} strokeWidth={2} />
       </View>
       <Text variant="title-sm" className="text-center">
-        {t('mobile:missions.emptyTitle')}
+        {t(history ? 'mobile:missions.historyEmptyTitle' : 'mobile:missions.emptyTitle')}
       </Text>
       <Text variant="body" className="text-center" style={{ color: tokens['text-secondary'] }}>
-        {t('mobile:missions.emptyBody')}
+        {t(history ? 'mobile:missions.historyEmptyBody' : 'mobile:missions.emptyBody')}
       </Text>
     </View>
   );
@@ -56,14 +58,20 @@ function OrderNote() {
   );
 }
 
-/** Refetches the list when the tab is focused again (the first focus is the initial load). */
-function useRefetchOnTabFocus() {
+/** Refetches the list on screen when the tab is focused again (the first focus is the initial load). */
+function useRefetchOnTabFocus(tab: MissionTab) {
   const queryClient = useQueryClient();
   const focusedBefore = useRef(false);
+  // Read at focus time, so switching Active / History does not count as a focus.
+  const current = useRef(tab);
+  current.current = tab;
   useFocusEffect(
     useCallback(() => {
       if (focusedBefore.current) {
-        void queryClient.refetchQueries({ queryKey: missionsKeys.active, type: 'active' });
+        void queryClient.refetchQueries({
+          queryKey: current.current === 'history' ? missionsKeys.history : missionsKeys.active,
+          type: 'active',
+        });
       }
       focusedBefore.current = true;
     }, [queryClient]),
@@ -76,15 +84,22 @@ export function MissionsScreen() {
   const text = useMessageText();
   const router = useRouter();
   const me = auth.useMe();
-  const list = useActiveMissions();
+  const [tab, setTab] = useState<MissionTab>('active');
+  // History is requested once its tab has been opened, then stays cached like Active.
+  const [historyOpened, setHistoryOpened] = useState(false);
+  const active = useActiveMissions();
+  const history = useHistoryMissions(historyOpened);
+  const list = tab === 'history' ? history : active;
   const [pulling, setPulling] = useState(false);
-  const [historyNotice, setHistoryNotice] = useState(false);
-  useRefetchOnTabFocus();
-  const items = useMemo(
-    () => sortMissions(list.data?.pages.flatMap((p) => p.data) ?? []),
-    [list.data],
-  );
+  useRefetchOnTabFocus(tab);
+  useRefetchUnitOnFocus();
+  const items = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data]);
   const unit = me.data?.field_unit ?? null;
+
+  const selectTab = (next: MissionTab) => {
+    if (next === 'history') setHistoryOpened(true);
+    setTab(next);
+  };
 
   const refresh = async () => {
     setPulling(true);
@@ -99,7 +114,7 @@ export function MissionsScreen() {
     if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
   };
 
-  let empty = <EmptyState />;
+  let empty = <EmptyState tab={tab} />;
   if (list.isPending) {
     empty = (
       <Text className="p-4 text-start" style={{ color: tokens['text-secondary'] }}>
@@ -121,14 +136,12 @@ export function MissionsScreen() {
   }
 
   const header = (
-    <View className="gap-3 pb-3">
+    <View className="pb-3">
       <MissionTabs
-        activeCount={list.data?.pages[0]?.meta.total}
-        onHistoryPress={() => setHistoryNotice(true)}
+        value={tab}
+        activeCount={active.data?.pages[0]?.meta.total}
+        onChange={selectTab}
       />
-      {historyNotice ? (
-        <FormMessage tone="info" message={t('mobile:missions.historyUnavailable')} />
-      ) : null}
     </View>
   );
 
@@ -137,7 +150,12 @@ export function MissionsScreen() {
       <AppBar
         title={unit?.name ?? t('mobile:missions.title')}
         overline={unit?.unit_type}
-        action={<LiveIndicator tone="header" />}
+        action={
+          <View className="flex-row items-center gap-2">
+            <UnitAvailabilityChip />
+            <LiveIndicator tone="header" />
+          </View>
+        }
       />
       <FlatList
         testID="missions-list"
@@ -165,7 +183,7 @@ export function MissionsScreen() {
                 {t('mobile:missions.loadingMore')}
               </Text>
             ) : null}
-            {items.length > 0 ? <OrderNote /> : null}
+            {tab === 'active' && items.length > 0 ? <OrderNote /> : null}
           </View>
         }
         onEndReached={loadMore}

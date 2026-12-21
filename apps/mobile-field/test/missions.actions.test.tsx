@@ -280,6 +280,23 @@ describe('FR-033 field action list on the mission (design 07)', () => {
     expect(screen.queryByText(ar.transition.footnote)).toBeNull();
   });
 
+  it('FR-031 TB-S7-3 a completed mission whose report is closed offers no "Add another action report"', async () => {
+    await openDetail(
+      at('mission_completed', {
+        completed_at: today(23, 28),
+        report: { ...BASE.report, status: 'closed' },
+      }),
+      [ACTION],
+    );
+    await screen.findByTestId('field-action-card');
+    const bar = within(screen.getByTestId('mission-actions'));
+    const buttons = bar.getAllByRole('button').map((b) => b.props.accessibilityLabel);
+    expect(buttons).toEqual([ar.detail.backToMissions]);
+    expect(screen.queryByRole('button', { name: a.addAnother })).toBeNull();
+    // The submitted reports stay readable.
+    expect(screen.getByText(ACTION_TEXT)).toBeTruthy();
+  });
+
   it('FR-033 "Add another action report" opens the form and "Back to missions" returns to the list', async () => {
     await openDetail(COMPLETED, [ACTION]);
     await fireEvent.press(screen.getByRole('button', { name: a.addAnother }));
@@ -620,6 +637,22 @@ describe('FR-033 photo attachment (design 06, owner Q11)', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [30 * 1024, 'sizeKb', '30'],
+    [400, 'sizeKb', '1'],
+    [Math.round(0.6 * MB), 'sizeKb', '614'],
+    [MB, 'sizeMb', '1.0'],
+  ] as const)(
+    'FR-033 C3 a photo of %i bytes shows its size as %s %s (KB below 1 MB, never "0.0 MB")',
+    async (fileSize, key, size) => {
+      await openForm();
+      await pick({ fileSize });
+      const row = within(await screen.findByTestId('field-action-attachment'));
+      expect(row.getByText(a[key].replace('{{size}}', size))).toBeTruthy();
+      expect(row.queryByText(a.sizeMb.replace('{{size}}', '0.0'))).toBeNull();
+    },
+  );
+
   it('FR-033 the photo is sent with the report as the contract part "attachment"', async () => {
     await openForm();
     await fireEvent.changeText(input(), ACTION_TEXT);
@@ -776,6 +809,43 @@ describe('FR-033 photo attachment (design 06, owner Q11)', () => {
     await fireEvent.press(submit());
     expect(await screen.findByText('نوع الملف غير مسموح.')).toBeTruthy();
     expect(screen.getByTestId('field-action-attachment')).toBeTruthy();
+  });
+
+  it('FR-033 C3 a 422 on a nested attachment key (attachment.0) is shown under the photo', async () => {
+    await openForm();
+    submitAction = () =>
+      Promise.reject(
+        apiError(422, 'validation_failed', {
+          errors: { 'attachment.0': ['تعذر رفع المرفق.'] },
+        }),
+      );
+    await fireEvent.changeText(input(), ACTION_TEXT);
+    await pick();
+    await screen.findByTestId('field-action-attachment');
+    await fireEvent.press(submit());
+    expect(await screen.findByText('تعذر رفع المرفق.')).toBeTruthy();
+    expect(screen.queryByText(resources.ar.errors.validation_failed)).toBeNull();
+  });
+
+  it('FR-033 C3 a 422 on a field the form does not show gives the server message, not the generic one', async () => {
+    await openForm();
+    submitAction = () =>
+      Promise.reject(
+        apiError(422, 'validation_failed', { errors: { assignment: ['المهمة لم تعد متاحة.'] } }),
+      );
+    await fireEvent.changeText(input(), ACTION_TEXT);
+    await fireEvent.press(submit());
+    expect(await screen.findByText('المهمة لم تعد متاحة.')).toBeTruthy();
+    expect(screen.getByText(a.failed)).toBeTruthy();
+    expect(screen.queryByText(resources.ar.errors.validation_failed)).toBeNull();
+  });
+
+  it('FR-033 C3 a 422 without field details keeps the localized validation message', async () => {
+    await openForm();
+    submitAction = () => Promise.reject(apiError(422, 'validation_failed'));
+    await fireEvent.changeText(input(), ACTION_TEXT);
+    await fireEvent.press(submit());
+    expect(await screen.findByText(resources.ar.errors.validation_failed)).toBeTruthy();
   });
 
   it('FR-033 NFR-022 the attachment section reads in English', async () => {

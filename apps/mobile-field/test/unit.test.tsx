@@ -1,10 +1,9 @@
-// S7 P5a: Unit screen, availability and unit location (FR-021, NFR-013, NFR-022; design 09; D-21,
-// D-32; owner Q9, Q10), against a mocked API client in the contract shape: updateMyFieldUnit
-// (PATCH /field/unit, UpdateFieldUnitRequest {availability?, location?}, minProperties 1, no other
-// field) → 200 FieldUnit. expo-location is mocked in test/setup.ts.
-// S7-G1 stays open: no operation reads the unit's current state for the field audience, so nothing is
-// requested when the screen opens and no availability is preselected until the server has answered
-// a PATCH in this session. The header chip and the preselection are P5b.
+// S7 P5a + TB-S7-2 (P5b): Unit screen, availability and unit location (FR-021, NFR-013, NFR-022;
+// design 09; D-21, D-32; owner Q10), against a mocked API client in the contract shape:
+// getMyFieldUnit (GET /field/unit → 200 FieldUnit, 403 forbidden for a representative without a
+// unit) and updateMyFieldUnit (PATCH /field/unit, UpdateFieldUnitRequest {availability?, location?},
+// minProperties 1, no other field) → 200 FieldUnit. The mocked server keeps one unit: a PATCH changes
+// it and the next read returns it. expo-location is mocked in test/setup.ts.
 import type { Schema } from '@istigaba/api-types';
 import { colorsFor } from '@istigaba/config';
 import { resources } from '@istigaba/i18n';
@@ -32,11 +31,14 @@ import { useLanguageStore } from '../src/stores/language.store';
 import { useThemeStore } from '../src/stores/theme.store';
 import { LRI, PDI, apiError, countOf, isolated, renderApp, resetAll, signInAs } from './fixtures';
 
+// The last focus callback each screen registered; calling it again simulates a return to the tab.
+const mockFocusEffects: (() => void | (() => void))[] = [];
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof ReactModule>('react');
   return {
     useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }),
     useFocusEffect: (effect: () => void | (() => void)) => {
+      if (!mockFocusEffects.includes(effect)) mockFocusEffects.push(effect);
       useEffect(() => effect(), [effect]);
     },
   };
@@ -82,23 +84,37 @@ const permission = (status: string, canAskAgain = true) =>
 
 type Call = [string, string, { body?: UpdateRequest } | undefined];
 let request: jest.Mock;
-/** The server's answer to each PATCH /field/unit; the default echoes the request onto a busy unit. */
+/** The unit as the mocked server holds it: what GET /field/unit returns. Starts offline, no fix. */
+let serverUnit: FieldUnit;
+/** The server's answer to each GET /field/unit; the default returns `serverUnit`. */
+let read: () => Promise<FieldUnit>;
+/** The server's answer to each PATCH /field/unit; the default applies the request to `serverUnit`. */
 let patch: (body: UpdateRequest) => Promise<FieldUnit>;
 
 function mockApi() {
-  patch = async (body) =>
-    unitFromServer({
+  serverUnit = unitFromServer({ availability: 'offline' });
+  read = async () => serverUnit;
+  patch = async (body) => {
+    serverUnit = unitFromServer({
+      ...serverUnit,
       ...(body.availability ? { availability: body.availability } : {}),
       ...(body.location ? { location: SERVER_POINT, location_updated_at: today(22, 58) } : {}),
     });
+    return serverUnit;
+  };
   request = jest.fn(async (...[method, path, options]: Call) => {
+    if (method === 'get' && path === UNIT_PATH) return read();
     if (method === 'patch' && path === UNIT_PATH) return patch(options?.body ?? {});
     throw new Error(`unexpected ${method} ${path}`);
   });
   jest.spyOn(api, 'request').mockImplementation(request as never);
 }
 
-const unitCalls = () => request.mock.calls.filter((c: Call) => c[1] === UNIT_PATH);
+/** PATCH /field/unit calls only (the reads are counted by `readCalls`). */
+const unitCalls = () =>
+  request.mock.calls.filter((c: Call) => c[0] === 'patch' && c[1] === UNIT_PATH);
+const readCalls = () =>
+  request.mock.calls.filter((c: Call) => c[0] === 'get' && c[1] === UNIT_PATH);
 const bodies = () => unitCalls().map((c: Call) => c[2]?.body);
 
 function deferred<T>() {
@@ -117,10 +133,16 @@ const isChecked = (name: string) => radio(name).props.accessibilityState?.checke
 const checkedRadios = () =>
   screen.queryAllByRole('radio').filter((r) => r.props.accessibilityState?.checked === true);
 
+/** Opens the Unit tab and waits until the first read of the unit has been answered. */
 async function openUnit() {
-  await renderApp(<UnitRoute />);
+  const view = await renderApp(<UnitRoute />);
   await screen.findByText('إطفاء المزة 3');
+  await act(async () => undefined);
+  return view;
 }
+
+/** The availability chip (unit card on 09, Missions header on 02) is found by its accessible name. */
+const chip = (level: string) => screen.queryByLabelText(ar.chipLabel.replace('{{level}}', level));
 
 let appStateListeners: Set<(state: AppStateStatus) => void>;
 function setAppState(state: AppStateStatus) {
@@ -135,6 +157,7 @@ async function moveAppTo(state: AppStateStatus) {
 
 beforeEach(async () => {
   await resetAll();
+  mockFocusEffects.length = 0;
   setAppState('active');
   appStateListeners = new Set();
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
@@ -260,10 +283,12 @@ describe('FR-021 unit screen (design 09)', () => {
     expect(screen.getByRole('header', { name: ar.title })).toBeTruthy();
     expect(screen.getByText('الدفاع المدني')).toBeTruthy();
     expect(screen.getByText(ar.availabilityTitle)).toBeTruthy();
+    // The chip repeats the current label, so the cards are read inside the radio group.
+    const group = within(screen.getByLabelText(ar.availabilityTitle));
     for (const level of ['available', 'busy', 'offline'] as const) {
       // Never colour alone: each card carries its label and description.
-      expect(screen.getByText(ar.availability[level])).toBeTruthy();
-      expect(screen.getByText(ar.availabilityHint[level])).toBeTruthy();
+      expect(group.getByText(ar.availability[level])).toBeTruthy();
+      expect(group.getByText(ar.availabilityHint[level])).toBeTruthy();
     }
     expect(screen.getByLabelText(ar.availabilityTitle).props.accessibilityRole).toBe('radiogroup');
     expect(screen.getByRole('button', { name: ar.updateLocation })).toBeTruthy();
@@ -275,41 +300,184 @@ describe('FR-021 unit screen (design 09)', () => {
     useLanguageStore.getState().setLanguage('en');
     await openUnit();
     expect(screen.getByRole('header', { name: en.title })).toBeTruthy();
+    const group = within(screen.getByLabelText(en.availabilityTitle));
     for (const level of ['available', 'busy', 'offline'] as const) {
-      expect(screen.getByText(en.availability[level])).toBeTruthy();
-      expect(screen.getByText(en.availabilityHint[level])).toBeTruthy();
+      expect(group.getByText(en.availability[level])).toBeTruthy();
+      expect(group.getByText(en.availabilityHint[level])).toBeTruthy();
     }
     expect(screen.getByRole('button', { name: en.updateLocation })).toBeTruthy();
     expect(screen.getByText(en.mapNote)).toBeTruthy();
   });
+});
 
-  it('FR-021 S7-G1 opening the screen sends no request and preselects no availability', async () => {
+describe('FR-021 TB-S7-2 unit read (getMyFieldUnit)', () => {
+  it('FR-021 opening the screen reads GET /field/unit once and preselects the server availability', async () => {
+    serverUnit = unitFromServer({ availability: 'busy' });
     await openUnit();
-    await act(async () => undefined);
-    expect(request).not.toHaveBeenCalled();
-    expect(checkedRadios()).toHaveLength(0);
-    expect(screen.getByText(ar.availabilityUnknown)).toBeTruthy();
-    // Q9: no availability chip on the unit card before the state is known (P5b).
-    expect(screen.getAllByText(ar.availability.busy)).toHaveLength(1);
-    expect(screen.getByText(ar.locationNotSent)).toBeTruthy();
-    expect(screen.queryByText(/22:58/)).toBeNull();
+    expect(readCalls()).toHaveLength(1);
+    expect(readCalls()[0]?.slice(0, 2)).toEqual(['get', UNIT_PATH]);
+    expect(unitCalls()).toHaveLength(0);
+    expect(isChecked(ar.availability.busy)).toBe(true);
+    expect(checkedRadios()).toHaveLength(1);
+    // The S7-G1 notice is gone for good.
+    expect(screen.queryByText(ar.availabilityUnknown)).toBeNull();
   });
 
-  it('FR-021 S7-G1 coming back to the foreground or remounting still sends nothing', async () => {
-    const view = await renderApp(<UnitRoute key="first" />);
-    await screen.findByText('إطفاء المزة 3');
+  it('FR-021 the unit card carries the availability chip with a label (design 09, never colour alone)', async () => {
+    serverUnit = unitFromServer({ availability: 'busy' });
+    await openUnit();
+    const busy = chip(ar.availability.busy);
+    expect(busy).toBeTruthy();
+    expect(within(busy!).getByText(ar.availability.busy)).toBeTruthy();
+    expect(busy).toHaveStyle({ backgroundColor: light['avail-busy-bg'] });
+    expect(within(busy!).getByText(ar.availability.busy)).toHaveStyle({
+      color: light['avail-busy-fg'],
+    });
+  });
+
+  it('FR-021 the location card shows the server location and time on first render', async () => {
+    serverUnit = unitFromServer({ location: SERVER_POINT, location_updated_at: today(22, 58) });
+    await openUnit();
+    const card = screen.getByTestId('unit-location-card');
+    expect(within(card).getByText(ar.locationUpdated.replace('{{time}}', '22:58'))).toBeTruthy();
+    expect(within(card).getByText(isolated('33.5031, 36.2502'))).toBeTruthy();
+    expect(within(card).queryByText(ar.locationNever)).toBeNull();
+    expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+  });
+
+  it('FR-021 a unit without a fix says "never"', async () => {
+    await openUnit();
+    const card = screen.getByTestId('unit-location-card');
+    expect(within(card).getByText(ar.locationTitle)).toBeTruthy();
+    expect(within(card).getByText(ar.locationNever)).toBeTruthy();
+  });
+
+  it('FR-021 while the first read is pending nothing is checked and every card is locked', async () => {
+    const answer = deferred<FieldUnit>();
+    read = () => answer.promise;
+    await renderApp(<UnitRoute />);
+    expect(await screen.findByText(ar.loading)).toBeTruthy();
+    expect(checkedRadios()).toHaveLength(0);
+    for (const r of screen.getAllByRole('radio')) {
+      expect(r.props.accessibilityState?.disabled).toBe(true);
+    }
+    expect(chip(ar.availability.busy)).toBeNull();
+    await act(async () => answer.resolve(unitFromServer({ availability: 'available' })));
+    await waitFor(() => expect(isChecked(ar.availability.available)).toBe(true));
+    expect(screen.queryByText(ar.loading)).toBeNull();
+  });
+
+  it('FR-021 a 403 (no unit) shows the notice, no picker, no chip, no location card, and is not retried', async () => {
+    read = async () => {
+      throw apiError(403, 'forbidden');
+    };
+    await renderApp(<UnitRoute />);
+    expect(await screen.findByText(ar.noUnit)).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.queryByTestId('unit-location-card')).toBeNull();
+    for (const level of ['available', 'busy', 'offline'] as const) {
+      expect(chip(ar.availability[level])).toBeNull();
+    }
+    await act(async () => undefined);
+    expect(readCalls()).toHaveLength(1);
+  });
+
+  it('FR-021 a failed read shows the error and Retry, never a guessed availability', async () => {
+    let fail = true;
+    read = async () => {
+      if (fail) throw apiError(0, 'network_error');
+      return unitFromServer({ availability: 'busy' });
+    };
+    await renderApp(<UnitRoute />);
+    expect(await screen.findByText(ar.loadError, {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByText(errAr.network_error)).toBeTruthy();
+    expect(checkedRadios()).toHaveLength(0);
+    expect(chip(ar.availability.busy)).toBeNull();
+    fail = false;
+    await fireEvent.press(screen.getByRole('button', { name: resources.ar.common.retry }));
+    await waitFor(() => expect(isChecked(ar.availability.busy)).toBe(true));
+    expect(screen.queryByText(ar.loadError)).toBeNull();
+  });
+
+  it('FR-021 a change made in another session shows after the app returns to the foreground', async () => {
+    serverUnit = unitFromServer({ availability: 'busy' });
+    await openUnit();
+    serverUnit = unitFromServer({ availability: 'available' });
+    await moveAppTo('background');
+    expect(readCalls()).toHaveLength(1);
+    await moveAppTo('active');
+    await waitFor(() => expect(isChecked(ar.availability.available)).toBe(true));
+    expect(readCalls()).toHaveLength(2);
+    expect(chip(ar.availability.available)).toBeTruthy();
+  });
+
+  it('FR-021 a change made in another session shows when the Unit tab is focused again', async () => {
+    serverUnit = unitFromServer({ availability: 'busy' });
+    await openUnit();
+    serverUnit = unitFromServer({ availability: 'offline' });
+    await act(async () => {
+      for (const effect of mockFocusEffects) effect();
+    });
+    await waitFor(() => expect(isChecked(ar.availability.offline)).toBe(true));
+    expect(readCalls()).toHaveLength(2);
+  });
+
+  it('FR-021 pull-to-refresh reads the unit again', async () => {
+    await openUnit();
+    serverUnit = unitFromServer({ availability: 'available' });
+    // The RN mock of RefreshControl keeps no props: the pull is driven through the ScrollView's control.
+    const scroll = screen.getByTestId('unit-scroll');
+    await act(async () => {
+      (scroll.props.refreshControl as { props: { onRefresh: () => void } }).props.onRefresh();
+    });
+    await waitFor(() => expect(isChecked(ar.availability.available)).toBe(true));
+    expect(readCalls()).toHaveLength(2);
+  });
+
+  it('FR-021 a PATCH 200 is written into the same cache entry: radio and chip follow, no extra read', async () => {
+    await openUnit();
+    await fireEvent.press(radio(ar.availability.busy));
+    await waitFor(() => expect(isChecked(ar.availability.busy)).toBe(true));
+    expect(chip(ar.availability.busy)).toBeTruthy();
+    expect(chip(ar.availability.offline)).toBeNull();
+    expect(readCalls()).toHaveLength(1);
+  });
+
+  it('FR-021 a read still in flight when a PATCH answers never overwrites the newer answer', async () => {
+    serverUnit = unitFromServer({ availability: 'busy' });
+    await openUnit();
+    const stale = deferred<FieldUnit>();
+    read = () => stale.promise;
     await moveAppTo('background');
     await moveAppTo('active');
-    // Same QueryClient, fresh screen (as when the tab is opened again).
-    await view.rerender(
-      <AppProviders>
-        <UnitRoute key="second" />
-      </AppProviders>,
-    );
-    await screen.findByText('إطفاء المزة 3');
+    await waitFor(() => expect(readCalls()).toHaveLength(2));
+
+    await fireEvent.press(radio(ar.availability.offline));
+    await waitFor(() => expect(isChecked(ar.availability.offline)).toBe(true));
+    await act(async () => stale.resolve(unitFromServer({ availability: 'busy' })));
     await act(async () => undefined);
-    expect(request).not.toHaveBeenCalled();
-    expect(checkedRadios()).toHaveLength(0);
+    expect(isChecked(ar.availability.offline)).toBe(true);
+    expect(chip(ar.availability.offline)).toBeTruthy();
+  });
+
+  it('FR-021 NFR-022 the unit read strings exist in ar and en and differ', () => {
+    for (const key of ['chipLabel', 'loading', 'loadError', 'noUnit', 'locationNever'] as const) {
+      expect(ar[key].trim()).not.toBe('');
+      expect(en[key].trim()).not.toBe('');
+      expect(ar[key]).not.toBe(en[key]);
+    }
+  });
+
+  it('NFR-022 the chip reads in English and uses the dark tokens in dark mode', async () => {
+    useLanguageStore.getState().setLanguage('en');
+    useThemeStore.setState({ preference: 'dark' });
+    serverUnit = unitFromServer({ availability: 'available' });
+    await openUnit();
+    const available = screen.getByLabelText(
+      en.chipLabel.replace('{{level}}', en.availability.available),
+    );
+    expect(available).toHaveStyle({ backgroundColor: dark['avail-available-bg'] });
+    expect(within(available).getByText('Available')).toBeTruthy();
   });
 });
 
@@ -322,18 +490,18 @@ describe('FR-021 unit availability (updateMyFieldUnit)', () => {
     await fireEvent.press(radio(ar.availability.busy));
     await waitFor(() => expect(unitCalls()).toHaveLength(1));
     expect(unitCalls()[0]).toEqual(['patch', UNIT_PATH, { body: { availability: 'busy' } }]);
-    // Pending: nothing is shown as confirmed and every card is locked.
-    expect(checkedRadios()).toHaveLength(0);
+    // Pending: the pressed card is not shown as confirmed (the read value stays) and every card is
+    // locked.
+    expect(isChecked(ar.availability.busy)).toBe(false);
     await waitFor(() => expect(screen.getByText(ar.saving)).toBeTruthy());
     for (const r of screen.getAllByRole('radio')) {
       expect(r.props.accessibilityState?.disabled).toBe(true);
     }
-    expect(checkedRadios()).toHaveLength(0);
+    expect(isChecked(ar.availability.offline)).toBe(true);
 
     await act(async () => answer.resolve(unitFromServer({ availability: 'busy' })));
     await waitFor(() => expect(isChecked(ar.availability.busy)).toBe(true));
     expect(checkedRadios()).toHaveLength(1);
-    expect(screen.queryByText(ar.availabilityUnknown)).toBeNull();
   });
 
   it("FR-021 the selected card is the server's answer, not the pressed one", async () => {
@@ -357,14 +525,18 @@ describe('FR-021 unit availability (updateMyFieldUnit)', () => {
 
   it('FR-021 pressing the confirmed availability again sends nothing', async () => {
     await openUnit();
+    // The read value (offline) is already confirmed.
     await fireEvent.press(radio(ar.availability.offline));
-    await waitFor(() => expect(isChecked(ar.availability.offline)).toBe(true));
-    await fireEvent.press(radio(ar.availability.offline));
+    await act(async () => undefined);
+    expect(unitCalls()).toHaveLength(0);
+    await fireEvent.press(radio(ar.availability.busy));
+    await waitFor(() => expect(isChecked(ar.availability.busy)).toBe(true));
+    await fireEvent.press(radio(ar.availability.busy));
     await act(async () => undefined);
     expect(unitCalls()).toHaveLength(1);
   });
 
-  it('FR-021 a network failure keeps no selection, shows the cause and is not retried', async () => {
+  it('FR-021 a network failure keeps the read availability, shows the cause and is not retried', async () => {
     patch = async () => {
       throw apiError(0, 'network_error');
     };
@@ -372,7 +544,8 @@ describe('FR-021 unit availability (updateMyFieldUnit)', () => {
     await fireEvent.press(radio(ar.availability.available));
     expect(await screen.findByText(ar.availabilityFailed)).toBeTruthy();
     expect(screen.getByText(errAr.network_error)).toBeTruthy();
-    expect(checkedRadios()).toHaveLength(0);
+    expect(isChecked(ar.availability.offline)).toBe(true);
+    expect(isChecked(ar.availability.available)).toBe(false);
     await act(async () => undefined);
     expect(unitCalls()).toHaveLength(1);
   });
@@ -401,7 +574,8 @@ describe('FR-021 unit availability (updateMyFieldUnit)', () => {
     await openUnit();
     await fireEvent.press(radio(ar.availability.busy));
     expect(await screen.findByText(errAr[code])).toBeTruthy();
-    expect(checkedRadios()).toHaveLength(0);
+    expect(isChecked(ar.availability.offline)).toBe(true);
+    expect(checkedRadios()).toHaveLength(1);
   });
 
   it('FR-021 a later success clears the failure message', async () => {
@@ -461,7 +635,7 @@ describe('FR-021 update location now', () => {
     );
     expect(await screen.findByText(ar.locationUpdated.replace('{{time}}', '22:58'))).toBeTruthy();
     expect(screen.getByText(isolated('33.5031, 36.2502'))).toBeTruthy();
-    expect(screen.queryByText(ar.locationNotSent)).toBeNull();
+    expect(screen.queryByText(ar.locationNever)).toBeNull();
   });
 
   it('FR-021 a second press while locating or sending does nothing', async () => {
@@ -547,7 +721,7 @@ describe('FR-021 update location now', () => {
     expect(screen.getByText(errAr.network_error)).toBeTruthy();
     expect(screen.queryByText(isolated('33.5138, 36.2765'))).toBeNull();
     expect(screen.queryByText(/22:58/)).toBeNull();
-    expect(screen.getByText(ar.locationNotSent)).toBeTruthy();
+    expect(screen.getByText(ar.locationNever)).toBeTruthy();
     await act(async () => undefined);
     expect(unitCalls()).toHaveLength(1);
   });
@@ -611,11 +785,64 @@ describe('FR-021 Q10 periodic unit location', () => {
     await flush();
   }
 
-  it('FR-021 S7-G1 sends nothing while the availability is unknown', async () => {
+  it('FR-021 D-21 sends nothing while the read says offline', async () => {
     await mountApp();
+    expect(readCalls()).toHaveLength(1);
     await advance(UNIT_LOCATION_INTERVAL_MS * 3);
-    expect(request).not.toHaveBeenCalled();
+    expect(unitCalls()).toHaveLength(0);
     expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+  });
+
+  it.each(['busy', 'available'] as const)(
+    'FR-021 TB-S7-2 a read of %s means on duty: sends at once without touching the picker',
+    async (level) => {
+      serverUnit = unitFromServer({ availability: level });
+      await mountApp();
+      await advance(1);
+      await flush();
+      expect(locationBodies()).toEqual([{ location: DAMASCUS }]);
+    },
+  );
+
+  it('FR-021 the sender also runs from the read alone, without the Unit screen', async () => {
+    jest.useFakeTimers();
+    jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue(permission('granted'));
+    serverUnit = unitFromServer({ availability: 'busy' });
+    await renderApp(<UnitLocationUpdates />);
+    await flush();
+    await advance(1);
+    await flush();
+    expect(readCalls()).toHaveLength(1);
+    expect(locationBodies()).toHaveLength(1);
+  });
+
+  it('FR-021 D-21 an unknown availability (read pending, failed or 403) never starts the sender', async () => {
+    const pending = deferred<FieldUnit>();
+    read = () => pending.promise;
+    await mountApp();
+    await advance(UNIT_LOCATION_INTERVAL_MS * 2);
+    expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+    await act(async () => pending.reject(apiError(403, 'forbidden')));
+    await flush();
+    await advance(UNIT_LOCATION_INTERVAL_MS * 2);
+    expect(unitCalls()).toHaveLength(0);
+    expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+  });
+
+  it('FR-021 a read that turns offline (changed elsewhere) stops the sender', async () => {
+    serverUnit = unitFromServer({ availability: 'busy' });
+    await mountApp();
+    await advance(1);
+    await flush();
+    expect(locationBodies()).toHaveLength(1);
+    serverUnit = unitFromServer({ availability: 'offline' });
+    await act(async () => {
+      for (const effect of mockFocusEffects) effect();
+    });
+    await flush();
+    expect(isChecked(ar.availability.offline)).toBe(true);
+    await advance(UNIT_LOCATION_INTERVAL_MS * 3);
+    expect(locationBodies()).toHaveLength(1);
   });
 
   it('FR-021 once the server confirms an on-duty availability, sends at once and every 60 s', async () => {
@@ -745,12 +972,42 @@ describe('FR-021 Q10 periodic unit location', () => {
     await advance(UNIT_LOCATION_INTERVAL_MS * 3);
     expect(locationBodies()).toHaveLength(1);
 
-    // Signing in again starts without a known state (S7-G1) and without the sender.
+    // Signing in again reads the unit again: the server kept "busy" (as after an app restart), so it
+    // is selected and the sender starts again.
     await view.rerender(<AppProviders>{signedInTree(true)}</AppProviders>);
     await flush();
+    await advance(1);
+    await flush();
+    expect(readCalls()).toHaveLength(2);
+    expect(isChecked(ar.availability.busy)).toBe(true);
+    expect(locationBodies()).toHaveLength(2);
+  });
+
+  it('FR-021 sign-out forgets the unit: nothing is checked while signed out, and the read is not reused', async () => {
+    jest.useFakeTimers();
+    const view = await renderApp(
+      <>
+        <UnitLocationUpdates />
+        <UnitRoute />
+      </>,
+    );
+    await flush();
+    await choose('busy');
+    await view.rerender(<AppProviders>{<></>}</AppProviders>);
+    await flush();
+    // The next session waits for its own read before anything is checked.
+    const next = deferred<FieldUnit>();
+    read = () => next.promise;
+    await view.rerender(
+      <AppProviders>
+        <UnitRoute />
+      </AppProviders>,
+    );
+    await flush();
     expect(checkedRadios()).toHaveLength(0);
-    await advance(UNIT_LOCATION_INTERVAL_MS * 2);
-    expect(locationBodies()).toHaveLength(1);
+    await act(async () => next.resolve(unitFromServer({ availability: 'available' })));
+    await flush();
+    expect(isChecked(ar.availability.available)).toBe(true);
   });
 });
 
@@ -847,7 +1104,7 @@ describe('FR-021 unit screen regions', () => {
     await openUnit();
     const card = screen.getByTestId('unit-location-card');
     expect(within(card).getByRole('button', { name: ar.updateLocation })).toBeTruthy();
-    expect(within(card).getByText(ar.locationNotSent)).toBeTruthy();
+    expect(within(card).getByText(ar.locationNever)).toBeTruthy();
   });
 
   it.each([

@@ -1,8 +1,8 @@
 // Availability radio cards (design 09): Available / Busy / Offline, each with a dot, a label and a
 // description (never colour alone; selection is also the border, the radio mark and
-// accessibilityState). The checked card is only ever the server's last answer (`confirmed`); before
-// any answer in this session nothing is checked (S7-G1, owner Q9). While a change is sent, every card
-// is locked and the pressed one says "Saving…".
+// accessibilityState). The checked card is only ever the server's last answer (`confirmed`: the read
+// or a PATCH 200); while it is unknown nothing is checked. While the first read is pending
+// (`locked`) or a change is sent, every card is locked and the pressed one says "Saving…".
 import { Text, useTokens } from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, View } from 'react-native';
@@ -13,15 +13,17 @@ const LEVELS: readonly UnitAvailability[] = ['available', 'busy', 'offline'];
 export function AvailabilityPicker({
   confirmed,
   pending,
+  locked = false,
   onChange,
 }: {
   confirmed: UnitAvailability | undefined;
   pending: UnitAvailability | undefined;
+  locked?: boolean;
   onChange: (availability: UnitAvailability) => void;
 }) {
   const { t } = useTranslation();
   const tokens = useTokens();
-  const busy = pending !== undefined;
+  const busy = pending !== undefined || locked;
   const title = t('mobile:unit.availabilityTitle');
 
   return (

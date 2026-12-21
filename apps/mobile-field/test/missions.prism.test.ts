@@ -64,6 +64,14 @@ describeIfPrism('Prism contract smoke: field missions list', () => {
     );
   });
 
+  it('FR-031 TB-S7-3 listFieldAssignments (active=false, History) is accepted and returns a page', async () => {
+    const result = await missionsApi.list({ active: false, page: 1, per_page: 20 });
+    expect(Array.isArray(result.data)).toBe(true);
+    expect(result.meta).toEqual(
+      expect.objectContaining({ page: expect.any(Number), total: expect.any(Number) }),
+    );
+  });
+
   it('FR-031 an invalid query is rejected by the mock (request validation with --errors)', async () => {
     await expect(
       api.request('get', '/field/assignments', {

@@ -552,11 +552,19 @@ export const en = {
         addPhoto: 'Add a photo',
         removeAttachment: 'Remove attachment',
         sizeMb: '{{size}} MB',
+        // S7 close-out C3 (plan §12.5): sizes below 1 MB.
+        sizeKb: '{{size}} KB',
         imageType: 'Only JPEG, PNG or WebP photos can be attached.',
         imageSize: 'The photo must not be larger than {{max}} MB.',
         pickFailed: "Your photos could not be opened. Check the app's photo access in Settings.",
         sending: 'Sending… {{percent}}%',
       },
+      // S7 close-out TB-S7-3 (plan §12.2): History tab (active=false, design 08). The empty state
+      // has no design.
+      historyEmptyTitle: 'No finished missions',
+      historyEmptyBody: 'Completed and cancelled missions of your unit will appear here.',
+      endedToday: 'Today {{time}}',
+      endedYesterday: 'Yesterday {{time}}',
     },
     // S7 P1: Unit tab; availability and location arrive in P5a.
     unit: {
@@ -594,6 +602,13 @@ export const en = {
       locationTimeout: 'Getting your location took too long. Try again.',
       mapNote:
         "The unit's availability and location appear on the operations room map when a unit is chosen for assignment.",
+      // S7 close-out TB-S7-2 (plan §12.1): unit read (getMyFieldUnit). Loading, read error, the
+      // no-unit notice and the "never" line have no design.
+      chipLabel: 'Unit availability: {{level}}',
+      loading: 'Loading the unit…',
+      loadError: 'The unit could not be loaded',
+      noUnit: 'Your account is not linked to a field unit. Contact the administrator.',
+      locationNever: 'Last updated: never',
     },
     // S8 (docs/plans/S8-mobile.md): citizen AI assistant. P1: home card (design 01-home) and the
     // assistant screen header, intro, identity note and composer (design 09-ai-assistant).
