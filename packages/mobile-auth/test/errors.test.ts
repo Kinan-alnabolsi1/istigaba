@@ -38,6 +38,33 @@ describe('toFormErrors (official S1 codes, docs/plans/S1.md)', () => {
     });
   });
 
+  it('FR-013 FR-014 maps any 413, also a proxy body without a contract code, to payload_too_large (S8-G2)', () => {
+    const proxy = new ApiError({
+      status: 413,
+      code: 'unknown_error',
+      message: 'HTTP 413',
+      request_id: null,
+    });
+    expect(toFormErrors(proxy, 'other')).toEqual({
+      fields: {},
+      form: { key: 'errors:payload_too_large' },
+    });
+  });
+
+  it('FR-013 puts 422 input_too_long on the input_text field, not the server text (S8)', () => {
+    const error = new ApiError({
+      status: 422,
+      code: 'input_too_long',
+      message: 'Too long',
+      request_id: 'r',
+      errors: { input_text: ['The text is too long.'] },
+    });
+    expect(toFormErrors(error, 'other')).toEqual({
+      fields: { input_text: { key: 'errors:input_too_long' } },
+      form: { key: 'errors:input_too_long' },
+    });
+  });
+
   it('FR-002 maps 401 invalid_credentials and 403 account_deactivated on login', () => {
     expect(toFormErrors(httpError(401, 'invalid_credentials'), 'login').form).toEqual({
       key: 'errors:invalid_credentials',

@@ -29,10 +29,11 @@ export interface FormErrors {
   form: Message | null;
 }
 
-type FormField = 'email' | 'phone' | 'current_password';
+type FormField = 'email' | 'phone' | 'current_password' | 'input_text';
 
 /**
- * The form field each catalogued code belongs to (409 duplicates, 422 wrong current password), or null
+ * The form field each catalogued code belongs to (409 duplicates, 422 wrong current password, 422 AI text
+ * too long), or null
  * for a form-level message. Exhaustive on purpose: a code added to the catalog fails `tsc` here until it
  * is classified.
  */
@@ -58,7 +59,8 @@ const FIELD_FOR_CODE = {
   anonymous_sos_not_allowed: null,
   sos_type_not_allowed: null,
   report_type_required: null,
-  input_too_long: null,
+  // S8: returned only by createAiDraftFromText (422, `errors.input_text`); shown in the composer.
+  input_too_long: 'input_text',
   report_closed: null,
   report_not_anonymous: null,
   protected_report_type: null,
@@ -99,6 +101,8 @@ export function toFormErrors(error: unknown, operation: FormOperation): FormErro
   if (!isApiError(error)) return { fields: {}, form: { key: 'errors:unknown_error' } };
   if (error.status === 0) return { fields: {}, form: messageForCode(error.code) };
   if (error.status === 429) return { fields: {}, form: tooManyRequests(error) };
+  // Any 413 is "too large", also a proxy 413 whose body is not a contract error (S8-G2).
+  if (error.status === 413) return { fields: {}, form: { key: 'errors:payload_too_large' } };
 
   const fields: Record<string, Message> = {};
   for (const [field, messages] of Object.entries(error.errors ?? {})) {
