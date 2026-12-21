@@ -1,8 +1,8 @@
 # S8 Track A publication audit
 
-21 December 2026 · local main at `a3dc1f7` plus working changes · [Decision register](../plans/S8.md) · [Mobile handoff](../api/CONTRACT_NOTES_TRACK_B.md#s8-mobile-integration-checklist)
+21 December 2026 · published implementation at `2fa7a4c` · [Decision register](../plans/S8.md) · [Mobile handoff](../api/CONTRACT_NOTES_TRACK_B.md#s8-mobile-integration-checklist)
 
-**Development publication authorized on 21 December 2026.** A10 graduation engineering closes after green remote CI. The owner deferred the outstanding multi-speaker emergency speech and production-class B9–B12 requirements to deployment. Track B integration and joint mobile acceptance remain pending. Production stays disabled.
+**Track A graduation engineering closed on 21 December 2026.** All four jobs passed in [CI run 50860431371](https://github.com/Kinan-alnabolsi1/istigaba/actions/runs/50860431371). The owner deferred the outstanding multi-speaker emergency speech and production-class B9–B12 requirements to deployment. Track B integration and joint mobile acceptance remain pending. Production stays disabled.
 
 ## S8a
 
@@ -18,7 +18,7 @@
 | A7 | Complete | 168 h from creation, successful edit or first cancellation. Expired unconfirmed drafts answer 404 even before deletion. Confirmed drafts are exempt. Batch purge, lock skipping, heartbeat and scheduled health checks tested. Target-host capacity is separate. |
 | A8, A9 | Complete | Hash and isolation preconditions, aggregate metrics and Wilson intervals, WER/CER and run log. Typed optional manual fallback in `635428e`. The shared config now mirrors both editable field lengths. |
 | A10 local | Complete | Traceability includes FR-013–018 for engineering, 48 IDs declared. Local checks below. |
-| A10 publication | Remaining Track A implementation | Publish the synchronized tree and verify CI. Shared config is isolated in `bbab14a`. |
+| A10 publication | Complete | Synchronized main published. Config `bbab14a` is isolated. API, AI service, JavaScript and secret scan passed on `2fa7a4c`. |
 
 ## S8b
 
@@ -34,7 +34,7 @@
 | B10, P-6 | Deferred by owner to deployment | No authorized production-class host and database, representative workload or eligible timing corpus. See the prerequisites below. |
 | B11, B12 production | Deferred by owner to deployment | G-D11/G-HOST and G-D10/G-ACTIVATE are closed to execution. Deployment, production monitoring, capacity logging and controlled rollback verification depend on those decisions and target-host evidence. |
 | Local demonstration | Complete | [Launcher and walkthrough](s8-expo-demo.md). Temporary process settings, local PostgreSQL, private key, startup probes and shutdown. PHP process limits now permit Laravel to enforce the approved upload caps. |
-| B13 | Blocked by unavailable infrastructure or evaluation data | Q12 has no approved user-facing character cap. Short dev inputs cannot establish one for long messages. Retain the byte and window guards, the 4,000-code-point reviewed description limit and no truncation. |
+| B13 | Conditional study outside graduation closure | Q12 has no approved user-facing character cap. Short dev inputs cannot establish one for long messages. Retain the byte and window guards, the 4,000-code-point reviewed description limit and no truncation. |
 | Mobile changes | Track B responsibility | [Exact handoff](../api/CONTRACT_NOTES_TRACK_B.md#s8-mobile-integration-checklist). No Track B edits. |
 | Live device acceptance | Joint integration or acceptance | Expo microphone, permissions and deletion, review notice before Confirm, anonymous text and voice delivery, queue refresh and staff view. Verify the matching report IDs and 503 fallback. |
 
@@ -50,13 +50,19 @@
 
 ## Publication inventory
 
-- Preserve the annotated tag `s8b-gp7-syr-synth-v1-mix-a2` on `6f37e6bd26cb8f7c30e5dd369627b6eca7ed9982`. A rebase can change branch commit IDs. Never retarget the tag or rewrite the frozen ledger or evidence. Preserve the tagged historical object when publishing the evidence. Integrate the three upstream commits through `26cf197` by merge to preserve both histories. Verify the incoming mobile and locale files against that parent.
-- Include the Track A API fixes, regression and local workflow tests, demo scripts, paired evaluation source and tests, example configuration, instructions, evidence and status files. Include `packages/config` separately. The [sync detector](../../scripts/track-sync/lib.mjs) watches config and API notes. Track B runs `/sync-track-a` after pulling.
-- Preserve the five pre-existing standalone files for a separate research tooling change. These are `eval/speech/fetch_stt_models.py`, `syra_fetch.py`, `requirements-bench.in`, `requirements-bench.lock` under the AI service and [the aggregate report](whisper-benchmark-s8b.md). The fetchers pin source revisions. The benchmark lock has 33 hashed pins and the inference overlay has 27. Both local environments passed pip checks. No fetcher or benchmark was run.
+- Remote tag `s8b-gp7-syr-synth-v1-mix-a2` is the original annotated object `8c805b6dfcc15be4eb197bf0ef456807ed1b2a71` on `6f37e6bd26cb8f7c30e5dd369627b6eca7ed9982`. Merge `f150d49` preserved all 30 files from the incoming Track B changes through `26cf197`. No frozen commit, ledger or evidence changed.
+- Published the API fixes, regression and workflow tests, demo scripts, paired evaluation tooling, template, guides, evidence and status. Verified the sync detector reports shared config and handoff notes from `26cf197`. Track B runs `/sync-track-a` after pulling.
+- Published the five standalone research files in `878d2e4`. These are `eval/speech/fetch_stt_models.py`, `syra_fetch.py`, `requirements-bench.in`, `requirements-bench.lock` under the AI service and [the aggregate report](whisper-benchmark-s8b.md). The fetchers pin source revisions. The benchmark lock has 33 hashed pins and the inference overlay has 27. Both local environments passed pip checks. No fetcher or benchmark was run.
 - Exclude local credentials, data, checkpoints, model bundles, audio, hypotheses and caches. Keep the sanitized tracked environment template. No branch, stash or worktree was created.
 
 ## Local verification
 
 Pint, Larastan, 1,199 Pest tests with 10,238 assertions (CLI memory override 1 GiB), schema drift, OpenAPI lint and generated types passed. The two H2/H3 regression checks failed before the fix and passed afterward. AI checks passed Ruff, formatting, strict mypy, 141 tests and snapshot validation. One existing TestClient deprecation warning remains. Verified the five Mix and seven Whisper file hashes without inference on evaluation data. The updated launcher checked the extensionless silent upload, model version, Laravel health, Reverb handshake and Web Ops HTML.
 
-Repository lint, Track A type checks, 63 root tests, 42 API client, 22 config, 8 i18n, 83 web UI, 59 Web Ops and 54 Web Admin tests passed. Track B route generation, device checks and remote CI remain separate. No production-class measurement or end-user release was attempted.
+The synchronized workspace passed lint, type checking, token generation checks and traceability. JavaScript tests passed 1,577 with 158 skipped across mobile-auth and mobile apps. Both local mobile Jest runs warned about worker shutdown. Device acceptance remains pending.
+
+## Publication corrections
+
+- The [first run](https://github.com/Kinan-alnabolsi1/istigaba/actions/runs/50854703221) flagged four historical generic-key matches. All four values equal the SHA-256 computed from the frozen tokenizer file. Commit `edd0aef` records only those exact fingerprints in `.gitleaksignore`. No file, path or scanner rule was exempted.
+- The [next run](https://github.com/Kinan-alnabolsi1/istigaba/actions/runs/50855353797) passed secret scanning and reproduced the API audit failure. Composer reported 32 advisories affecting nine existing dependencies. Commit `2fa7a4c` updated those and the required PSR-7 patch within their major versions. No package addition, removal, requirement or audit policy change. Both installed and locked audits passed. Pint, Larastan, all 1,199 API tests, schema verification and the remote workflow passed.
+- No production-class measurement, activation, collection, restricted access or repeat benchmark took place during publication.
