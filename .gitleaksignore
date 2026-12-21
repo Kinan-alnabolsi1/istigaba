@@ -11,3 +11,10 @@
 # S5: fixed, made-up UUIDs used as Idempotency-Key values in two Pest constants named *_KEY. Not credentials.
 605cff172cae1f4beff2198e58f152d9b83b1d54:apps/api/tests/Unit/Support/IdempotencyStoreTest.php:generic-api-key:7
 605cff172cae1f4beff2198e58f152d9b83b1d54:apps/api/tests/Unit/Support/SosRateLimiterTest.php:generic-api-key:10
+
+# S8 GP-7: each manifest records the frozen tokenizer.json SHA-256 twice.
+# All four values verified against the Attempt 2 tokenizer file on 2026-12-21.
+6f37e6bd26cb8f7c30e5dd369627b6eca7ed9982:docs/ai-service/gp7-attempt2.draft.json:generic-api-key:24
+6f37e6bd26cb8f7c30e5dd369627b6eca7ed9982:docs/ai-service/gp7-attempt2.draft.json:generic-api-key:64
+c227f8a423d1d76a93adef95c7abe19a6cf951dc:docs/ai-service/gp7-attempt2.freeze.json:generic-api-key:36
+c227f8a423d1d76a93adef95c7abe19a6cf951dc:docs/ai-service/gp7-attempt2.freeze.json:generic-api-key:76
