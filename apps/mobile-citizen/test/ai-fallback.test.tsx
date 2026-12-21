@@ -147,6 +147,43 @@ describe('NFR-020 FR-013 text: 503 ai_component_unavailable → manual form with
     });
   });
 
+  it('FR-013 J6 the Track A input "!" × 4600: 422 input_too_long keeps every character, shows below the composer, creates nothing', async () => {
+    // Track A, 2026-12-21: this input reaches the real backend's 422 `input_too_long` with
+    // `errors.input_text` (docs/plans/S8-mobile.md §21.2 J6).
+    const input = '!'.repeat(4600);
+    const create = jest.spyOn(aiDraftsApi, 'createFromText').mockRejectedValue(
+      apiError(422, 'input_too_long', {
+        errors: { input_text: ['The description is too long to be processed.'] },
+      }),
+    );
+    await renderApp(<AssistantScreen />);
+    await sendText(input);
+
+    const below = await screen.findByTestId('ai-composer-error');
+    // The whole text went out once and is back in the composer, character for character.
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0]?.[0]).toBe(input);
+    const kept = screen.getByPlaceholderText(ai.assistant.placeholder).props.value as string;
+    expect(kept).toBe(input);
+    expect(kept).toHaveLength(4600);
+    // The localized message (not the server text) and the manual option sit below the composer.
+    expect(within(below).getByText(errorsAr.input_too_long)).toBeTruthy();
+    expect(screen.queryByText('The description is too long to be processed.')).toBeNull();
+    expect(screen.queryByTestId('ai-bubble-error')).toBeNull();
+    // No draft and no report: no card, no review, no report request, no automatic hand-over.
+    expect(screen.queryByTestId('ai-draft-card')).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(reportCreates()).toHaveLength(0);
+    // The manual option opens the form with the same full text; still nothing is sent.
+    await fireEvent.press(within(below).getByRole('button', { name: ai.fallback.manualLink }));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/reports/new',
+      params: { description: input },
+    });
+    expect(reportCreates()).toHaveLength(0);
+  });
+
   it('NFR-020 NFR-022 the English assistant hands over the same way', async () => {
     await act(async () => useLanguageStore.getState().setLanguage('en'));
     jest
