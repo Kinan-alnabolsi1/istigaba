@@ -687,7 +687,7 @@ All six operations are implemented (Citizen role only; Bearer token). Outside th
 
 ### S8 mobile integration checklist
 
-**Graduation handoff · 2026-12-21.** Pull synchronized `main`, then run `/sync-track-a` on Track B. Shared config commit `bbab14a` adds two named exports without changing the API schema. Use the [local Expo walkthrough](../ai-service/s8-expo-demo.md) for joint acceptance. Production remains disabled. The deployment deferral covers formal speech and production-class evidence only. Track B integration and device checks below remain pending.
+**Graduation handoff · 2026-12-21.** Pull synchronized `main`, then run `/sync-track-a` on Track B. Shared config commit `bbab14a` adds two named exports without changing the API schema. If running Laravel locally, run `composer install` in `apps/api` to apply the updated lockfile before migrating. Use the [local Expo walkthrough](../ai-service/s8-expo-demo.md) for joint acceptance. Production remains disabled. The deployment deferral covers formal speech and production-class evidence only. Track B integration and device checks below remain pending.
 
 Track A inspected the existing citizen flow read-only. Keep the existing text, voice, edit, cancel, confirm and manual fallback screens. Use the real API after pulling the published changes and running `/sync-track-a`. If the command detects only the new shared config and notes, the older A1 contract may already be on your baseline. Still address the following client gaps.
 

@@ -20,6 +20,7 @@ Evidence (2026-11-25/26): npm registry, Packagist `p2` metadata, `nodejs/Release
 | Package | Constraint | Resolved |
 |---|---|---|
 | laravel/framework | ^13.44 | 13.46.0 (2026-12-10 security update: 13.44.1 failed `composer audit`; Carbon 3.15.2 and Guzzle 8.6.5 with it). Two Laravel advisories with malformed ranges (PKSA-8qx3-n5y5-vvnd, PKSA-4hy6-m98j-dz9f match every release ≥ 12) are ignored in `composer.json` `config.audit.ignore` with the reason; both are fixed in the version we run |
+| S8 API lock refresh (2026-12-21) | Existing major versions | Guzzle 8.8.1, PSR-7 3.6.2, Symfony cache and PSR HTTP message bridge 8.1.15, error-handler, http-foundation, http-kernel, mailer, mime and routing 8.2.2. Addresses the Composer findings on the publication build. No change to requirements or audit policy. |
 | pestphp/pest (+ plugin-laravel, plugin-arch) | ^5.3 / ^5.0 | 5.3.7 / 5.0.1 / 5.0.0 (PHPUnit 13.4.7) |
 | larastan/larastan | ^3.15 (level 6) | 3.15.0 (PHPStan 2.3.7) |
 | laravel/pint | ^1.32 | 1.32.3 |
