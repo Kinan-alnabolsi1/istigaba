@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  AI_DRAFT_DESCRIPTION_MAX_LENGTH,
+  AI_DRAFT_LOCATION_MAX_LENGTH,
   EMAIL_MAX_LENGTH,
   FULL_NAME_MAX_LENGTH,
   PASSWORD_MAX_LENGTH,
@@ -45,6 +47,16 @@ function declared(names: string[], rule: string): string[] {
 }
 
 describe('NFR-022 shared field rules match openapi.yaml', () => {
+  it('FR-016 bounds the editable AI fields without capping source text', () => {
+    expect(new Set(declared(['extracted_description'], 'maxLength'))).toEqual(
+      new Set([String(AI_DRAFT_DESCRIPTION_MAX_LENGTH)]),
+    );
+    expect(new Set(declared(['extracted_location_text'], 'maxLength'))).toEqual(
+      new Set([String(AI_DRAFT_LOCATION_MAX_LENGTH)]),
+    );
+    expect(declared(['input_text'], 'maxLength')).toEqual([]);
+  });
+
   it('NFR-022 phone: E.164 pattern and max length on every writable phone', () => {
     const patterns = declared(['phone'], 'pattern');
     expect(patterns.length).toBeGreaterThanOrEqual(4);

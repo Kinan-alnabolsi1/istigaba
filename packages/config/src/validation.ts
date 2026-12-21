@@ -21,6 +21,9 @@ export const PASSWORD_MAX_LENGTH = 128;
 export const FULL_NAME_MAX_LENGTH = 150;
 /** `maxLength` of every writable `email` that declares one. */
 export const EMAIL_MAX_LENGTH = 255;
+/** UpdateAiDraftRequest limits in Unicode code points. Do not truncate the source or the proposal. */
+export const AI_DRAFT_DESCRIPTION_MAX_LENGTH = 4000;
+export const AI_DRAFT_LOCATION_MAX_LENGTH = 255;
 
 /** True when `value` is an E.164 phone the contract accepts. Does not trim. */
 export function isE164Phone(value: string): boolean {
