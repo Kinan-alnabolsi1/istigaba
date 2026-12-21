@@ -707,6 +707,13 @@ export const en = {
         openReport: 'Open the report',
         alreadyCancelled: 'This draft was discarded.',
         sent: 'Your report was sent.',
+        // S8 PC-1 (P1): shown next to Confirm, before sending.
+        sharedNotice:
+          'When you confirm, this description is shared with the operations room and the field unit assigned to the report, even if you hide your identity. Hiding your identity does not remove personal details you write in the description.',
+        // S8-G8: a draft that expired or is gone (404) leads back to the start of the assistant.
+        expired:
+          'This draft has expired or is no longer available. Start again with the assistant.',
+        backToAssistant: 'Back to the assistant',
       },
       // S8 P5: hand-off to the manual report when the assistant is unavailable (the manual-form
       // banner has no design, needs review).

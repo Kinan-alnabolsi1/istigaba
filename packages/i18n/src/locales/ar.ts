@@ -684,6 +684,12 @@ export const ar = {
         openReport: 'فتح البلاغ',
         alreadyCancelled: 'أُلغيت هذه المسودة.',
         sent: 'تم إرسال بلاغك.',
+        // S8 PC-1 (P1): shown next to Confirm, before sending.
+        sharedNotice:
+          'عند التأكيد، يُشارَك هذا الوصف مع غرفة العمليات والوحدة الميدانية المكلّفة بالبلاغ، حتى لو أخفيت هويتك. إخفاء الهوية لا يحذف أي تفاصيل شخصية تكتبها في الوصف.',
+        // S8-G8: a draft that expired or is gone (404) leads back to the start of the assistant.
+        expired: 'انتهت صلاحية هذه المسودة أو لم تعد متاحة. ابدأ من جديد مع المساعد.',
+        backToAssistant: 'العودة إلى المساعد',
       },
       // S8 P5: الانتقال إلى البلاغ اليدوي عند تعذّر المساعد (لافتة النموذج اليدوي بلا تصميم، تحتاج مراجعة).
       fallback: {
