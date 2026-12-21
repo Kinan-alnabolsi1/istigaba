@@ -58,8 +58,16 @@ final readonly class CreateAiDraftFromAudioAction
         try {
             $this->validate($audio, $deadline);
 
-            return $this->quota->run($userId, function () use ($userId, $audio, $path, $isAnonymous, $deadline): AiDraftData {
-                $transcript = $this->gateway->transcribe($path, $audio->getClientOriginalName() ?: 'audio', $deadline);
+            return $this->quota->run($userId, function () use ($userId, $path, $isAnonymous, $deadline): AiDraftData {
+                try {
+                    $transcript = $this->gateway->transcribe($path, $deadline);
+                } finally {
+                    // H2: release audio before text extraction or any database work.
+                    // The outer finally also covers validation, denied quota and a failed unlink.
+                    if (is_file($path)) {
+                        @unlink($path);
+                    }
+                }
                 $text = SourceText::clean($transcript->text);
                 if ($text === '') {
                     throw new AiComponentUnavailable(inferenceAttempted: true, reason: 'no_speech');

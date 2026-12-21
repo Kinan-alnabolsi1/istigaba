@@ -42,7 +42,7 @@ final class HttpAiServiceGateway implements AiServiceGateway
 
     public function __construct(private readonly MonotonicClock $clock) {}
 
-    public function transcribe(string $audioPath, string $filename, Deadline $deadline): TranscriptData
+    public function transcribe(string $audioPath, Deadline $deadline): TranscriptData
     {
         $this->ensureAvailable();
         $timeout = $this->callTimeout($this->seconds('transcribe_cap_seconds'), $deadline);
@@ -52,7 +52,8 @@ final class HttpAiServiceGateway implements AiServiceGateway
         }
         $started = $this->clock->nowNs();
         try {
-            $outcome = $this->send(fn (PendingRequest $http) => $http->attach('audio', $stream, $filename)->post('/transcribe'), $timeout);
+            // H3: neither the client filename nor the local path belongs in the multipart header.
+            $outcome = $this->send(fn (PendingRequest $http) => $http->attach('audio', $stream, 'audio')->post('/transcribe'), $timeout);
         } finally {
             if (is_resource($stream)) {
                 fclose($stream);

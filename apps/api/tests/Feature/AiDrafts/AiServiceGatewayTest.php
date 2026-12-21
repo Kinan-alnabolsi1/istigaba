@@ -94,7 +94,7 @@ it('FR-014 NFR-020 the assistant disabled is unavailable without any AI call (no
 
     $extract = s8Unavailable(fn () => s8Gateway()->extract('x', s8Deadline($this->clock, 15), ExtractSource::Text));
     $audio = s8AudioFile();
-    $transcribe = s8Unavailable(fn () => s8Gateway()->transcribe($audio, 'a.m4a', s8Deadline($this->clock, 60)));
+    $transcribe = s8Unavailable(fn () => s8Gateway()->transcribe($audio, s8Deadline($this->clock, 60)));
     @unlink($audio);
 
     expect($extract->inferenceAttempted)->toBeFalse()
@@ -122,7 +122,7 @@ it('NFR-014 FR-018 transcribe sends only the audio part, the request id and the 
     Http::fake(['ai.test/transcribe' => Http::response(['text' => 'نص', 'stt_model_version' => 'large-v3-turbo@abc/float16'])]);
     $audio = s8AudioFile();
 
-    $result = s8Gateway()->transcribe($audio, 'voice.m4a', s8Deadline($this->clock, 60));
+    $result = s8Gateway()->transcribe($audio, s8Deadline($this->clock, 60));
     @unlink($audio);
 
     expect($result->text)->toBe('نص')->and($result->sttModelVersion)->toBe('large-v3-turbo@abc/float16');
@@ -130,6 +130,7 @@ it('NFR-014 FR-018 transcribe sends only the audio part, the request id and the 
         $names = array_column($r->data(), 'name');
 
         return $r->url() === 'http://ai.test/transcribe' && $r->isMultipart() && $names === ['audio']
+            && array_column($r->data(), 'filename') === ['audio']
             && $r->header('X-Request-Id') === ['req-s8-a4-0001'] && ! $r->hasHeader('Authorization');
     });
 })->group('NFR-014', 'FR-018');
@@ -248,7 +249,7 @@ it('FR-014 no_speech from /transcribe is unavailable (transcription failed) and 
     Http::fake(['ai.test/transcribe' => Http::response(['code' => 'no_speech'], 422)]);
     $audio = s8AudioFile();
 
-    $e = s8Unavailable(fn () => s8Gateway()->transcribe($audio, 'a.m4a', s8Deadline($this->clock, 60)));
+    $e = s8Unavailable(fn () => s8Gateway()->transcribe($audio, s8Deadline($this->clock, 60)));
     @unlink($audio);
 
     expect($e->inferenceAttempted)->toBeTrue();
@@ -258,7 +259,7 @@ it('FR-014 a /transcribe 2xx without a model version is a protocol error and cou
     Http::fake(['ai.test/transcribe' => Http::response(['text' => 'x'])]);
     $audio = s8AudioFile();
 
-    $e = s8Unavailable(fn () => s8Gateway()->transcribe($audio, 'a.m4a', s8Deadline($this->clock, 60)));
+    $e = s8Unavailable(fn () => s8Gateway()->transcribe($audio, s8Deadline($this->clock, 60)));
     @unlink($audio);
 
     expect($e->inferenceAttempted)->toBeTrue();
@@ -281,7 +282,7 @@ it('NFR-003 gateway timeouts derive from the remaining deadline', function (floa
         s8Gateway()->extract('x', $deadline, ExtractSource::Text);
     } else {
         $audio = s8AudioFile();
-        s8Gateway()->transcribe($audio, 'a.m4a', $deadline);
+        s8Gateway()->transcribe($audio, $deadline);
         @unlink($audio);
     }
 
@@ -302,7 +303,7 @@ it('NFR-003 no call is made when less than one second would remain for it', func
     $audio = s8AudioFile();
     $e = s8Unavailable(fn () => $path === 'extract'
         ? s8Gateway()->extract('x', $deadline, ExtractSource::Text)
-        : s8Gateway()->transcribe($audio, 'a.m4a', $deadline));
+        : s8Gateway()->transcribe($audio, $deadline));
     @unlink($audio);
 
     expect($e->inferenceAttempted)->toBeFalse();
@@ -397,7 +398,7 @@ it('NFR-003 transcription is never retried, even after a connect-phase failure',
     Http::fake(fn (Request $r) => s8TransportFailure(ConnectException::class)($r));
     $audio = s8AudioFile();
 
-    $e = s8Unavailable(fn () => s8Gateway()->transcribe($audio, 'a.m4a', s8Deadline($this->clock, 60)));
+    $e = s8Unavailable(fn () => s8Gateway()->transcribe($audio, s8Deadline($this->clock, 60)));
     @unlink($audio);
 
     expect($e->inferenceAttempted)->toBeFalse();
@@ -426,7 +427,7 @@ it('FR-018 H6 the gateway never logs the text, the transcript or the ai-service 
         }
     }
     $audio = s8AudioFile();
-    s8Gateway()->transcribe($audio, 'a.m4a', s8Deadline($this->clock, 60));
+    s8Gateway()->transcribe($audio, s8Deadline($this->clock, 60));
     @unlink($audio);
 
     expect($logged)->not->toBeEmpty();

@@ -92,6 +92,16 @@ function s8StagingLeftovers(): array
     return glob(rtrim(sys_get_temp_dir(), '/\\').DIRECTORY_SEPARATOR.'istigaba-media-*') ?: [];
 }
 
+it('FR-018 NFR-014 drops the audio before text extraction begins', function () {
+    $present = [];
+    $this->gateway->during = function () use (&$present) {
+        $present[] = is_file($this->upload);
+    };
+    s8Audio($this);
+
+    expect($present)->toBe([true, false]);
+})->group('FR-018', 'NFR-014');
+
 it('FR-014 creates a voice draft whose source text is the safely cleaned transcript', function () {
     $draft = s8Audio($this);
 

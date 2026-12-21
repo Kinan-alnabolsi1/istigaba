@@ -20,7 +20,7 @@ interface AiServiceGateway
      *
      * @throws AiComponentUnavailable
      */
-    public function transcribe(string $audioPath, string $filename, Deadline $deadline): TranscriptData;
+    public function transcribe(string $audioPath, Deadline $deadline): TranscriptData;
 
     /**
      * @throws AiComponentUnavailable

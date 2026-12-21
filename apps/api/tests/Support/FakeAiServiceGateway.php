@@ -34,7 +34,7 @@ final class FakeAiServiceGateway implements AiServiceGateway
         public TranscriptData $transcript = new TranscriptData("  في حريق\u{200B}  بالمزة ", 'large-v3-turbo@test/int8'),
     ) {}
 
-    public function transcribe(string $audioPath, string $filename, Deadline $deadline): TranscriptData
+    public function transcribe(string $audioPath, Deadline $deadline): TranscriptData
     {
         $this->calls[] = ['transcribe', $audioPath];
         $this->deadlines[] = $deadline->remainingSeconds();
