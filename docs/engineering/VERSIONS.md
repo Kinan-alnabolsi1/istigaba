@@ -75,7 +75,7 @@ Recorded for later slices: `@maplibre/maplibre-react-native` 11.5.1 (S3), `leafl
 
 fastapi 0.165.0, uvicorn 0.54.0, pydantic-settings 2.16.3, python-multipart 0.0.34 (S8 A3, multipart parsing for `/transcribe`; owner approval G-DEP-S8A, 2026-12-14); dev: pytest 9.2.0, httpx 0.28.1, ruff 0.17.6, mypy 2.4.1, pip-tools 7.7.0, pip-audit 2.10.1. Locks are hashed (`pip-compile --generate-hashes`).
 
-No ML package is installed yet. Speech-to-text uses faster-whisper (evaluation first, `large-v3-turbo`, D-Q4). The extraction encoder is **not chosen**: it is selected on the dev set among the license-verified candidates of S8 C2 (CAMeLBERT, MARBERT, AraBERT, XLM-R; G-D2). Each ML package is pinned only when its install is approved (G-DEP-TRAIN / G-DEP-INF, `docs/plans/S8.md`).
+The pinned **local inference** environment combines `apps/ai-service/requirements.lock` with `requirements-inference.lock`. It uses faster-whisper 1.2.1, CTranslate2 4.9.4, PyAV 16.1.0, ONNX Runtime 1.32.0, tokenizers 0.23.3 and NumPy 2.5.5. CUDA FP16 large-v3 handles Arabic speech. The frozen CAMeLBERT-Mix Attempt 2 bundle uses CPU ONNX. Base CI uses `requirements-dev.lock` and fixtures. The separate `eval/speech/requirements-bench.lock` is Windows research tooling only. Colab training and its environment are recorded in [training](../../apps/ai-service/training/README.md) and [the compatibility report](../ai-service/compat-report-s8b.md). No weights or recordings ship with source.
 
 ## CI tools
 

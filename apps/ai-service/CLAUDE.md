@@ -1,6 +1,6 @@
 # apps/ai-service — FastAPI (STT + extraction)
 
-Read root `CLAUDE.md` first. Python **3.13** (pinned in `pyproject.toml` and `.python-version`; chosen for torch/ctranslate2 wheel compatibility on Windows), FastAPI, faster-whisper (evaluation first, `large-v3-turbo`), a fine-tuned Arabic encoder exported to ONNX (candidates and selection per S8 C2 / G-D2; none chosen yet), ruff, mypy strict, pytest. ML packages arrive only in S8b, each behind its own approval.
+Read root `CLAUDE.md` first. Python **3.13** is pinned in `pyproject.toml` and `.python-version`. This FastAPI service uses faster-whisper large-v3 and the frozen CAMeLBERT-Mix Attempt 2 ONNX bundle in the separate local inference environment. See [the S8 evidence](../../docs/ai-service/s8-local-results.md) and [demo](../../docs/ai-service/s8-expo-demo.md). Keep the ordinary dev and CI gates off.
 
 ## Rules
 
@@ -9,13 +9,13 @@ Read root `CLAUDE.md` first. Python **3.13** (pinned in `pyproject.toml` and `.p
 - Errors: no inference → `ai_disabled`, `model_not_loaded`, `busy` (503); inference attempted → `inference_failed` (503), `no_speech` (422); rejected before inference → `input_too_long` (422), `malformed_request` (400), `payload_too_large` (413). Body `{code, message}`; messages never echo input.
 - **No persistence. Audio is processed from a temp file removed in `finally`** (H2). **Never log bodies, transcripts or audio**; log only `request_id`, duration, `model_version`, status (H3).
 - Input contains no user identity; reject/ignore any such field.
-- STT: model size/device/compute via env; auto CUDA float16 else CPU int8; weights in `AI_MODELS_DIR` (outside git, one copy only—disk is limited).
+- STT selection is fixed to large-v3, Arabic transcription, beam 5, VAD and no previous-text conditioning. The selected local path is `AI_STT_DEVICE=cuda` with float16. The CPU int8 option is diagnostic only. Models stay outside Git.
 - Labels (C1): type is one of the 12 FR-008 slugs (`fire`, `gas_leak`, `collapse`, `flood`, `traffic_accident`, `theft`, `suspicious_activity`, `harassment`, `blackmail`, `missing_person`, `medical_emergency`, `health_hazard`) or `null`; never SOS. Severity is `low`/`medium`/`high`/`critical` or `null`. Label→`report_types.id` mapping is Laravel's job, not this service's.
 - Type, severity and the location span come from the fine-tuned encoder(s) (G-D1 decides shared vs task-specific). Location (C5, LOC-1) is an ML span returned as text only, never coordinates and never geocoded; a Syrian gazetteer only validates it for metrics. A span over 255 characters → `null`, never cut.
 - Thresholds (C6) are tuned on the dev set only and read from the model manifest; below threshold → `null` (H5). Models load once at startup from `AI_MODELS_DIR/{stt,nlp}/<name>@<version>/manifest.json` after the SHA-256 check; never downloaded at runtime.
 - Limits: long text is split into overlapping windows, never truncated (L-2); more than 48 windows → 422 `input_too_long` before inference (L-3); bounded concurrency and queue → 503 `busy` (L-4).
 - Commit `docs/ai-service/openapi.json`; CI fails on drift.
-- Tests: pytest with IDs in names/markers (FR-013..018, NFR-005, NFR-0xx); a test proves zero audio files remain after success and failure. Eval (`python -m eval.run`, accuracy ≥85% type) is manual/scheduled, not per push.
+- Tests use pytest IDs and fixtures. Verify temporary audio cleanup on success and failure. The [GP-7 evaluation](../../docs/ai-service/gp7-results.md) is complete. Keep Attempt 2 permanently frozen. Never invoke the restricted evaluator again, tune from results or repeat the completed benchmarks.
 
 ## Structure
 
@@ -41,4 +41,6 @@ tests/        eval/
 
 ## Commands
 
-`python -m venv .venv && source .venv/Scripts/activate` · `pip-sync requirements.lock` · `ruff check . && ruff format --check .` · `mypy .` · `pytest` · `uvicorn app.main:app --host 127.0.0.1 --port 8001`
+`python -m venv .venv && source .venv/Scripts/activate` · `pip-sync requirements-dev.lock` · `ruff check . && ruff format --check .` · `mypy .` · `pytest` · `uvicorn app.main:app --host 127.0.0.1 --port 8001`
+
+For the already provisioned Windows stack, run `node scripts/s8-demo.mjs --serve` at the repository root. Never install the benchmark or training locks into the server environment.

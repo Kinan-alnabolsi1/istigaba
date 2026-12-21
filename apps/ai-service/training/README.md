@@ -1,5 +1,7 @@
 # S8b training (Colab GPU) — runbook
 
+> **Historical S8 runbook.** Training, selection, export and the single [GP-7 run](../../../docs/ai-service/gp7-results.md) are complete. Keep Attempt 2 permanently frozen. Do not repeat these steps or open restricted data. For a local demonstration use the [launcher instructions](../../../docs/ai-service/s8-expo-demo.md).
+
 Code only. Data, weights and checkpoints never enter git (root `CLAUDE.md` §8; `docs/plans/S8b-synth.md` §6, §14.6). Plan: `docs/plans/S8b-colab-whisper.md`.
 
 | File | Role |

@@ -80,7 +80,7 @@ Native apps are not subject to CORS. The Laravel rate limits are keyed by IP whe
    - Web Ops: `VITE_REVERB_APP_KEY` (same key), `VITE_REVERB_HOST/PORT/SCHEME` in `apps/web-ops/.env`. Empty key = no live updates (Prism mode);
    - Mobile: Android emulator `10.0.2.2:8080`, scheme `http`; production `wss` on 443. Channel auth is `POST <API origin>/broadcasting/auth`, outside `/api/v1`.
 
-   From S8, also `pnpm dev:ai`.
+   For S8 engineering with gates off, use `pnpm dev:ai`. For the Windows [Expo demonstration](../ai-service/s8-expo-demo.md), use `node scripts/s8-demo.mjs --serve` in place of the separate API, AI, Reverb, worker and Web Ops commands. The launcher uses the dedicated inference environment and process-only switches. It never binds the AI service to the LAN.
 
 A feature is ready for real-API testing only when `docs/api/CONTRACT_NOTES_TRACK_B.md` marks it **Backend** and **Tested**, *and* the steps above are running on a host your device can reach. "Contract: yes" alone means Prism only.
 
