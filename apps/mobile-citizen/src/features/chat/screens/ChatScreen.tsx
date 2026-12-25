@@ -12,11 +12,11 @@
 // No design (needs review): the invalid-link, loading, not-found, load-error, empty, closed, older
 // page and "New messages" states, and the line under the composer.
 import { toFormErrors } from '@istigaba/mobile-auth';
-import { Button, FormMessage, Text, useTokens } from '@istigaba/ui';
+import { Button, FormMessage, KeyboardAvoider, Text, useTokens } from '@istigaba/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Screen } from '../../../components/Screen';
 import { useMessageText } from '../../../lib/messages';
@@ -88,10 +88,7 @@ function ChatThread({
     <>
       {report.data?.is_anonymous ? <AnonymityBanner /> : null}
       <SafeAreaView edges={['bottom']} className="flex-1 bg-background">
-        <KeyboardAvoidingView
-          className="flex-1"
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
+        <KeyboardAvoider>
           <MessageList
             messages={chat.messages}
             hasOlder={chat.hasOlder}
@@ -125,7 +122,7 @@ function ChatThread({
             coolingDown={sender.isCoolingDown}
             status={status}
           />
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </SafeAreaView>
     </>
   );

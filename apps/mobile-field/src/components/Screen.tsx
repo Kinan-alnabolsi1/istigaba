@@ -1,6 +1,7 @@
 // Scrollable screen container that keeps inputs above the keyboard (forms use 24 px padding).
+import { KeyboardAvoider } from '@istigaba/ui';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export function Screen({
@@ -15,17 +16,14 @@ export function Screen({
 }) {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={header ? ['bottom'] : ['top', 'bottom']}>
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoider>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerClassName={`grow gap-6 ${form ? 'p-6' : 'p-4'}`}
         >
           {children}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </SafeAreaView>
   );
 }
