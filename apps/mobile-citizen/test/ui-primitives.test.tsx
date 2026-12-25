@@ -22,6 +22,16 @@ describe('NFR-022 mobile form primitives', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it('NFR-022 S8 Button keeps its whole label on one line (Android dropped the last word)', async () => {
+    // Android can lay a wrap-content label out a pixel too narrow and move its last word to a hidden
+    // second line: "تأكيد وإرسال البلاغ" was drawn "تأكيد وإرسال" on the draft review.
+    await wrap(<Button label="تأكيد وإرسال البلاغ" onPress={jest.fn()} />);
+    const label = screen.getByText('تأكيد وإرسال البلاغ');
+    expect(label.props.numberOfLines).toBe(1);
+    // "Review the report before sending" is wider than the draft card's button: it shrinks, uncut.
+    expect(label.props.adjustsFontSizeToFit).toBe(true);
+  });
+
   it('NFR-022 TextField shows its error as text, not only as colour', async () => {
     await wrap(<TextField label="Email" value="" onChangeText={jest.fn()} error="Required" />);
 

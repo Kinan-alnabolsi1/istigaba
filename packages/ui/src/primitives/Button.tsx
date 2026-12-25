@@ -60,7 +60,15 @@ export function Button({
       {loading ? <ActivityIndicator color={color} /> : null}
       {!loading && Icon ? <Icon size={20} color={color} strokeWidth={2} /> : null}
       <View>
-        <Text variant="button-mobile" style={{ color }}>
+        {/* One line: Android could move the last word to a hidden second line. A label too long for
+            a narrow button shrinks instead of being cut. */}
+        <Text
+          variant="button-mobile"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          style={{ color }}
+        >
           {label}
         </Text>
       </View>

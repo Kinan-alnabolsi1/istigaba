@@ -11,6 +11,7 @@ export { TextField } from './primitives/TextField';
 export type { TextFieldProps } from './primitives/TextField';
 export { Avatar } from './primitives/Avatar';
 export { Badge } from './primitives/Badge';
+export { KeyboardAvoider } from './primitives/KeyboardAvoider';
 export { LiveIndicator } from './primitives/LiveIndicator';
 export type { LiveIndicatorStatus } from './primitives/LiveIndicator';
 export { Logo } from './primitives/Logo';
