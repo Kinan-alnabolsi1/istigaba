@@ -3266,6 +3266,14 @@ paths:
                 anonymous:
                   summary: Anonymous report detail
                   value: {"id": "0b9f2c4a-6d1e-4a77-8a52-2a3f9d6c1e10", "source": "manual", "report_type": {"id": 1, "category": "الطوارئ المدنية", "name": "حريق"}, "status": "received", "created_at": "2026-12-08T10:00:00Z", "is_anonymous": true, "description": "Smoke visible at the incident location.", "location": {"latitude": 33.5138, "longitude": 36.2765}, "severity": null, "timeline": [{"status": "received", "changed_at": "2026-12-08T10:00:00Z"}], "attachments": []}
+                chatAnonymous:
+                  value: {"id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","source":"manual","report_type":{"id":1,"category":"الطوارئ المدنية","name":"حريق"},"status":"received","created_at":"2026-12-08T10:00:00Z","is_anonymous":true,"description":"Smoke visible at the incident location.","location":{"latitude":33.5138,"longitude":36.2765},"severity":null,"timeline":[{"status":"received","changed_at":"2026-12-08T10:00:00Z"}],"attachments":[]}
+                closed:
+                  value: {"id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","source":"manual","report_type":{"id":1,"category":"الطوارئ المدنية","name":"حريق"},"status":"closed","created_at":"2026-12-08T10:00:00Z","is_anonymous":true,"description":"Smoke visible at the incident location.","location":{"latitude":33.5138,"longitude":36.2765},"severity":null,"timeline":[{"status":"received","changed_at":"2026-12-08T10:00:00Z"},{"status":"closed","changed_at":"2026-12-09T10:30:00Z"}],"attachments":[],"closed_at":"2026-12-09T10:30:00Z","close_reason":"Resolved"}
+                identified:
+                  value: {"id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","source":"manual","report_type":{"id":1,"category":"الطوارئ المدنية","name":"حريق"},"status":"received","created_at":"2026-12-08T10:00:00Z","is_anonymous":false,"description":"Smoke visible at the incident location.","location":{"latitude":33.5138,"longitude":36.2765},"severity":null,"timeline":[{"status":"received","changed_at":"2026-12-08T10:00:00Z"}],"attachments":[]}
+                sos:
+                  value: {"id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","source":"sos","report_type":{"id":13,"category":"طوارئ","name":"SOS"},"status":"received","created_at":"2026-12-08T10:00:00Z","is_anonymous":false,"description":null,"location":{"latitude":33.5138,"longitude":36.2765},"severity":"critical","timeline":[{"status":"received","changed_at":"2026-12-08T10:00:00Z"}],"attachments":[]}
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3346,6 +3354,8 @@ paths:
       operationId: listMyReportChatMessages
       summary: "[FR-025] Read the chat of one of my reports"
       description: |-
+        Ascending message id. Filter by report and id > after_id before counting meta.total and paging. Authenticated read limit applies.
+
         **Authorization**
         - Authentication required (Bearer JWT).
         - Allowed roles: Citizen.
@@ -3364,6 +3374,7 @@ paths:
         - chat_messages
         - reports
       x-mechanism: endpoint
+      x-rate-limited: true
       parameters:
         - $ref: "#/components/parameters/ReportIdPath"
         - name: after_id
@@ -3392,6 +3403,13 @@ paths:
                       $ref: "#/components/schemas/ChatMessageCitizen"
                   meta:
                     $ref: "#/components/schemas/PageMeta"
+              examples:
+                thread:
+                  value: {"data":[{"id":1,"report_id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","sender_role":"citizen","is_mine":true,"message":"الدخان قرب المدخل.","sent_at":"2026-12-08T10:01:00Z"},{"id":2,"report_id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","sender_role":"operations_room","is_mine":false,"message":"هل المدخل مفتوح؟","sent_at":"2026-12-09T10:02:00Z"}],"meta":{"page":1,"per_page":25,"total":2}}
+                empty:
+                  value: {"data":[],"meta":{"page":1,"per_page":25,"total":0}}
+                afterId:
+                  value: {"data":[{"id":2,"report_id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","sender_role":"operations_room","is_mine":false,"message":"هل المدخل مفتوح؟","sent_at":"2026-12-09T10:02:00Z"}],"meta":{"page":1,"per_page":25,"total":1}}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -3400,6 +3418,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
     post:
@@ -3408,6 +3428,7 @@ paths:
       operationId: sendMyReportChatMessage
       summary: "[FR-025] Send a chat message on one of my reports"
       description: |-
+        Trim both ends and require 1–4000 Unicode code points. Validation errors use errors.message. Limit 30 attempts per minute per sender and report. No idempotency key or automatic resend on uncertain delivery.
         Persists a `chat_messages` row and emits `chat.message.created`. Closed reports are read-only (409 `report_closed`, D-18). No notification row is persisted because the ERD has no chat notification type (D-22b).
 
         **Authorization**
@@ -3440,6 +3461,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatMessageCitizen"
+              examples:
+                sent:
+                  value: {"id":3,"report_id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","sender_role":"citizen","is_mine":true,"message":"رسالة تجريبية","sent_at":"2026-12-09T10:03:00Z"}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -3449,11 +3473,46 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
+          description: Laravel returns report_closed. Select reportClosed explicitly in Prism. The first example preserves the shared conflict fixture for existing clients.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                genericConflict:
+                  summary: Legacy Prism conflict fixture only
+                  value: {"code":"invalid_state_transition","message":"Report cannot move from 'received' to 'assigned'.","request_id":"req_01"}
+                reportClosed:
+                  value: {"code":"report_closed","message":"Report closed.","request_id":"req_chat"}
         "422":
-          $ref: "#/components/responses/ValidationFailed"
+          description: Invalid message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+              examples:
+                invalidMessage:
+                  value: {"code":"validation_failed","message":"Invalid message.","request_id":"req_chat","errors":{"message":["Enter a message."]}}
         "429":
-          $ref: "#/components/responses/TooManyRequests"
+          description: Too many requests.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying.
+              schema: {type: integer, minimum: 0}
+              examples:
+                immediate:
+                  summary: Existing Prism fixture without cooldown
+                  value: 0
+                limited:
+                  summary: Positive cooldown in seconds
+                  value: 15
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                limited:
+                  value: {"code":"rate_limited","message":"Too many requests.","request_id":"req_chat"}
         "500":
           $ref: "#/components/responses/InternalError"
   /operations/alerts:
@@ -4334,6 +4393,8 @@ paths:
       operationId: listReportChatMessages
       summary: "[FR-025] Read the chat of a report"
       description: |-
+        Ascending message id. Filter by report and id > after_id before counting meta.total and paging. Authenticated read limit applies.
+
         **Authorization**
         - Authentication required (Bearer JWT).
         - Allowed roles: Dispatcher.
@@ -4352,6 +4413,7 @@ paths:
         - chat_messages
         - reports
       x-mechanism: endpoint
+      x-rate-limited: true
       parameters:
         - $ref: "#/components/parameters/ReportIdPath"
         - name: after_id
@@ -4380,6 +4442,13 @@ paths:
                       $ref: "#/components/schemas/ChatMessageOperations"
                   meta:
                     $ref: "#/components/schemas/PageMeta"
+              examples:
+                thread:
+                  value: {"data":[{"id":1,"report_id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","sender":{"role":"citizen","display_name":"Anonymous Reporter"},"message":"الدخان قرب المدخل.","sent_at":"2026-12-08T10:01:00Z"},{"id":2,"report_id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","sender":{"role":"dispatcher","display_name":"Demo Dispatcher"},"message":"هل المدخل مفتوح؟","sent_at":"2026-12-09T10:02:00Z"}],"meta":{"page":1,"per_page":25,"total":2}}
+                empty:
+                  value: {"data":[],"meta":{"page":1,"per_page":25,"total":0}}
+                afterId:
+                  value: {"data":[{"id":2,"report_id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","sender":{"role":"dispatcher","display_name":"Demo Dispatcher"},"message":"هل المدخل مفتوح؟","sent_at":"2026-12-09T10:02:00Z"}],"meta":{"page":1,"per_page":25,"total":1}}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -4388,6 +4457,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
     post:
@@ -4396,6 +4467,7 @@ paths:
       operationId: sendOperatorChatMessage
       summary: "[FR-025] Send a chat message to the reporter"
       description: |-
+        Trim both ends and require 1–4000 Unicode code points. Validation errors use errors.message. Limit 30 attempts per minute per sender and report. No idempotency key or automatic resend on uncertain delivery.
         Persists the message and emits `chat.message.created` to the reporter's private channel. Closed reports are read-only (409).
 
         **Authorization**
@@ -4428,6 +4500,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatMessageOperations"
+              examples:
+                sent:
+                  value: {"id":3,"report_id":"7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5","sender":{"role":"dispatcher","display_name":"Demo Dispatcher"},"message":"رسالة تجريبية","sent_at":"2026-12-09T10:03:00Z"}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -4437,11 +4512,37 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
+          description: Report closed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                reportClosed:
+                  value: {"code":"report_closed","message":"Report closed.","request_id":"req_chat"}
         "422":
-          $ref: "#/components/responses/ValidationFailed"
+          description: Invalid message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+              examples:
+                invalidMessage:
+                  value: {"code":"validation_failed","message":"Invalid message.","request_id":"req_chat","errors":{"message":["Enter a message."]}}
         "429":
-          $ref: "#/components/responses/TooManyRequests"
+          description: Too many requests.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying.
+              schema: {type: integer, minimum: 0}
+              example: 15
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                limited:
+                  value: {"code":"rate_limited","message":"Too many requests.","request_id":"req_chat"}
         "500":
           $ref: "#/components/responses/InternalError"
   /operations/reports/{reportId}/close:

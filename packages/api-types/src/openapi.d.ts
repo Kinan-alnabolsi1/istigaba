@@ -1402,7 +1402,9 @@ export interface paths {
         };
         /**
          * [FR-025] Read the chat of one of my reports
-         * @description **Authorization**
+         * @description Ascending message id. Filter by report and id > after_id before counting meta.total and paging. Authenticated read limit applies.
+         *
+         *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: Citizen.
          *     - Ownership: Report must belong to the caller.
@@ -1415,7 +1417,8 @@ export interface paths {
         put?: never;
         /**
          * [FR-025] Send a chat message on one of my reports
-         * @description Persists a `chat_messages` row and emits `chat.message.created`. Closed reports are read-only (409 `report_closed`, D-18). No notification row is persisted because the ERD has no chat notification type (D-22b).
+         * @description Trim both ends and require 1–4000 Unicode code points. Validation errors use errors.message. Limit 30 attempts per minute per sender and report. No idempotency key or automatic resend on uncertain delivery.
+         *     Persists a `chat_messages` row and emits `chat.message.created`. Closed reports are read-only (409 `report_closed`, D-18). No notification row is persisted because the ERD has no chat notification type (D-22b).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1752,7 +1755,9 @@ export interface paths {
         };
         /**
          * [FR-025] Read the chat of a report
-         * @description **Authorization**
+         * @description Ascending message id. Filter by report and id > after_id before counting meta.total and paging. Authenticated read limit applies.
+         *
+         *     **Authorization**
          *     - Authentication required (Bearer JWT).
          *     - Allowed roles: Dispatcher.
          *     - Required permission codes (checked against `role_permissions`): `chat.use`.
@@ -1765,7 +1770,8 @@ export interface paths {
         put?: never;
         /**
          * [FR-025] Send a chat message to the reporter
-         * @description Persists the message and emits `chat.message.created` to the reporter's private channel. Closed reports are read-only (409).
+         * @description Trim both ends and require 1–4000 Unicode code points. Validation errors use errors.message. Limit 30 attempts per minute per sender and report. No idempotency key or automatic resend on uncertain delivery.
+         *     Persists the message and emits `chat.message.created` to the reporter's private channel. Closed reports are read-only (409).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -4947,6 +4953,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -4978,9 +4985,35 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationFailed"];
-            429: components["responses"]["TooManyRequests"];
+            /** @description Laravel returns report_closed. Select reportClosed explicitly in Prism. The first example preserves the shared conflict fixture for existing clients. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid message. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             500: components["responses"]["InternalError"];
         };
     };
@@ -5555,6 +5588,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -5586,9 +5620,38 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationFailed"];
-            429: components["responses"]["TooManyRequests"];
+            /** @description Report closed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid message. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    /**
+                     * @description Seconds to wait before retrying.
+                     * @example 15
+                     */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             500: components["responses"]["InternalError"];
         };
     };
