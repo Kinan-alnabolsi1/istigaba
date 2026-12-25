@@ -23,7 +23,7 @@ final class RedactionProcessor implements ProcessorInterface
     ];
 
     /** Keys masked only when they are exactly this word (too common as a fragment, e.g. `context`). */
-    private const SENSITIVE_EXACT = ['text'];
+    private const SENSITIVE_EXACT = ['text', 'message'];
 
     /** Bearer tokens and compact JWTs inside free text. */
     private const TEXT_PATTERNS = [

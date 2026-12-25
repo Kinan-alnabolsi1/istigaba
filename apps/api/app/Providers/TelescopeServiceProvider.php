@@ -13,6 +13,12 @@ final class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
 {
     public function register(): void
     {
+        // Exclude the whole request, including SQL bindings and nested message history.
+        config(['telescope.ignore_paths' => [
+            ...config('telescope.ignore_paths', []),
+            'api/v1/*/reports/*/chat-messages*',
+        ]]);
+
         Telescope::hideRequestHeaders([
             'authorization', 'cookie', 'x-csrf-token', 'x-xsrf-token', 'idempotency-key', 'x-internal-key',
         ]);

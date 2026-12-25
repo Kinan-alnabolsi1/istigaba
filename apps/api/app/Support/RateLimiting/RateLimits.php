@@ -28,6 +28,8 @@ final class RateLimits
             Limit::perDay(self::limit('manual_report.per_day'))->by('day:'.self::userOrIp($r)),
         ]);
         RateLimiter::for('identity-reveal', fn (Request $r) => Limit::perHour(self::limit('identity_reveal.per_hour'))->by(self::userOrIp($r)));
+        RateLimiter::for('chat-send', fn (Request $r) => Limit::perMinute(self::limit('chat_send.per_minute'))
+            ->by(self::userOrIp($r).':'.strtolower((string) $r->route('reportId'))));
         RateLimiter::for('field-action', fn (Request $r) => Limit::perHour(self::limit('field_action.per_hour'))->by(self::userOrIp($r)));
         RateLimiter::for('authenticated', fn (Request $r) => Limit::perMinute(self::limit('authenticated.per_minute'))->by(self::userOrIp($r)));
         RateLimiter::for('unauthenticated', fn (Request $r) => Limit::perMinute(self::limit('unauthenticated.per_minute'))->by(self::ip($r)));

@@ -38,6 +38,9 @@ return [
     // FR-033 submitFieldAction (S7-G7), per representative.
     'field_action' => ['per_hour' => (int) env('RATE_FIELD_ACTION_PER_HOUR', 30)],
 
+    // FR-025 attempts per sender and report, shared by both send routes.
+    'chat_send' => ['per_minute' => (int) env('RATE_CHAT_SEND_PER_MINUTE', 30)],
+
     'authenticated' => ['per_minute' => (int) env('RATE_AUTHENTICATED_PER_MINUTE', 120)],
 
     'unauthenticated' => ['per_minute' => (int) env('RATE_UNAUTHENTICATED_PER_MINUTE', 60)],
