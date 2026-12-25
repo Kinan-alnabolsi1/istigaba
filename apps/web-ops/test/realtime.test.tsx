@@ -30,6 +30,14 @@ vi.mock('laravel-echo', () => ({
       const map = new Map<string, (payload: unknown) => void>();
       echoState.listeners.set(name, map);
       const channel = {
+        subscribed: (cb: () => void) => {
+          map.set('subscribed', cb);
+          return channel;
+        },
+        error: (cb: () => void) => {
+          map.set('error', cb);
+          return channel;
+        },
         listen: (event: string, cb: (payload: unknown) => void) => {
           map.set(event, cb);
           return channel;
@@ -110,6 +118,40 @@ describe('NFR-002 NFR-004 FR-011 live subscriptions', () => {
     useOperationsRealtimeRef.current = mod.useOperationsRealtime;
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it('FR-025 uses the same connection, catches up on subscribe, ignores other reports and leaves', async () => {
+    const { useChatRealtime } = await import('../src/features/realtime');
+    const refresh = vi.fn();
+    function Thread({ id }: { id: string }) {
+      useOperationsRealtimeRef.current!('u-1');
+      useChatRealtime(id, refresh);
+      return null;
+    }
+    const view = render(<Thread id="r1" />, { wrapper: wrapper(new QueryClient()) });
+    const first = echoState.listeners.get('report-chat.r1')!;
+    expect(first).toBeDefined();
+    act(() => first.get('subscribed')!({}));
+    const fire = first.get('.chat.message.created')!;
+    const event = {
+      event: 'chat.message.created',
+      event_id: 'e1',
+      data: { report_id: 'r1', id: 41 },
+    };
+    act(() => {
+      fire({ ...event, data: { report_id: 'other', id: 3 } });
+      fire(event);
+      fire(event);
+    });
+    expect(refresh).toHaveBeenCalledTimes(2);
+    act(() => first.get('subscribed')!({}));
+    expect(refresh).toHaveBeenCalledTimes(3);
+    view.rerender(<Thread id="r2" />);
+    expect(echoState.left).toContain('report-chat.r1');
+    expect(echoState.disconnected).toBe(0);
+    view.unmount();
+    expect(echoState.left).toContain('report-chat.r2');
+    expect(echoState.disconnected).toBe(1);
+  });
 
   it('NFR-002 subscribes to operations and the own user channel and refreshes queries on events', async () => {
     const client = new QueryClient();

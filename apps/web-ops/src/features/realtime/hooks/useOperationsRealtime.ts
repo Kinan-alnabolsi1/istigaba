@@ -1,10 +1,14 @@
 // Live updates (S6-D1, NFR-002, NFR-004): `private-operations` for report changes and the dispatcher's own
 // `private-user.{id}` for notifications, through laravel-echo. Events only invalidate TanStack Query caches;
 // REST stays the source of truth, so a missed event is repaired by the refetch after reconnecting.
-import { REALTIME_CHANNELS, REALTIME_EVENTS } from '@istigaba/api-client';
+import {
+  type ChatMessageCreatedEvent,
+  REALTIME_CHANNELS,
+  REALTIME_EVENTS,
+} from '@istigaba/api-client';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
-import { startRealtime } from '../../../lib/realtime';
+import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
+import { startRealtime, type RealtimeEcho } from '../../../lib/realtime';
 import { useRealtimeStore } from '../../../stores/realtime.store';
 import { NOTIFICATIONS_KEY } from '../../notifications';
 
@@ -15,6 +19,55 @@ export const LIVE_REPORT_KEYS = [
   ['operations', 'dispatch'],
   ['field-units'],
 ] as const;
+
+// Share the session connection even if the detail panel mounts before its parent effect.
+let active: RealtimeEcho | null = null;
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+function publish(echo: RealtimeEcho | null) {
+  active = echo;
+  listeners.forEach((listener) => listener());
+}
+export function useChatRealtime(reportId: string | null, refresh: () => void) {
+  const echo = useSyncExternalStore(subscribe, () => active);
+  const catchUp = useEffectEvent(refresh);
+  useEffect(() => {
+    if (!echo || !reportId) return;
+    const channel = REALTIME_CHANNELS.reportChat(reportId);
+    const seen = new Set<string>();
+    let live = true;
+    echo
+      .private(channel)
+      .listen(`.${REALTIME_EVENTS.chatMessageCreated}`, (event: ChatMessageCreatedEvent) => {
+        if (
+          !live ||
+          event?.data?.report_id !== reportId ||
+          event.event !== REALTIME_EVENTS.chatMessageCreated ||
+          !event.event_id ||
+          seen.has(event.event_id)
+        )
+          return;
+        if (seen.size >= 256) seen.clear();
+        seen.add(event.event_id);
+        catchUp();
+      })
+      .subscribed(() => {
+        if (live) catchUp();
+      })
+      .error(() => {
+        if (live) catchUp();
+      });
+    return () => {
+      live = false;
+      echo.leave(channel);
+    };
+  }, [echo, reportId]);
+}
 
 export function useOperationsRealtime(userId: string | undefined): void {
   const queryClient = useQueryClient();
@@ -27,6 +80,7 @@ export function useOperationsRealtime(userId: string | undefined): void {
       return;
     }
     const { echo } = realtime;
+    publish(echo);
     const touch = () => useRealtimeStore.getState().touch();
     const refreshReports = () => {
       touch();
@@ -59,6 +113,7 @@ export function useOperationsRealtime(userId: string | undefined): void {
     });
 
     return () => {
+      publish(null);
       offStatus();
       echo.leave(REALTIME_CHANNELS.operations);
       echo.leave(REALTIME_CHANNELS.user(userId));

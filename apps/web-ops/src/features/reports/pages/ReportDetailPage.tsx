@@ -1,6 +1,6 @@
 // Report details (design p04 identified, p05 anonymous; FR-009, FR-023). Opening it is a safe GET: no
 // review starts and nothing is written. S6 adds the header actions (start review, edit, close), S7 assign /
-// reassign and the assignment card; chat arrives with S9.
+// reassign and the assignment card; S9 adds report chat.
 import { isApiError } from '@istigaba/api-client';
 import { Alert, Card, CardHeader, CardTitle } from '@istigaba/web-ui';
 import { ArrowLeft, ArrowRight, EyeOff, User } from 'lucide-react';
@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { MapPreview } from '../../../components/map';
+import { ReportChatCard } from '../../chat';
 import { AssignmentCard } from '../../dispatch';
 import { type ReportDetail, useOperationsReport, useSuggestedAuthority } from '../api/reports.api';
 import { AttachmentList } from '../components/AttachmentList';
@@ -119,6 +120,11 @@ export function ReportDetailPage() {
               ) : null}
             </div>
           </Card>
+          <ReportChatCard
+            reportId={r.id}
+            anonymous={r.reporter.is_anonymous}
+            closed={r.status === 'closed'}
+          />
         </div>
         <div className="flex flex-col gap-4">
           <Card>

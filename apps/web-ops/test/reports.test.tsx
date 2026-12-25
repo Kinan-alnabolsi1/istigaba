@@ -138,6 +138,18 @@ describe('FR-023 report details', () => {
     };
   }
 
+  it('FR-025 loads chat only for dispatchers with chat.use and keeps closed history readable', async () => {
+    signedInAt(`/reports/${ID_A}`, ['report.view', 'chat.use']);
+    mock.onGet(`/operations/reports/${ID_A}`).reply(200, detail({ status: 'closed' }));
+    mock
+      .onGet(`/operations/reports/${ID_A}/chat-messages`)
+      .reply(200, { data: [], meta: { page: 1, per_page: 100, total: 0 } });
+    render(<App />);
+    expect(await screen.findByText(ar.web.ops.chat.empty)).toBeInTheDocument();
+    expect(screen.getByText(ar.errors.report_closed)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
   it('FR-023 shows an identified reporter with phone, description and timeline', async () => {
     signedInAt(`/reports/${ID_A}`);
     mock.onGet(`/operations/reports/${ID_A}`).reply(200, detail({}));
@@ -148,6 +160,7 @@ describe('FR-023 report details', () => {
     expect(screen.getByText(ar.web.ops.detail.noLocation)).toBeInTheDocument();
     expect(mock.history.post.filter((r) => r.url !== '/auth/refresh')).toHaveLength(0);
     expect(mock.history.patch).toHaveLength(0);
+    expect(mock.history.get.some((r) => r.url?.includes('chat-messages'))).toBe(false);
   });
 
   it('FR-009 H1 renders no identity for an anonymous report even if a field slips in', async () => {
