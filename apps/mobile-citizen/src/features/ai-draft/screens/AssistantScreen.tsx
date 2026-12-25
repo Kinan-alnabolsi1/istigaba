@@ -11,13 +11,16 @@
 // - 422 `input_too_long` (Contract Notes §S8): its message and the same manual link sit directly
 //   below the composer, which keeps the full text (never cut).
 // - P3 (Q2): the voice screen returns here with `draftId`; the transcript becomes the user bubble.
-// One draft per visit (Q11): after a draft exists the composer is disabled. Nothing here confirms a
+// One draft per visit (Q11): after a draft exists the composer is disabled. The visit ends when the
+// draft is confirmed, cancelled or gone (404): this screen stays mounted under the review and the
+// report, so it then starts afresh instead of offering the finished draft (S8-04). Nothing here confirms a
 // draft or creates a report: the card only opens the review (FR-017, H5).
-import { Button, FormMessage, Text } from '@istigaba/ui';
+import { toApiError } from '@istigaba/api-client';
+import { Button, FormMessage, KeyboardAvoider, Text } from '@istigaba/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader } from '../../../components/BackHeader';
 import { useMessageText } from '../../../lib/messages';
@@ -36,6 +39,7 @@ import {
 import { useAiDraft } from '../hooks/useAiDraft';
 import { useCreateTextDraft } from '../hooks/useCreateTextDraft';
 import { sendableDescription } from '../schemas/assistant.schema';
+import { isEditable } from '../schemas/review.schema';
 
 /** The message the citizen sent in this visit, kept until the draft or an error replaces it. */
 interface SentMessage {
@@ -77,6 +81,8 @@ export function AssistantScreen() {
   const [sent, setSent] = useState<SentMessage | null>(null);
   const [failure, setFailure] = useState<AiDraftFailure | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
+  /** The voice draft of the route once it is finished: the route param itself does not change. */
+  const [closedRouteId, setClosedRouteId] = useState<string | null>(null);
   const create = useCreateTextDraft();
   const inFlight = useRef(false);
   /** The hand-off to the manual form happens once per visit (P5). */
@@ -89,9 +95,21 @@ export function AssistantScreen() {
     };
   }, []);
 
-  const draftId = createdId ?? routeDraftId;
+  const draftId = createdId ?? (routeDraftId === closedRouteId ? null : routeDraftId);
   const draftQuery = useAiDraft(draftId);
-  const draft = draftQuery.data ?? null;
+  const loaded = draftQuery.data ?? null;
+  const gone = draftQuery.isError && toApiError(draftQuery.error).status === 404;
+  /** Confirmed, cancelled or gone: nothing of this draft may be offered again (S8-04). */
+  const finished = gone || (loaded !== null && !isEditable(loaded));
+  const draft = finished ? null : loaded;
+  useEffect(() => {
+    if (!finished) return;
+    setCreatedId(null);
+    setClosedRouteId(routeDraftId);
+    setSent(null);
+    // A draft that could never be shown still says why; one the citizen already saw does not.
+    if (gone && loaded === null) setFailure(describeAiDraftError(draftQuery.error, 'input_text'));
+  }, [finished, gone, loaded, draftQuery.error, routeDraftId]);
   const pending = create.isPending || (draftId !== null && draftQuery.isPending);
   const hasDraft = draftId !== null;
   const canSend = !pending && !hasDraft && sendableDescription(value) !== null;
@@ -144,10 +162,7 @@ export function AssistantScreen() {
         subtitle={t('mobile:aiDraft.assistant.subtitle')}
         onBack={() => router.back()}
       />
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoider>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="grow justify-end gap-3 p-4"
@@ -200,7 +215,7 @@ export function AssistantScreen() {
             </View>
           ) : null}
         </SafeAreaView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </View>
   );
 }

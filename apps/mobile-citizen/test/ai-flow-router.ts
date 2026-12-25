@@ -1,7 +1,7 @@
 // S8 P5 full-flow router stand-in (no screen imports, so the expo-router mock can require it):
 // an in-memory stack. push/replace/back/dismissTo change it; `useLocalSearchParams` reads the top
 // route's params. Use with: jest.mock('expo-router', () => require('./ai-flow-router').routerMock);
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 
 export interface Route {
   pathname: string;
@@ -14,6 +14,19 @@ export interface NavCall {
 }
 
 let stack: Route[] = [];
+/** Identity of a mounted stack screen: kept when `dismissTo` returns to it with new params. */
+const screenIds = new WeakMap<Route, number>();
+let nextScreenId = 0;
+export function screenId(route: Route): number {
+  let id = screenIds.get(route);
+  if (id === undefined) {
+    id = nextScreenId++;
+    screenIds.set(route, id);
+  }
+  return id;
+}
+/** The route of the screen that reads its params (StackScreens); without it the top route is used. */
+export const RouteContext = createContext<Route | null>(null);
 let version = 0;
 const listeners = new Set<() => void>();
 export const navCalls: NavCall[] = [];
@@ -47,6 +60,8 @@ export const router = {
     stack.forEach((r, i) => {
       if (r.pathname === route.pathname) index = i;
     });
+    const existing = stack[index];
+    if (existing) screenIds.set(route, screenId(existing));
     set(index >= 0 ? [...stack.slice(0, index), route] : [route], { action: 'dismissTo', route });
   },
   canGoBack: () => stack.length > 1,
@@ -73,7 +88,18 @@ export function useTop(): { route: Route | undefined; version: number } {
   return { route: stack[stack.length - 1], version: v };
 }
 
+/** Every route of the stack, bottom first. */
+export function useStack(): Route[] {
+  useSyncExternalStore(subscribe, () => version);
+  return stack;
+}
+
+function useParams(): Record<string, string> {
+  const own = useContext(RouteContext);
+  return (own ?? stack[stack.length - 1])?.params ?? {};
+}
+
 export const routerMock = {
   useRouter: () => router,
-  useLocalSearchParams: () => stack[stack.length - 1]?.params ?? {},
+  useLocalSearchParams: useParams,
 };

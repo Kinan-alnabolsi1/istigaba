@@ -89,11 +89,58 @@ describe('NFR-020 FR-013 text: 503 ai_component_unavailable → manual form with
     expect(reportCreates()).toHaveLength(0);
   });
 
+  it('NFR-020 S8-01 J7 the composer box keeps owning the text field while sending and at the hand-off', async () => {
+    // Android (Fabric): a bordered box owns its text field only while it forms a stacking context.
+    // `opacity-60` made it one just while sending, so the 503 moved the native field to another
+    // parent in the same moment the stack removed the screen: "The specified child already has a
+    // parent". `collapsable={false}` keeps the box a stacking context in every state.
+    let fail: (error: unknown) => void = () => {};
+    jest.spyOn(aiDraftsApi, 'createFromText').mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    await renderApp(<AssistantScreen />);
+    const box = () => screen.getByTestId('ai-composer-box').props;
+    expect(box().collapsable).toBe(false);
+    await sendText();
+    expect(screen.getByPlaceholderText(ai.assistant.placeholder).props.editable).toBe(false);
+    expect(box().collapsable).toBe(false);
+
+    await act(async () => fail(apiError(503, 'ai_component_unavailable')));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledTimes(1));
+    expect(screen.getByPlaceholderText(ai.assistant.placeholder).props.editable).toBe(true);
+    expect(box().collapsable).toBe(false);
+  });
+
+  it('NFR-020 FR-013 S8-01 rapid taps on Send make one request and one hand-over, never a report', async () => {
+    const create = jest
+      .spyOn(aiDraftsApi, 'createFromText')
+      .mockRejectedValue(apiError(503, 'ai_component_unavailable'));
+    await renderApp(<AssistantScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText(ai.assistant.placeholder), TEXT);
+    const send = screen.getByRole('button', { name: ai.assistant.send });
+    await act(async () => {
+      void fireEvent.press(send);
+      void fireEvent.press(send);
+      void fireEvent.press(send);
+    });
+
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledTimes(1));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(reportCreates()).toHaveLength(0);
+  });
+
   it.each([
     ['503 with another code', apiError(503, 'internal_error')],
     ['500', apiError(500, 'internal_error')],
     ['network error', apiError(0, 'network_error')],
     ['422', apiError(422, 'validation_failed')],
+    ['400', apiError(400, 'malformed_request')],
+    ['401 (session ended)', apiError(401, 'unauthenticated')],
+    ['403', apiError(403, 'forbidden')],
+    ['413', apiError(413, 'payload_too_large')],
   ])('NFR-020 a %s does not fall back: the assistant stays with the text', async (_name, error) => {
     jest.spyOn(aiDraftsApi, 'createFromText').mockRejectedValue(error);
     await renderApp(<AssistantScreen />);

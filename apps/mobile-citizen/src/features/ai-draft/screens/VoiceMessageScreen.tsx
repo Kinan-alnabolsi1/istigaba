@@ -96,6 +96,12 @@ export function VoiceMessageScreen() {
   const { step } = flow;
   const sendingRef = useRef(false);
   sendingRef.current = flow.isSending;
+  useEffect(
+    () => () => {
+      sendingRef.current = false;
+    },
+    [],
+  );
 
   /** Q15: during the upload Back asks first; confirming aborts (the file is deleted after it settles). */
   const goBack = useCallback(() => {
@@ -109,6 +115,9 @@ export function VoiceMessageScreen() {
         text: t('mobile:aiDraft.voice.leaveConfirm'),
         style: 'destructive',
         onPress: () => {
+          // The upload ended while the dialog was open: the app has already moved on (the draft, the
+          // manual form or an error), so Back would leave the wrong screen.
+          if (!sendingRef.current) return;
           flow.abandon();
           router.back();
         },

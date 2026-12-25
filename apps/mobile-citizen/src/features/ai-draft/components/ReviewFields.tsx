@@ -393,6 +393,7 @@ export function DiscardButton({
       <Text
         variant="button-mobile"
         weight={700}
+        numberOfLines={1}
         style={{ color: tokens[disabled ? 'text-disabled' : 'danger-text'] }}
       >
         {label}

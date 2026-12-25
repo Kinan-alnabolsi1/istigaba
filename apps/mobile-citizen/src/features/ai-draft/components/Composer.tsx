@@ -38,7 +38,13 @@ export function Composer({
       >
         <Mic size={22} color={tokens['callout-info-fg']} strokeWidth={2} />
       </Pressable>
+      {/* `collapsable={false}`: the box must own the text field in every state. Without it only
+          `opacity-60` made it a stacking context, so enabling the field again moved the native input
+          to another parent; when that met the 503 hand-off (the stack removing this screen) Android
+          threw "The specified child already has a parent" (S8-01). */}
       <View
+        testID="ai-composer-box"
+        collapsable={false}
         className={`min-h-12 flex-1 justify-center rounded-3xl border border-input bg-card px-4 ${editable ? '' : 'opacity-60'}`}
       >
         <TextInput
