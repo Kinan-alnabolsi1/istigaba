@@ -61,7 +61,7 @@ Roles: `Citizen`, `Dispatcher`, `Field Unit Representative`, `System Administrat
 | FR-018 | Backend behaviour | No endpoint: audio is deleted after transcription and the AI component never receives user identity. Fulfilled inside the audio-draft operation; verified by tests, not by an API call. |
 | FR-019 | Endpoint + WebSocket | Initial data through `getOperationsMapReports`; live updates via `report.created` / `report.status_changed` events. |
 | FR-022 | Query parameter | Fulfilled by `sort=priority` on `listOperationsReports`; `priority_score` is advisory. |
-| FR-025 | Endpoints + WebSocket | Four REST operations (citizen and dispatcher variants) plus `chat.message.created`. |
+| FR-025 | Endpoints + WebSocket | Four REST operations with separate citizen and dispatcher projections. `chat.message.created` carries IDs only on the private report channel. [S9 implementation and evidence](../plans/S9.md#7-handoff-and-owner-record). |
 | FR-027 | Endpoint + background job + WebSocket | Creation endpoint; recipient fan-out is a background job; delivery via `geographic_alert.received`. |
 | FR-032 | Endpoints (explicit transitions) | Three explicit transition operations. No generic status-update endpoint exists. |
 | FR-038 | Backend logic + notification endpoints | No endpoint of its own: notifications are generated inside `assignReport`, `reassignReport`, mission transitions and `closeReport`, and read via `/me/notifications`. |

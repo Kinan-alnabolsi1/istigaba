@@ -8,7 +8,11 @@ file after every pull (see `docs/engineering/TRACK_SYNC.md`).
 `openapi.yaml` stays the contract. This file only says what is **implemented** and what mobile has to know.
 If the two disagree, the contract wins. Report the gap to Track A and do not code around it.
 
-## Track B — open actions, in order (S8 refreshed 2026-12-21)
+## Current Track B actions
+
+Read [S9](#s9--contract-notes-for-track-b) after pulling. Run `/sync-track-a` for shared changes, then finish P4-RT and the real two-client checks in [S9-mobile](../plans/S9-mobile.md). The earlier S8 field mapping is already on main. Keep joint S8 acceptance separate.
+
+## Earlier S8 checklist (2026-12-21)
 
 One list for everything Track B still has to do or check. Details are in the section named on each line.
 
@@ -119,7 +123,7 @@ The contract types `Error.code` as a free string, so `packages/api-client/src/er
 | `sos_type_not_allowed` | 422 | openapi | no (S3) |
 | `report_type_required` | 422 | openapi | yes (S8 A6), confirm only |
 | `input_too_long` | 422 | openapi (S8 A1) | yes (S8 A5), text create only |
-| `report_closed` | 409 | openapi | no (S9) |
+| `report_closed` | 409 | openapi | yes (S9), chat sends |
 | `report_not_anonymous` | 409 | openapi | no (S4) |
 | `protected_report_type` | 409 | openapi | yes (S2 B-1) |
 | `active_assignment_exists` | 409 | openapi, STATE_TRANSITIONS | no (S7) |
@@ -698,3 +702,22 @@ Track A inspected the existing citizen flow read-only. Keep the existing text, v
 5. **Verify.** Cover these changes with the citizen tests and Prism examples, then check the real Laravel flow on device with Track A. Verify recording cleanup, corrected descriptions, optional location, anonymity, one report on confirm and the matching private queue update. Capture the review notice before Confirm and verify both languages. Verify the assigned field unit receives the reviewed description through the existing report view. Do not display original input, confidence, model versions or anonymous identity on staff surfaces.
 
 The demo uses Track A's Windows host with the Android emulator on that host. A separate development clone needs its own eligible local bundles for inference. No model, SYRA media, data file or secret moves through Git or the mobile client.
+
+## S9 — Contract Notes for Track B
+
+**2026-12-25 · FR-025, FR-009, FR-010, FR-028, NFR-004/007/011/013/022.** See [S9 decisions and evidence](../plans/S9.md) and [realtime §3.8](REALTIME_EVENTS.md#38-chatmessagecreated). Existing chat table and permissions. No migration, dependency, AI runtime or new mobile translation required by this revision. Local API reachability depends on your environment.
+
+| Operation | Access | Contract | Backend | Tested |
+|---|---|---|---|---|
+| `listMyReportChatMessages` | Active Citizen, own report | Yes | Yes | Yes |
+| `sendMyReportChatMessage` | Same, open only | Yes | Yes | Yes |
+| `listReportChatMessages` | Active Dispatcher + `chat.use` | Yes | Yes | Yes |
+| `sendOperatorChatMessage` | Same, open only | Yes | Yes | Yes |
+
+- **G1, G4.** GET and POST `/me/reports/{reportId}/chat-messages` for citizen. Web Ops uses `/operations/reports/{reportId}/chat-messages`. History is readable after closure. GET sorts by ascending message ID, applies strict `id > after_id` before total and pagination. Page starts at 1, size defaults to 25, max 100. Gaps are normal. To catch up, read page 1 with the last successful forward GET cursor, advance and repeat until drained. Merge by ID. Older pages, event IDs and sent items never advance that cursor. Test GET 40 → missed 41 → own POST 42 → GET after 40 yields 41 and 42 once each. Queue a trailing read for hints received mid-fetch.
+- **G2, G3, G8.** With `pnpm mock:api`, use UUID `7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5`. GET examples `thread`, `empty`, `afterId`. POST examples `sent` (201), `reportClosed` (409), `invalidMessage` (422), `limited` (429). Use **`Prefer: code=409, example=reportClosed`**. Code alone on citizen POST keeps the historic generic Prism fixture. Laravel returns `report_closed`. Stop composing and refresh report + thread. For `getMyReport` choose `chatAnonymous`, `closed`, `identified` or `sos`. Default anonymous fixture unchanged. Static responses do not persist.
+- **G5.** POST JSON `{ "message": "…" }` only. Trim outer whitespace, keep inner spacing, 1–4000 Unicode code points, no NUL. 422 errors use `message`. Sends default to 30 attempts/minute per user/report, reads share the authenticated 120/minute budget. Respect 429 `Retry-After`. Prism 5.16 takes the first header example even with named bodies. Citizen keeps 0 by default and documents a 15-second example. Operations returns 15. Test a positive delay with a controlled client response or the real limiter.
+- **G6.** Reuse the signed-in foreground connection. Authorize `private-report-chat.{reportId}` at API-origin `POST /broadcasting/auth` with the existing JWT flow. For Echo use `private(REALTIME_CHANNELS.reportChat(reportId))` and listen to `.` + `REALTIME_EVENTS.chatMessageCreated` from `@istigaba/api-client`. `ChatMessageCreatedEvent.data` has only `id` and `report_id`. Check report and event IDs. Read REST on hint, subscription success, reconnect and foreground. Refresh closure separately via the existing status event. Leave on blur, report change, logout and access loss. Keep caches session-scoped and clear them on logout or denial. No polling or chat notifications. Active sockets may receive ID hints until disconnected (S6-D8).
+- **G7.** No idempotency key. On timeout, transport failure or 5xx keep the draft and reconcile by GET before any user-directed resend. Never automatically resend or collapse identical texts. Display only the citizen projection (`is_mine`, `sender_role`). No personal operator details, raw chat logs or persisted drafts. Warn about voluntary identity disclosure.
+
+**Evidence and remaining work.** Run `php vendor/bin/pest --group=FR-025` from `apps/api` against the isolated test database. See ChatHistoryTest, SendChatMessageTest, ChatPrivacyTest, ChatEventsTest, ChatSerializationTest and ChatExamplesTest. From root run `pnpm --filter web-ops test`. With Prism running, set process-only `PRISM_URL=http://127.0.0.1:4010` and run `pnpm --filter mobile-citizen exec jest 'chat(-flow)?\.prism' --maxWorkers=2`. Both existing suites passed. Add named fixture assertions in B. For real acceptance run local Laravel, PostgreSQL, Reverb, a worker on `broadcasts` and Web Ops. Developer selects the real mobile target outside sync. Follow S9-mobile §11 with fictional reports. A verified real REST ↔ Web Ops and socket recovery. B mobile P4-RT and joint device sign-off remain open. No field or admin chat.
