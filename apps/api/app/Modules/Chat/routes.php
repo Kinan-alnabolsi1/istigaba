@@ -1,4 +1,11 @@
 <?php
 
-// Chat module routes (none yet). Loaded under /api/v1 with the api middleware group by ChatServiceProvider.
-// Group by audience scope: /me, /operations, /field, /admin (CLAUDE.md §3.5).
+use App\Modules\Chat\Http\Controllers\ChatController;
+use Illuminate\Support\Facades\Route;
+
+foreach (['me' => ['auth:api', 'role:Citizen'], 'operations' => ['auth:api', 'role:Dispatcher', 'permission:chat.use']] as $audience => $middleware) {
+    Route::middleware($middleware)->name("chat.$audience.")->prefix($audience)->group(function (): void {
+        Route::get('reports/{reportId}/chat-messages', [ChatController::class, 'index'])->middleware('throttle:authenticated')->name('index');
+        Route::post('reports/{reportId}/chat-messages', [ChatController::class, 'store'])->middleware('throttle:chat-send')->name('store');
+    });
+}

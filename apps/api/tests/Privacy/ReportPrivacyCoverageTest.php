@@ -39,6 +39,8 @@ const REPORT_PRIVACY_CASES = [
     'markMissionCompleted' => 'FieldPrivacyTest P13',
     // S8: the AI draft confirmation creates the report (P14: author-only response, operations projection, WebSocket).
     'confirmAiDraft' => 'AiDraftPrivacyTest P14',
+    'listMyReportChatMessages' => 'ChatPrivacyTest FR-025 (author only)',
+    'listReportChatMessages' => 'ChatPrivacyTest NFR-013 (anonymous and identified projections)',
     // Admin: the only identity path, and the audit trail that records it.
     'revealAnonymousReporterIdentity' => 'RevealReporterIdentityTest and RevealAndReportPrivacyTest P4–P7',
 ];
