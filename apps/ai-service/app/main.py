@@ -12,6 +12,7 @@ from app.api.routes import extract, health, transcribe
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.request_id import RequestIdMiddleware
+from app.services.draft_location import DraftExtractor
 from app.services.incident_onnx import load_extractor
 from app.services.whisper import load_transcriber
 
@@ -22,7 +23,7 @@ VERSION = "0.1.0"
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.transcriber = load_transcriber(get_settings())
-    application.state.extractor = load_extractor(get_settings())
+    application.state.extractor = DraftExtractor(load_extractor(get_settings()))
     try:
         yield
     finally:
