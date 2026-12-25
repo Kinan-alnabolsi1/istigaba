@@ -14,6 +14,65 @@ from app.services import whisper
 from tests.conftest import TEST_KEY
 
 
+@pytest.mark.parametrize("mode", ["off", "on", "filter_error"])
+def test_fr014_fr018_local_filter_keeps_raw_words_and_removes_audio(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    _model(tmp_path)
+    settings = Settings(
+        stt_enabled=True,
+        models_dir=tmp_path,
+        internal_key=TEST_KEY,
+        audio_tmp_dir=tmp_path / "audio",
+    )
+    samples = object()
+
+    def prepare(path: Path) -> object:
+        assert path.read_bytes() == b"fixture"
+        if mode == "filter_error":
+            raise ValueError("private data")
+        return samples
+
+    class Engine:
+        def transcribe(self, audio: object, **options: object) -> tuple[object, object]:
+            assert options["vad_filter"] is True
+            assert options["language"] == "ar"
+            assert options["beam_size"] == 5
+            assert options["condition_on_previous_text"] is False
+            if mode == "off":
+                assert isinstance(audio, str)
+            else:
+                assert audio is samples
+            return iter([SimpleNamespace(text=" ما في مصابين بالحي ")]), SimpleNamespace(duration=2)
+
+    if mode == "off":
+        monkeypatch.delenv("AI_LOCAL_DENOISE", raising=False)
+    else:
+        monkeypatch.setenv("AI_LOCAL_DENOISE", "1")
+    monkeypatch.setattr(whisper, "_open_model", lambda *_: Engine())
+    monkeypatch.setattr(whisper, "prepare_audio", prepare)
+    monkeypatch.setattr("app.main.get_settings", lambda: settings)
+    app = create_app(default_routers())
+    app.dependency_overrides[get_settings] = lambda: settings
+    with TestClient(app) as client:
+        response = client.post(
+            "/transcribe",
+            files={"audio": ("sample.wav", b"fixture")},
+            headers={"X-Internal-Key": TEST_KEY},
+        )
+    assert not list((tmp_path / "audio").iterdir())
+    if mode == "filter_error":
+        assert response.status_code == 503
+        assert response.json()["code"] == "inference_failed"
+        assert "private data" not in response.text
+    else:
+        assert response.status_code == 200
+        assert response.json()["text"] == " ما في مصابين بالحي "
+        assert response.json()["stt_model_version"] == whisper.MODEL + (
+            "+nr1" if mode == "on" else ""
+        )
+
+
 def _model(root: Path) -> Path:
     model = root / "stt" / "faster-whisper-large-v3@edaa852ec7e1"
     model.mkdir(parents=True)
@@ -45,6 +104,7 @@ def _model(root: Path) -> Path:
 def test_fr013_fr014_nfr014_startup_gate_checksum_and_raw_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
+    monkeypatch.delenv("AI_LOCAL_DENOISE", raising=False)
     model = _model(tmp_path)
     settings = Settings(
         stt_enabled=mode != "disabled",

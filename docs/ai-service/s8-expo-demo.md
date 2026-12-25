@@ -2,6 +2,18 @@
 
 **Windows, Android development build, local services only.** Use fictional incidents. The demonstration writes to the local development database. Never use production credentials, actual incidents, restricted data, SYRA recordings or personal details. No environment file changes are needed.
 
+## Optional audio check
+
+For S8-14 compare one change at a time. Keep the server filter off when comparing mobile microphone settings. The baseline command below needs no extra variables. For the separate server trial, stop the previous launcher and run this command from the root in Git Bash.
+
+```bash
+AI_LOCAL_DENOISE=1 node scripts/s8-demo.mjs --serve
+```
+
+This process-only switch enables an experimental filter on decoded, mono 16 kHz samples in memory. It attenuates steady energy and low-frequency rumble without trimming the recording. Clips shorter than one second bypass filtering. The trial path adds `+nr1` to the STT version for provenance. Whisper settings and the raw text contract stay unchanged. Omit the switch on restart to return to baseline.
+
+Use a fictional report and the owner's voice with consent. Compare quiet speech, a fan and unrelated playback separately. Check negations, injury counts, place names, background words and intelligibility before confirming. This filter cannot identify a speaker. Do not infer a speech accuracy improvement from signal-level tests. Do not retain recordings.
+
 ## Start the local stack
 
 From the repository root in PowerShell run

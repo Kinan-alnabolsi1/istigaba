@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import Settings
+from app.services.audio_filter import prepare_audio
 from app.services.interfaces import InferenceError, Transcriber, TranscriptResult
 from app.services.registry import load_manifest
 from app.services.unavailable import UnavailableTranscriber
@@ -36,13 +37,14 @@ def _open_model(path: Path, device: str, compute: str) -> Any:
 
 
 class FasterWhisperTranscriber:
-    def __init__(self, engine: Any) -> None:
+    def __init__(self, engine: Any, *, denoise: bool = False) -> None:
         self.engine = engine
+        self.denoise = denoise
 
     def transcribe(self, path: Path) -> TranscriptResult:
         try:
             segments, info = self.engine.transcribe(
-                str(path),
+                prepare_audio(path) if self.denoise else str(path),
                 language="ar",
                 task="transcribe",
                 beam_size=5,
@@ -50,7 +52,9 @@ class FasterWhisperTranscriber:
                 condition_on_previous_text=False,
             )
             return TranscriptResult(
-                "".join(s.text for s in segments), round(info.duration * 1000), MODEL
+                "".join(s.text for s in segments),
+                round(info.duration * 1000),
+                MODEL + "+nr1" if self.denoise else MODEL,
             )
         except Exception:
             raise InferenceError from None
@@ -74,7 +78,8 @@ def load_transcriber(settings: Settings) -> Transcriber:
 
             device = "cuda" if ctranslate2.get_cuda_device_count() else "cpu"
         return FasterWhisperTranscriber(
-            _open_model(path, device, "float16" if device == "cuda" else "int8")
+            _open_model(path, device, "float16" if device == "cuda" else "int8"),
+            denoise=os.environ.get("AI_LOCAL_DENOISE") == "1",
         )
     except Exception:
         # Missing wheels, invalid weights and GPU initialization all fail before inference.
