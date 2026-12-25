@@ -1,5 +1,7 @@
 // Jest setup: native modules are mocked; nothing touches a device.
 // src/lib/api.ts requires an explicit target with a URL; tests never send real requests through it.
+import type { TimeoutManager } from '@tanstack/react-query';
+
 process.env.EXPO_PUBLIC_API_TARGET ??= 'mock';
 process.env.EXPO_PUBLIC_MOCK_API_BASE_URL ??= 'http://prism.test';
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -161,3 +163,22 @@ jest.mock('expo-file-system', () => {
 // turn the { uri, name, type } file descriptors into strings.
 (globalThis as { FormData: unknown }).FormData =
   require('react-native/Libraries/Network/FormData').default;
+
+// TanStack Query keeps an unused result for five minutes on a timer. Left ref'd, those timers keep the
+// Jest process (or worker) alive after its tests. Global timers are read at call time, so fake timers work.
+jest
+  .requireActual<{ timeoutManager: TimeoutManager }>('@tanstack/react-query')
+  .timeoutManager.setTimeoutProvider({
+    setTimeout: (callback, delay) => {
+      const timer = setTimeout(callback, delay);
+      (timer as unknown as { unref?: () => void }).unref?.();
+      return timer;
+    },
+    clearTimeout: (id) => clearTimeout(id as Parameters<typeof clearTimeout>[0]),
+    setInterval: (callback, delay) => {
+      const timer = setInterval(callback, delay);
+      (timer as unknown as { unref?: () => void }).unref?.();
+      return timer;
+    },
+    clearInterval: (id) => clearInterval(id as Parameters<typeof clearInterval>[0]),
+  });
