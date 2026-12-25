@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ApiError,
   REALTIME_CHANNELS,
+  REALTIME_EVENTS,
   authorizeChannel,
   broadcastingAuthUrl,
   createApiClient,
@@ -60,6 +61,11 @@ describe('S6 realtime channel authorization', () => {
     await expect(
       authorizeChannel(client.http, { socketId: '1.2', channelName: 'private-operations' }),
     ).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('FR-025 names the report-scoped hint for Echo without a double private prefix', () => {
+    expect(REALTIME_CHANNELS.reportChat('r-1')).toBe('report-chat.r-1');
+    expect(REALTIME_EVENTS.chatMessageCreated).toBe('chat.message.created');
   });
 
   it('FR-011 names the private channels as the server authorizes them', () => {

@@ -42,6 +42,7 @@ export type {
   OperationsReportCreatedEvent,
   OperationsReportStatusChangedData,
   OperationsReportStatusChangedEvent,
+  ChatMessageCreatedEvent,
   RealtimeEnvelope,
   RealtimeEventName,
   ReporterAssignmentEvent,

@@ -41,6 +41,7 @@ export async function authorizeChannel(
 /** Private channel names as the server authorizes them (S6-D6). Echo's `private()` adds `private-`. */
 export const REALTIME_CHANNELS = {
   operations: 'operations',
+  reportChat: (reportId: string) => `report-chat.${reportId}`,
   user: (userId: string) => `user.${userId}`,
   fieldUnit: (fieldUnitId: number) => `field-unit.${fieldUnitId}`,
 } as const;
@@ -48,6 +49,7 @@ export const REALTIME_CHANNELS = {
 /** Event names as sent (`broadcastAs`); with Echo listen with a leading dot, e.g. `.report.created`. */
 export const REALTIME_EVENTS = {
   reportCreated: 'report.created',
+  chatMessageCreated: 'chat.message.created',
   reportStatusChanged: 'report.status_changed',
   notificationCreated: 'notification.created',
   assignmentCreated: 'assignment.created',
@@ -197,4 +199,10 @@ export type FieldReportStatusChangedEvent = RealtimeEnvelope<
 export type FieldUnitUpdatedEvent = RealtimeEnvelope<
   'field_unit.updated',
   components['schemas']['FieldUnit']
+>;
+
+// S9-D1. Shared channel, never carry text or a sender projection.
+export type ChatMessageCreatedEvent = RealtimeEnvelope<
+  'chat.message.created',
+  { id: number; report_id: string }
 >;

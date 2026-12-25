@@ -9,7 +9,7 @@ Labels: **[C]** required by the SRS/ERD explanation, **[R]** design recommendati
 | Item | Design |
 |---|---|
 | Protocol | WebSocket over TLS (`wss`), NFR-008. Specific library/server is a design-document decision. |
-| Authentication | Same access token as REST, presented when the connection/subscription is opened. An expired or revoked token closes the connection. |
+| Authentication | Same access token as REST, presented when the connection/subscription is opened. Subscriptions require a valid token. See S6-D8 below for already-open sockets. |
 | Authorisation | **Every channel subscription is authorised by the backend** with the same RBAC, ownership and `is_active` rules as REST. The client cannot choose arbitrary channels. |
 | Delivery | Events are broadcast **only after the database transaction commits** (after-commit hook). A rolled-back change never produces an event. |
 | Ordering / duplicates | At-least-once. Each event carries `event_id` (UUID) and `occurred_at`; consumers de-duplicate by `event_id` and may use the entity id plus REST to reconcile. |
@@ -28,27 +28,28 @@ Labels: **[C]** required by the SRS/ERD explanation, **[R]** design recommendati
 | Delivery | `ShouldDispatchAfterCommit`, queue `broadcasts` (`php artisan queue:work --queue=broadcasts,...`). A failed broadcast is retried 5 times (backoff 2, 5, 10, 30 s) with the same `event_id` (S7 check); a client offline at that moment resyncs over REST after reconnecting. |
 | Client helpers | `authorizeChannel`, `broadcastingAuthUrl`, `REALTIME_CHANNELS`, `REALTIME_EVENTS` and the payload types in `@istigaba/api-client`. |
 | Implemented events (S6) | `report.created` (manual, SOS), `report.status_changed` (review, close, edits; operations and reporter forms), `notification.created`. |
-| Implemented events (S7, `docs/plans/S7.md` S7-D15) | `assignment.created`, `assignment.reassigned`, `assignment.status_changed`, `field_unit.updated`, and `report.status_changed` in its field form on `private-field-unit.{id}` (mission steps and early closure). Chat (S9) and alerts (S10) follow. |
+| Implemented events (S7, `docs/plans/S7.md` S7-D15) | `assignment.created`, `assignment.reassigned`, `assignment.status_changed`, `field_unit.updated`, and `report.status_changed` in its field form on `private-field-unit.{id}` (mission steps and early closure). Alerts follow in S10. |
+| Implemented event (S9-D1) | `chat.message.created` on the private report channel only (§3.8). |
 | S7-D18 | Operations assignment payloads omit `assigned_by` (§2 rule 2 wins over §3.3, as S6-D4 did for the reporter); clients read it over REST. |
 
 ### Private channels
 
 | Channel | Who may subscribe | Purpose |
 |---|---|---|
-| `private-user.{userId}` | that user only | personal notifications, geographic alerts, report updates for the reporter, chat for the reporter |
+| `private-user.{userId}` | that user only | personal notifications, geographic alerts, report updates for the reporter |
 | `private-operations` | Dispatcher (and only when active) | live report map/list, assignments, unit changes, alerts history |
 | `private-field-unit.{fieldUnitId}` | Field Unit Representatives whose `users.field_unit_id` equals the id | new/cancelled assignments, report changes affecting the unit |
-| `private-report-chat.{reportId}` | Dispatcher; the reporter of that report | chat messages of one report |
+| `private-report-chat.{reportId}` | Active Dispatcher with `chat.use` or the active Citizen who owns this report | ID-only activity for the viewed report |
 
 There is no public channel. Administrators subscribe to no operational channel (they have no operational data access, D-21b).
 
 ## 2. Privacy rules for all events [C]
 
-1. **Identity-free by construction.** Events sent to `private-operations`, `private-field-unit.*` and `private-report-chat.*` use the same projections as `OperationsReportSummary`, `FieldAssignmentSummary` and `ChatMessageOperations`. For an anonymous report the reporter appears only as `{"is_anonymous": true, "display_name": "Anonymous Reporter"}`.
+1. **Identity-free by construction.** Operations and field projections preserve the anonymous reporter label wherever shown. Report chat events carry only the report and message IDs in `data`. No identity or message projection is broadcast.
 2. Never included in any event: `reporter_id`, `sender_id`, `user_id`, name, email, phone, `last_known_location` of any user, `file_url`, audio references, password/token data, revealed identities (the identity-reveal result is **never** pushed through real time).
 3. The reporter's own events use `private-user.{userId}` and are limited to that reporter's data. An event is never copied to another user's channel with different content.
 4. Event names and bodies must not embed free text that could reveal an anonymous reporter to operators beyond what the REST schema already contains (D-22).
-5. A user who is deactivated or whose role changes has their subscriptions terminated.
+5. Clients must leave channels and clear cached data on sign-out or loss of access. S6-D8 limits enforcement on existing connections until disconnect. Both re-subscription and REST check current access.
 
 ## 3. Events
 
@@ -138,10 +139,11 @@ There is no public channel. Administrators subscribe to no operational channel (
 | | |
 |---|---|
 | Trigger | Commit of `sendMyReportChatMessage` or `sendOperatorChatMessage` |
-| Recipients | `private-report-chat.{reportId}`: delivered to the Dispatcher side with `ChatMessageOperations`, to the reporter side with `ChatMessageCitizen` (two projections of one message) |
-| Payload (operations) | `{ id, report_id, sender: { role, display_name }, message, sent_at }` |
-| Payload (reporter) | `{ id, report_id, sender_role: "citizen" \| "operations_room", is_mine, message, sent_at }` |
-| Privacy | Anonymous reporter always `display_name = "Anonymous Reporter"`; no `sender_id`; the dispatcher's personal identity is not sent to the citizen (D-20). Chat messages are not persisted as notifications (the ERD has no chat notification type, D-22b) |
+| Recipients | One copy to `private-report-chat.{reportId}` only. The active owner and permitted dispatchers receive the same activity signal. |
+| Envelope data | `{ "id": 42, "report_id": "7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5" }`. No text, identity or sender role. No persisted notification (D-22b). |
+| Client | Use `REALTIME_CHANNELS.reportChat(reportId)` with Echo private and listen for `.chat.message.created`. Coalesce hints and re-read on subscription success, reconnect and foreground. Leave on navigation or sign-out. Deduplicate by event ID and merge rows by message ID. |
+| Recovery | Advance `after_id` from ordered GET results only. A POST result or out-of-order hint may overtake an earlier message. Refresh report status separately on closure. |
+| Privacy | Only authenticated REST returns `ChatMessageOperations` or `ChatMessageCitizen`. Anonymous citizens have the fixed operations label. Citizens never receive dispatcher identity (D-20). |
 | Related REST | `listReportChatMessages`, `listMyReportChatMessages` |
 | FR | FR-025 |
 
