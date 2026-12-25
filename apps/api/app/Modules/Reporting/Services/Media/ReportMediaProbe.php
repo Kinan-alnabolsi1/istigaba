@@ -66,7 +66,7 @@ class ReportMediaProbe
     {
         $entries = $video
             ? 'stream=codec_type,nb_read_frames:stream_disposition=attached_pic'
-            : 'stream=codec_type,sample_rate,duration_ts,time_base:frame=nb_samples';
+            : 'stream=codec_type,codec_name,sample_rate,duration_ts,time_base:frame=nb_samples';
         $read = $video ? ['-count_frames'] : ['-select_streams', 'a', '-show_frames'];
         $mov = $demuxer === 'mov' ? ['-enable_drefs', '0', '-use_absolute_path', '0'] : [];
         $command = [

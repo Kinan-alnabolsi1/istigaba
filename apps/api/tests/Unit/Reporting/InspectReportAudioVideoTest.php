@@ -86,6 +86,37 @@ it('FR-007 classifies MP4 by track content and requires successful decoded video
     expect($verified->mimeType)->toBe('video/mp4')->and($verified->sizeBytes)->toBe(strlen($raw))->and($verified->audioSamples)->toBeNull();
 })->group('FR-007', 'NFR-013');
 
+it('FR-014 accepts only sub-frame AAC timing differences within both exact duration limits', function (
+    int $samples, int $ticks, bool $accepted, string $codec = 'aac', string $timeBase = '1/44100',
+) {
+    $raw = reportIsoMedia('soun');
+    $decoded = reportAudioFrames($samples, 44100, $ticks);
+    $decoded['streams'][0]['codec_name'] = $codec;
+    $decoded['streams'][0]['time_base'] = $timeBase;
+    $decoded['frames'] = array_fill(0, intdiv($samples - 1, 1024), ['nb_samples' => 1024]);
+    $decoded['frames'][] = ['nb_samples' => ($samples - 1) % 1024 + 1];
+    $probe = Mockery::mock(ReportMediaProbe::class);
+    $probe->shouldReceive('inspect')->once()->with($raw, 'mov', false)->andReturn($decoded);
+    $inspect = fn () => (new InspectReportAudioVideo($probe))->inspect(UploadedFile::fake()->createWithContent('voice.m4a', $raw));
+
+    if ($accepted) {
+        expect($inspect()->audioSamples)->toBe($samples);
+    } else {
+        expect($inspect)->toThrow(InvalidReportMedia::class);
+    }
+})->with([
+    'Android short note' => [36863, 36862, true],
+    'Android longer note' => [1287168, 1287115, true],
+    'exact minute of decoded samples' => [2646000, 2645999, true],
+    'one decoded sample over' => [2646001, 2646000, false],
+    'one declared sample over' => [2646000, 2646001, false],
+    'a complete frame missing' => [36864, 35840, false],
+    'beyond the final partial frame' => [35842, 35839, false],
+    'declared longer than decoded' => [36864, 36865, false],
+    'different codec' => [36863, 36862, false, 'alac'],
+    'different time base' => [36863, 36862, false, 'aac', '1/48000'],
+])->group('FR-014', 'FR-007', 'NFR-019');
+
 it('FR-007 rejects discrepancies between the audio edit duration and decoded samples', function () {
     $raw = reportIsoMedia('soun');
     $probe = Mockery::mock(ReportMediaProbe::class);

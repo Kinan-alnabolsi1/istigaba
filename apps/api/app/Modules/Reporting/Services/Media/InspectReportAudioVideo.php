@@ -60,13 +60,13 @@ final readonly class InspectReportAudioVideo
             || ($container['rate'] !== null && $container['rate'] !== $decodedRate)) {
             throw new InvalidReportMedia('Inconsistent audio sample rate.');
         }
-        $samples = $this->samples($decoded['frames'] ?? null, $decodedRate * self::MAX_AUDIO_SECONDS);
+        [$samples, $lastFrame] = $this->samples($decoded['frames'] ?? null, $decodedRate * self::MAX_AUDIO_SECONDS);
         if (($container['exactSamples'] !== null && $samples !== $container['exactSamples'])
             || ($container['maxSamples'] !== null && $samples > $container['maxSamples'])) {
             throw new InvalidReportMedia('Decoded audio disagrees with the container.');
         }
         if ($container['demuxer'] === 'mov') {
-            $this->checkTrackDuration($stream, $samples, $decodedRate);
+            $this->checkTrackDuration($stream, $samples, $decodedRate, $lastFrame);
         }
 
         return new InspectedReportMediaData($container['mime'], $size, $samples, $decodedRate);
@@ -92,7 +92,8 @@ final readonly class InspectReportAudioVideo
         }
     }
 
-    private function samples(mixed $frames, int $limit): int
+    /** @return array{int, int} Total decoded samples and samples in the last frame. */
+    private function samples(mixed $frames, int $limit): array
     {
         if (! is_array($frames) || ! array_is_list($frames) || $frames === []) {
             throw new InvalidReportMedia('Audio frame counts are unavailable.');
@@ -106,11 +107,11 @@ final readonly class InspectReportAudioVideo
             $samples += $count;
         }
 
-        return $samples;
+        return [$samples, $count];
     }
 
     /** @param array<array-key, mixed> $stream */
-    private function checkTrackDuration(array $stream, int $samples, int $rate): void
+    private function checkTrackDuration(array $stream, int $samples, int $rate, int $lastFrame): void
     {
         $timeBase = $stream['time_base'] ?? null;
         if (! is_string($timeBase) || preg_match('/^(\d+)\/(\d+)$/D', $timeBase, $parts) !== 1) {
@@ -119,6 +120,13 @@ final readonly class InspectReportAudioVideo
         $numerator = $this->positive($parts[1]);
         $denominator = $this->positive($parts[2]);
         $ticks = $this->positive($stream['duration_ts'] ?? null);
+
+        // Android M4A can end partway through the final decoded AAC frame. Only allow a
+        // shorter track on a sample clock. The full decoded count already passed the 60 s cap.
+        if (($stream['codec_name'] ?? null) === 'aac' && $numerator === 1 && $denominator === $rate
+            && $ticks < $samples && $samples - $ticks < min($lastFrame, 1024)) {
+            return;
+        }
 
         if ($ticks > intdiv(intdiv(PHP_INT_MAX, $rate), $numerator) || $samples > intdiv(PHP_INT_MAX, $denominator)
             || $ticks * $numerator * $rate !== $samples * $denominator) {
