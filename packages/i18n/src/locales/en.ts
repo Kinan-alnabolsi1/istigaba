@@ -811,6 +811,26 @@ export const en = {
       mark: 'استجابة / Istigaba',
     },
     ops: {
+      chat: {
+        title: 'Chat with reporter',
+        empty: 'No messages yet.',
+        send: 'Send',
+        sending: 'Sending…',
+        label: 'Message',
+        placeholder: 'Ask for details or give instructions…',
+        anonymous:
+          'Anonymous report. Avoid asking for personal details. Messages may contain identifying information.',
+        refresh: 'Refresh messages',
+        older: 'Load earlier messages',
+        loading: 'Loading messages…',
+        failed: 'Messages could not be loaded. Refresh to try again.',
+        unknown: 'Delivery is uncertain. Check the conversation before sending again.',
+        retry: 'Try again after {{seconds}} s.',
+        invalid: 'Enter a message of up to 4,000 characters.',
+        more: 'New messages',
+        denied: 'You no longer have access to this conversation.',
+        sent: 'Message sent.',
+      },
       title: 'Operations Room',
       description:
         'Review reports, set priorities, dispatch field units and follow the response from one screen.',
