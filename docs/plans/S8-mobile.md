@@ -599,3 +599,26 @@ Checks (record pass/fail per row in `docs/progress-mobile.md`):
 Before the phone, the API side of J6 can run from the Metro machine (same USB forwarding or the API reachable on `localhost`): `REAL_API_URL=http://127.0.0.1:8000/api/v1 pnpm --filter mobile-citizen exec jest test/real-api.ai-drafts.test.ts` (registers a new citizen).
 
 Out of the phone test: server-side zero-audio (Track A tests), NFR-005 accuracy (Track A test plan).
+
+### 21.3 Client close-out 2026-12-25 (defects found on the emulator, fixed)
+
+| Id | Defect | Root cause | Correction |
+|---|---|---|---|
+| S8-01 (J7) | A text 503 crashed the Android app during the hand-over to the manual form (`addViewAt … child already has a parent`) | The composer's input box had `opacity-60` only while sending. On Fabric that made the box own the native text field just for that time. The 503 set the opacity back and called `router.replace` together, so the field was moved to another native parent while the leaving screen's removal transition still held it | `collapsable={false}` on the box (`Composer.tsx`): the field never changes parent. No delay, no caught exception, Fabric stays on |
+| S8-04 | After confirm → report → Back, the assistant still offered the finished draft and its composer stayed locked; the same for an expired or cancelled draft | The assistant showed any draft it had an id for, whatever its status. Presentation only: a second submission was not possible | `AssistantScreen.tsx`: a draft that is no longer editable, or is gone (404), is dropped and the assistant starts fresh. Pending and edited drafts stay offered |
+| Q15 race | The "Stop sending?" dialog could go Back from the wrong screen when the answer arrived while it was open | The dialog outlived the upload | `VoiceMessageScreen.tsx`: "leave" does nothing once the upload has ended or the screen is gone |
+| Keyboard | On Android the keyboard covered the composer and lower form fields | With SDK 57 edge-to-edge the window is no longer resized, and `KeyboardAvoidingView` had no Android behaviour | `KeyboardAvoider` in `packages/ui`, used by both `Screen` components, the assistant and the chat |
+| Labels | "تأكيد وإرسال البلاغ" and "إلغاء المسودة" could lose their last word on Android | A label laid out a pixel too narrow wrapped onto a hidden second line | One-line labels; `Button` shrinks a label that is too long for a narrow button (to 70 % at most) |
+
+**Speech and audio improvement is deferred by the owner (2026-12-25):** no change to microphone presets, noise handling, recording format or limits, the speech model or the AI contract.
+
+### 21.4 Track A handoff: exact verification steps
+
+Track A passed J1–J6, J8 and J9 on its emulator on 2026-12-24 (`docs/plans/S8.md`); J7 failed there and S8-04 was observed. Steps 1–3 retest those two and come first. Setup as in §21.2, with these commits pulled and `2026_12_14_000001_add_s8_columns_to_ai_extractions` applied to the database in use. Reload the citizen app after pulling. Do not start Metro with `CI=1`: it stops watching files and serves the old bundle. The native binaries on the phones must contain NetInfo (field: rebuild if older than 2026-12-12).
+
+1. **J7 text:** stop the AI service, send a text with the keyboard open, then again with it closed. Expected: no crash; one manual form with the banner and the full text; no report in Web Ops. Press Back: home. Start the AI service: the assistant works again.
+2. **J7 voice:** AI service stopped, send a recording. Expected: an empty manual form with the banner, no invented text, no crash.
+3. **S8-04:** confirm a text draft, then Back from the report; repeat with a voice draft. Expected: a fresh assistant each time, and exactly one report per draft in Web Ops. Leave a pending draft unconfirmed and go Back: it is still offered.
+4. **J6:** run `real-api.ai-drafts.test.ts` (§21.2), then paste the 4600 characters on the phone.
+5. **J1–J5, J8, J9** as in the §21.2 table. For J5 also check that the field app updates live and after the network is turned off and on.
+6. **Keyboard and labels, on a small phone if possible:** composer, manual form and login stay above the keyboard; no button label is cut, in ar and en, light and dark. The chat composer can only be checked once the chat backend (S9) exists.

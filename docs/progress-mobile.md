@@ -3028,3 +3028,37 @@ Setup: API `php84 -S 127.0.0.1:8000` with `upload_tmp_dir` (not `artisan serve`)
 - Track A confirmed J6 is reachable on the real backend: `'!'.repeat(4600)` → 422 `input_too_long` with `errors.input_text`. Plan §21.2 row J6 updated with the input and expected results.
 - Jest (`ai-fallback.test.tsx`, mocked API): the 4600 characters are sent once and kept exactly in the composer; message and manual link below the composer; no draft card, review, report request or automatic hand-over; the link carries the full text.
 - Opt-in real-API test `real-api.ai-drafts.test.ts` (skipped without `REAL_API_URL`): 422 `input_too_long`, `errors.input_text`, mapped to `errors:input_too_long`, report list of a new citizen stays empty. Not run yet: no backend reachable on this machine; run it in the joint session.
+
+## 2026-12-25 — S8 client close-out: J7 crash, stale draft, keyboard, labels (FR-013, FR-014, FR-016, FR-017, NFR-020, NFR-022) — Implemented; commit and push approved by the owner (2026-12-25)
+
+Started on `449e437`; Track A's release `3bde1bb` (6 commits, no contract, shared-package or mobile source change) was then fast-forwarded in, the lockfile installed, and the suites below rerun. Before the commit, Track A's S9 release `2682e29` was fast-forwarded in as well and all suites, lint, typecheck and contract checks passed again with the same counts. Root causes and corrections: `docs/plans/S8-mobile.md` §21.3. Track A steps: §21.4.
+
+**Changed (Track B only):**
+- `packages/ui`: new `KeyboardAvoider`; `Button` label on one line, shrinks when too long.
+- `apps/mobile-citizen`: `Composer`, `AssistantScreen`, `VoiceMessageScreen`, `ReviewFields` (ai-draft), `ChatScreen`, `components/Screen`.
+- `apps/mobile-field`: `components/Screen` (keyboard only).
+- Tests: new `ai-lifecycle.test.tsx` (15) and `keyboard-avoider.test.tsx`; additions to `ai-fallback`, `ui-primitives`, `ai-flow-harness`, `ai-flow-router`.
+- Jest teardown (asked by Track A): TanStack Query's 5-minute cache timers kept Jest alive after the tests. `test/setup.ts` in both apps now unrefs them. Before: a single screen suite never exited; after: it exits by itself and the "worker failed to exit gracefully" warning is gone.
+- No i18n, contract or dependency change by Track B, and no Track A file edited.
+
+**Gates:**
+- Jest citizen: 900 passed / 98 skipped, 0 failed.
+- Jest field: 295 passed / 45 skipped. Prism suites run separately against `pnpm mock:api`: citizen 66 passed, field 41 passed (they are among the skipped ones above).
+- mobile-auth Vitest with Prism: 88 passed / 12 skipped (the skipped ones need the real backend). i18n: 8 passed.
+- Typecheck (both apps, `ui`, `mobile-auth`, `i18n`), ESLint and Prettier on the Track B folders clean; root `pnpm traceability` exit 0.
+- Root tooling Vitest: 63 passed. (An earlier run had one 5 s timeout while other suites were running.)
+- Native field debug build (x86_64, JDK 17): successful in 23 min. It was not installed; the emulator check used the 2026-12-12 build with the current JS. The citizen native build was not repeated (no native or dependency change).
+- Not run: the `real-api.*` tests (no AI service on this machine).
+
+**Emulator checks (Pixel_8, dev builds of 2026-12-12 with the current JS):**
+- Real local Laravel with the assistant off (genuine 503): the old code crashed twice; the fixed code passed for text with the keyboard open and closed, and for voice. The recording was deleted. No report was sent.
+- Local stub for `/me/ai-drafts` only (simulated AI answers, confirm returned an existing report, nothing written to the database): text and voice draft → review → confirm → Back → fresh assistant; expired draft; discard; J6 with exactly 4600 characters kept, message and manual link reachable, no draft. Arabic light and dark, English light.
+- Field app against the real API: mission list and detail, password form with the keyboard, English dark. No mission action was taken.
+
+**Limitations:** the AI service and its models are not on this machine, and its database lacks the pending S8 migration, so real drafts were not made here. Track A passed J1–J6, J8 and J9 on its emulator with the real stack (`docs/plans/S8.md`, 2026-12-24); that run predates these fixes. Chat answers 404 here (no S9 backend), so its keyboard was only covered by the shared component test. An AI-created mission and live updates in the field app were not checked natively (Jest only). No physical phone was used.
+
+**Remaining:**
+- Track B engineering for S8: none known.
+- Joint: J7 and S8-04 again with the real stack, then J1–J9 on a physical phone (§21.4).
+- Track A: provide the running stack.
+- Deferred by the owner on 2026-12-25: speech and audio improvement.
