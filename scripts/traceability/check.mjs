@@ -55,14 +55,15 @@ for (const top of TEST_ROOTS) {
   }
 }
 
-const { errors, matrix } = evaluate({ universe, implemented, tests });
+const { errors, matrix } = evaluate({ universe, implemented, pending: manifest.pending, tests });
 
 console.log(
   `Traceability: ${universe.size} IDs in docs/srs.md, ${implemented.length} declared implemented.`,
 );
-for (const id of [...matrix.keys()].sort()) {
-  const files = matrix.get(id);
+for (const id of [...universe].sort()) {
+  const files = matrix.get(id) ?? [];
   console.log(`  ${id.padEnd(8)} ${files.length} file(s): ${files.join(', ')}`);
+  if (manifest.pending?.[id]) console.log(`           Pending: ${manifest.pending[id]}`);
 }
 if (errors.length) {
   console.error('Traceability check failed:');

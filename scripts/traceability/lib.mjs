@@ -18,10 +18,10 @@ export function idsInTest(text) {
 }
 
 /**
- * @param {{ universe: Set<string>, implemented: string[], tests: { file: string, ids: string[] }[] }} input
+ * @param {{ universe: Set<string>, implemented: string[], pending?: Record<string,string>, tests: { file: string, ids: string[] }[] }} input
  * @returns {{ errors: string[], matrix: Map<string, string[]> }}
  */
-export function evaluate({ universe, implemented, tests }) {
+export function evaluate({ universe, implemented, pending = {}, tests }) {
   const errors = [];
   const matrix = new Map();
   for (const { file, ids } of tests) {
@@ -30,12 +30,24 @@ export function evaluate({ universe, implemented, tests }) {
       matrix.set(id, [...(matrix.get(id) ?? []), file]);
     }
   }
+  const accounted = new Set();
   for (const id of implemented) {
+    if (accounted.has(id)) errors.push(`${id} is declared more than once`);
+    accounted.add(id);
     if (!universe.has(id)) {
       errors.push(`${id} in docs/traceability/implemented.json is not in docs/srs.md`);
     } else if (!matrix.has(id)) {
       errors.push(`${id} is declared implemented but no test names it`);
     }
+  }
+  for (const [id, reason] of Object.entries(pending)) {
+    if (!universe.has(id)) errors.push(`${id} is pending but absent from docs/srs.md`);
+    if (accounted.has(id)) errors.push(`${id} is both implemented and pending`);
+    if (typeof reason !== 'string' || !reason.trim()) errors.push(`${id} needs a pending reason`);
+    accounted.add(id);
+  }
+  for (const id of universe) {
+    if (!accounted.has(id)) errors.push(`${id} has no implementation or pending entry`);
   }
   return { errors, matrix };
 }

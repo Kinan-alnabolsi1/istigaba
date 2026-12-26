@@ -1,14 +1,24 @@
 {
-  "$comment": "FR/NFR IDs declared implemented, per slice. The traceability check fails if any of them has no test naming it. Add a slice's IDs when it is completed.",
+  "$comment": "Engineering scope only. Each SRS ID belongs to one tested slice or has a pending reason. Device, deployment and approved scope limits remain in docs/verification/track-a-graduation-audit.md.",
   "slices": {
     "S0": ["NFR-008", "NFR-012", "NFR-014", "NFR-021", "NFR-022"],
     "S1": ["FR-001", "FR-002", "FR-003", "FR-004", "NFR-006", "NFR-007", "NFR-010", "NFR-011"],
     "S2": ["FR-034", "FR-035", "FR-036"],
-    "S3": ["FR-007", "FR-009", "FR-010", "FR-019", "FR-020", "FR-021", "FR-022", "FR-023", "NFR-013", "NFR-016", "NFR-017", "NFR-019", "NFR-020"],
+    "S3": ["FR-007", "FR-008", "FR-009", "FR-010", "FR-019", "FR-020", "FR-021", "FR-022", "FR-023", "NFR-013", "NFR-016", "NFR-017", "NFR-019", "NFR-020"],
     "S4": ["FR-037"],
     "S5": ["FR-006"],
     "S6": ["FR-011", "FR-024", "FR-028", "FR-038", "NFR-002", "NFR-004"],
     "S7": ["FR-026", "FR-031", "FR-032", "FR-033", "FR-039"],
-    "S8a": ["FR-013", "FR-014", "FR-015", "FR-016", "FR-017", "FR-018"]
+    "S8a": ["FR-013", "FR-014", "FR-015", "FR-016", "FR-017", "FR-018", "NFR-015"],
+    "S9": ["FR-025"],
+    "S10": ["FR-005", "FR-012", "FR-027"],
+    "S11": ["FR-029", "FR-030"]
+  },
+  "pending": {
+    "NFR-001": "Time manual submission on the joint test device.",
+    "NFR-003": "Production-class voice latency acceptance deferred to deployment.",
+    "NFR-005": "Independent dialect evidence deferred to deployment. Keep Attempt 2 frozen.",
+    "NFR-009": "Verify storage encryption on the target database host.",
+    "NFR-018": "Complete owner and device usability review."
   }
 }

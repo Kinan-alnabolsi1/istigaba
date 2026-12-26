@@ -19,10 +19,30 @@ describe('S0 traceability: parsing', () => {
 describe('S0 traceability: verdict', () => {
   const universe = idsInSrs(SRS);
 
+  it('S0 accounts for every SRS ID once and requires reasons for pending evidence', () => {
+    const input = { universe, implemented: ['FR-006'], tests: [{ file: 'a.ts', ids: ['FR-006'] }] };
+    expect(
+      evaluate({ ...input, pending: { 'NFR-012': 'Device check', 'NFR-021': 'Target host' } })
+        .errors,
+    ).toEqual([]);
+    expect(
+      evaluate({ ...input, pending: { 'NFR-012': ' ', 'FR-006': 'conflict', 'FR-999': 'unknown' } })
+        .errors,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('NFR-021'),
+        expect.stringContaining('FR-006'),
+        expect.stringContaining('NFR-012'),
+        expect.stringContaining('FR-999'),
+      ]),
+    );
+  });
+
   it('S0 passes when every implemented ID has a test', () => {
     const result = evaluate({
       universe,
       implemented: ['NFR-021'],
+      pending: { 'FR-006': 'Client check', 'NFR-012': 'Privacy check' },
       tests: [{ file: 'a.php', ids: ['NFR-021'] }],
     });
     expect(result.errors).toEqual([]);
@@ -30,7 +50,7 @@ describe('S0 traceability: verdict', () => {
   });
 
   it('S0 fails when an implemented ID has no test', () => {
-    const result = evaluate({ universe, implemented: ['FR-006'], tests: [] });
+    const result = evaluate({ universe: new Set(['FR-006']), implemented: ['FR-006'], tests: [] });
     expect(result.errors).toEqual(['FR-006 is declared implemented but no test names it']);
   });
 
