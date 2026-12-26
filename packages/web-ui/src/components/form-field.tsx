@@ -106,7 +106,7 @@ export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy(hint && hintId, error && errorId)}
             // Keeps the page direction so `pe-10` and the toggle's `end-0` stay on the same side.
-            className={cn('pe-10', inputClassName)}
+            className={cn('pe-11 md:pe-10', inputClassName)}
             {...input}
           />
           <button
@@ -116,7 +116,7 @@ export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
             aria-pressed={visible}
             aria-controls={id}
             onClick={() => setVisible((v) => !v)}
-            className="absolute end-0 top-0 grid size-10 place-items-center rounded-md text-muted-foreground transition-colors duration-150 ease-out hover:bg-state-hover hover:text-foreground"
+            className="absolute end-0 top-0 grid size-11 md:size-10 place-items-center rounded-md text-muted-foreground transition-colors duration-150 ease-out hover:bg-state-hover hover:text-foreground"
           >
             <Icon className="size-[18px]" aria-hidden="true" />
           </button>

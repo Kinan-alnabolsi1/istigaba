@@ -5,6 +5,7 @@ export { Card, CardDescription, CardHeader, CardTitle } from './components/ui/ca
 export { Alert, alertVariants } from './components/ui/alert';
 export { PasswordField, TextField } from './components/form-field';
 export { LanguageSwitcher, ThemeSwitcher } from './components/preferences';
+export { LoadingSkeleton, Skeleton } from './components/loading-skeleton';
 export { BrandMark, type BrandMarkProps } from './components/brand-mark';
 export { AuthLayout, type AuthLayoutProps } from './components/auth-layout';
 export { AppShell, type AppShellProps } from './components/app-shell';

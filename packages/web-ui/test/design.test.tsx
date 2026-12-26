@@ -8,6 +8,7 @@ import {
   BrandMark,
   LanguageSwitcher,
   PasswordField,
+  LoadingSkeleton,
   ThemeSwitcher,
   UserBlock,
 } from '../src';
@@ -16,6 +17,13 @@ import { renderWithI18n } from './i18n-wrapper';
 
 const ar = resources.ar;
 const themeLabels = { label: 'المظهر', system: 'حسب النظام', light: 'فاتح', dark: 'داكن' };
+
+it('NFR-022 loading placeholders announce one localized status and contain no active controls', () => {
+  render(<LoadingSkeleton label="جار التحميل" rows={4} />);
+  expect(screen.getByRole('status')).toHaveTextContent('جار التحميل');
+  expect(document.querySelectorAll('[data-slot="skeleton-row"]')).toHaveLength(4);
+  expect(screen.queryByRole('button')).toBeNull();
+});
 
 describe('NFR-022 PasswordField eye toggle (design fix)', () => {
   it('NFR-022 shows Eye while hidden and EyeOff while visible, with i18n labels and aria-pressed', async () => {
@@ -55,71 +63,76 @@ describe('NFR-022 PasswordField eye toggle (design fix)', () => {
   });
 });
 
-describe('NFR-022 ThemeSwitcher radiogroup', () => {
-  it('NFR-022 is a radiogroup of system, light and dark with Monitor, Sun and Moon icons', () => {
-    render(<ThemeSwitcher value="system" onChange={() => {}} labels={themeLabels} />);
-
-    const group = screen.getByRole('radiogroup', { name: 'المظهر' });
-    const radios = screen.getAllByRole('radio');
-    expect(group).toBeInTheDocument();
-    expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual(['حسب النظام', 'فاتح', 'داكن']);
-    expect(radios.map((r) => r.querySelector('svg')?.getAttribute('class'))).toEqual([
-      expect.stringContaining('lucide-monitor'),
-      expect.stringContaining('lucide-sun'),
-      expect.stringContaining('lucide-moon'),
-    ]);
-    // Each option carries a visible tooltip with the same text.
-    for (const r of radios) expect(r.textContent).toContain(r.getAttribute('aria-label'));
-  });
-
-  it('NFR-022 marks the selected option with aria-checked and selected-state tokens, not colour alone', () => {
+describe('NFR-022 compact preferences', () => {
+  it('keeps the theme choices behind a named trigger, showing the active mode and a check', async () => {
     render(<ThemeSwitcher value="dark" onChange={() => {}} labels={themeLabels} />);
-    const dark = screen.getByRole('radio', { name: 'داكن' });
-    const light = screen.getByRole('radio', { name: 'فاتح' });
-
-    expect(dark).toHaveAttribute('aria-checked', 'true');
-    expect(light).toHaveAttribute('aria-checked', 'false');
-    expect(dark.className).toContain('bg-surface-selected');
-    expect(dark.className).toContain('border-selected-border');
-    // Roving tab stop: only the selected option is in the tab order.
-    expect(dark).toHaveAttribute('tabindex', '0');
-    expect(light).toHaveAttribute('tabindex', '-1');
+    const trigger = screen.getByRole('button', { name: 'المظهر' });
+    expect(trigger.querySelector('.lucide-moon')).toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(trigger);
+    const items = await screen.findAllByRole('menuitemradio');
+    expect(items.map((item) => item.textContent)).toEqual(['حسب النظام', 'فاتح', 'داكن']);
+    for (const [i, icon] of ['monitor', 'sun', 'moon'].entries()) {
+      expect(items[i]?.querySelector('.lucide-' + icon)).toBeInTheDocument();
+      expect(items[i]).toHaveAttribute('aria-checked', String(i === 2));
+    }
+    expect(items[2]?.querySelector('.lucide-check')).toBeInTheDocument();
   });
 
-  it('NFR-022 selects with a click and moves with arrow keys', async () => {
+  it('supports keyboard selection, Escape and focus return', async () => {
     const onChange = vi.fn();
-    render(<ThemeSwitcher value="system" onChange={onChange} labels={themeLabels} />);
-
-    await userEvent.click(screen.getByRole('radio', { name: 'داكن' }));
-    expect(onChange).toHaveBeenLastCalledWith('dark');
-
-    screen.getByRole('radio', { name: 'حسب النظام' }).focus();
-    await userEvent.keyboard('{ArrowDown}');
-    expect(onChange).toHaveBeenLastCalledWith('light');
+    render(<ThemeSwitcher value="light" onChange={onChange} labels={themeLabels} />);
+    const trigger = screen.getByRole('button', { name: 'المظهر' });
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('menuitemradio', { name: 'داكن' });
+    await userEvent.keyboard('{End}{Enter}');
+    expect(onChange).toHaveBeenCalledWith('dark');
+    await userEvent.click(trigger);
+    await userEvent.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
-});
 
-describe('NFR-022 LanguageSwitcher', () => {
-  it('NFR-022 shows the short design labels and keeps the full language names as accessible names', () => {
+  it.each([
+    ['ar', 'en', 'English'],
+    ['en', 'ar', 'العربية'],
+  ] as const)('offers only the destination language from %s', async (value, destination, name) => {
+    const onChange = vi.fn();
     render(
       <LanguageSwitcher
-        value="ar"
-        onChange={() => {}}
-        labels={{ label: 'اللغة', ar: 'العربية', en: 'English', arShort: 'عربي', enShort: 'EN' }}
+        value={value}
+        onChange={onChange}
+        labels={{ label: 'اللغة', ar: 'العربية', en: 'English' }}
       />,
     );
-    const arBtn = screen.getByRole('button', { name: 'العربية' });
-    const enBtn = screen.getByRole('button', { name: 'English' });
-
-    expect(arBtn).toHaveTextContent('عربي');
-    expect(enBtn).toHaveTextContent('EN');
-    expect(arBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(arBtn.className).toContain('bg-primary');
-    expect(enBtn).toHaveAttribute('aria-pressed', 'false');
+    const button = screen.getByRole('button', { name });
+    expect(button).toHaveAttribute('lang', destination);
+    expect(button).toHaveTextContent(name);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    await userEvent.click(button);
+    expect(onChange).toHaveBeenCalledWith(destination);
   });
 });
 
 describe('NFR-022 brand and layouts', () => {
+  it.each(['ops', 'admin'] as const)(
+    'FR-002 NFR-022 displays one brand mark for %s at every width',
+    (app) => {
+      renderWithI18n(
+        <AuthLayout
+          brandName="استجابة"
+          brandLabel={ar.web.brand.mark}
+          title={ar.web[app].title}
+          description="وصف"
+          accessNote="ملاحظة"
+        >
+          <LoginForm app={app} onSubmit={async () => {}} />
+        </AuthLayout>,
+      );
+      expect(screen.getAllByRole('img')).toHaveLength(1);
+    },
+  );
   it('NFR-022 BrandMark is the mobile PNG on a white bordered tile, with explicit size and alt text', () => {
     render(<BrandMark label="استجابة / Istigaba" size={36} />);
     const img = screen.getByRole('img', { name: 'استجابة / Istigaba' });
@@ -157,6 +170,32 @@ describe('NFR-022 brand and layouts', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'غرفة العمليات' })).toBeInTheDocument();
     expect(main).toHaveTextContent('form');
     expect(main).toHaveTextContent('controls');
+  });
+
+  it('NFR-022 closes compact navigation with Escape and restores the menu button focus', async () => {
+    render(
+      <AppShell
+        brand={{ name: 'استجابة', subtitle: 'الإدارة', markLabel: 'شعار' }}
+        navLabel="القائمة"
+        title="البلاغات"
+        user={<span>user</span>}
+        nav={<a href="#reports">reports</a>}
+      >
+        content
+      </AppShell>,
+    );
+    const trigger = screen.getByRole('button', { name: 'القائمة' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const link = screen.getByRole('link', { name: 'reports' });
+    link.focus();
+    await userEvent.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(trigger);
+    await userEvent.click(link);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('NFR-022 AppShell has a 228 px sidebar, a 60 px top bar with the page title, and the content', () => {

@@ -110,7 +110,12 @@ export function ProfileForm({ initial, onSubmit }: ProfileFormProps) {
         error={message(errors.phone?.message)}
         {...register('phone')}
       />
-      <Button type="submit" className="self-start" disabled={isSubmitting} aria-busy={isSubmitting}>
+      <Button
+        type="submit"
+        className="w-full sm:w-auto sm:self-start"
+        disabled={isSubmitting}
+        aria-busy={isSubmitting}
+      >
         {isSubmitting ? t('profile:saving') : t('profile:save')}
       </Button>
     </form>

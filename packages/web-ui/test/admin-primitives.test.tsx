@@ -37,6 +37,43 @@ function classesOf(root: ParentNode): string[] {
 }
 
 describe('NFR-022 S2 shared primitives', () => {
+  it('NFR-022 keeps the labelled selector in place while its options load', () => {
+    const { rerender } = render(<NativeSelect aria-label="role" aria-busy />);
+    const picker = screen.getByRole('combobox', { name: 'role' });
+    expect(picker).toBeDisabled();
+    expect(
+      picker.parentElement?.querySelector('[aria-hidden="true"][data-slot="skeleton"]'),
+    ).toBeInTheDocument();
+    rerender(
+      <NativeSelect aria-label="role">
+        <option>Dispatcher</option>
+      </NativeSelect>,
+    );
+    expect(picker).toBeEnabled();
+    expect(picker.parentElement?.querySelector('[data-slot="skeleton"]')).toBeNull();
+  });
+
+  it('NFR-022 uses the available panel width for dense tables and keeps a single accessible label', () => {
+    render(
+      <Table wide>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Priority</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell mobileLabel="Priority">42</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(screen.getByRole('table').parentElement).toHaveClass('@container/wide');
+    expect(screen.getByRole('columnheader')).toHaveAccessibleName('Priority');
+    expect(screen.getByRole('cell')).toHaveAccessibleName('42');
+    expect(screen.getByRole('cell').firstElementChild).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('NFR-022 use semantic tokens and logical properties only (dialog open, RTL)', () => {
     render(
       <div dir="rtl">

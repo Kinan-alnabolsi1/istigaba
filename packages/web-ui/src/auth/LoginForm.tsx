@@ -3,11 +3,10 @@
 // the Operations Room, the secure-session note. Data access stays in the app: `onSubmit` performs
 // the login and throws the normalised ApiError on failure. Copy comes from the `web` namespace.
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Lock } from 'lucide-react';
+import { Lock, LogIn } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { BrandMark } from '../components/brand-mark';
 import { PasswordField, TextField } from '../components/form-field';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
@@ -45,11 +44,12 @@ export function LoginForm({ app = 'ops', onSubmit, notice }: LoginFormProps) {
   });
 
   return (
-    <div className="flex w-full flex-col gap-6">
+    <div className="flex w-full flex-col gap-5">
       <div className="flex flex-col gap-4">
-        <BrandMark label={t('web:brand.mark')} size={48} />
         <div className="flex flex-col gap-1.5">
-          <h2 className="text-[26px] leading-[1.35] font-bold">{t(`web:${app}.loginTitle`)}</h2>
+          <h2 className="text-2xl lg:text-[28px] leading-[1.35] font-bold">
+            {t(`web:${app}.loginTitle`)}
+          </h2>
           <p className="text-sm text-text-secondary">{t(`web:${app}.loginSubtitle`)}</p>
         </div>
       </div>
@@ -83,15 +83,16 @@ export function LoginForm({ app = 'ops', onSubmit, notice }: LoginFormProps) {
         />
         <Button
           type="submit"
-          className="mt-1 w-full"
+          className="mt-1 min-h-12 w-full text-base"
           disabled={isSubmitting}
           aria-busy={isSubmitting}
         >
+          <LogIn aria-hidden className="size-5 rtl:-scale-x-100" />
           {isSubmitting ? t('auth:submitting') : t('web:auth.submit')}
         </Button>
       </form>
       {app === 'ops' ? (
-        <p className="flex items-start gap-2 text-xs text-muted-foreground">
+        <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground">
           <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           {t('web:ops.secureNote')}
         </p>

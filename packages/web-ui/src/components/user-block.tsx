@@ -14,7 +14,9 @@ export interface UserBlockProps {
 
 export function UserBlock({ name, role, signOutLabel, onSignOut, renderName }: UserBlockProps) {
   const initial = Array.from(name.trim())[0] ?? '';
-  const nameNode = <span className="truncate text-sm font-bold text-text-on-chrome">{name}</span>;
+  const nameNode = (
+    <span className="line-clamp-2 wrap-anywhere text-sm font-bold text-text-on-chrome">{name}</span>
+  );
   return (
     <div className="flex items-center gap-2.5 px-1">
       <span
@@ -32,7 +34,7 @@ export function UserBlock({ name, role, signOutLabel, onSignOut, renderName }: U
         aria-label={signOutLabel}
         title={signOutLabel}
         onClick={onSignOut}
-        className="grid size-10 shrink-0 place-items-center rounded-md text-sidebar-foreground transition-colors duration-150 ease-out hover:bg-sidebar-hover focus-visible:outline-sidebar-ring"
+        className="grid size-11 md:size-10 shrink-0 place-items-center rounded-md text-sidebar-foreground transition-colors duration-150 ease-out hover:bg-sidebar-hover focus-visible:outline-sidebar-ring"
       >
         {/* The arrow points out of the sidebar in both directions. */}
         <LogOut className="size-[18px] rtl:-scale-x-100" aria-hidden="true" />

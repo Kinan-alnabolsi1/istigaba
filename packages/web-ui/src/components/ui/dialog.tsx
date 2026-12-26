@@ -43,7 +43,7 @@ function DialogContent({
         {children}
         <DialogPrimitive.Close
           aria-label={closeLabel}
-          className="absolute end-4 top-4 inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-state-hover hover:text-foreground"
+          className="absolute end-2 top-2 inline-flex size-11 sm:end-4 sm:top-4 sm:size-9 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-state-hover hover:text-foreground"
         >
           <X className="size-5" aria-hidden />
         </DialogPrimitive.Close>
@@ -56,7 +56,10 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn('flex flex-col gap-1 border-b border-border px-6 py-5 pe-16', className)}
+      className={cn(
+        'flex shrink-0 flex-col gap-1 border-b border-border ps-4 py-4 pe-14 sm:ps-6 sm:py-5 sm:pe-16',
+        className,
+      )}
       {...props}
     />
   );
@@ -66,7 +69,10 @@ function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-body"
-      className={cn('flex flex-col gap-4 overflow-y-auto px-6 py-5', className)}
+      className={cn(
+        'flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:px-6 sm:py-5',
+        className,
+      )}
       {...props}
     />
   );
@@ -77,7 +83,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="dialog-footer"
       className={cn(
-        'flex flex-wrap items-center justify-end gap-3 border-t border-border bg-muted px-6 py-4',
+        'flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-muted p-3 max-sm:[&>button]:flex-auto max-sm:[&>button]:basis-28 sm:gap-3 sm:px-6 sm:py-4',
         className,
       )}
       {...props}

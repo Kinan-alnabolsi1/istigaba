@@ -1,128 +1,96 @@
-// Theme and language controls shared by web-ops and web-admin. No strings here: labels come from
-// @istigaba/i18n via the app. Selection is never shown by colour alone (fill + weight/border +
-// aria-pressed / aria-checked).
 import type { ThemePreference } from '@istigaba/config';
 import type { Language } from '@istigaba/i18n';
-import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
-import { useRef, type KeyboardEvent } from 'react';
-import { cn } from '../lib/utils';
+import { Check, ChevronDown, Globe2, Monitor, Moon, Sun } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 
-/** Theme: a 3-option radio group (system, light, dark) with Monitor, Sun and Moon icons. */
-export function ThemeSwitcher(props: {
+const modes = { system: Monitor, light: Sun, dark: Moon } as const;
+const control =
+  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-md px-2.5 text-sm font-semibold text-foreground hover:bg-state-hover focus-visible:bg-state-hover data-[state=open]:bg-muted transition-colors duration-150';
+
+export function ThemeSwitcher({
+  value,
+  onChange,
+  labels,
+  dir,
+}: {
   value: ThemePreference;
   onChange: (value: ThemePreference) => void;
   labels: { label: string; system: string; light: string; dark: string };
+  dir?: 'ltr' | 'rtl';
 }) {
-  const { labels, value, onChange } = props;
-  const options: { value: ThemePreference; label: string; Icon: LucideIcon }[] = [
-    { value: 'system', label: labels.system, Icon: Monitor },
-    { value: 'light', label: labels.light, Icon: Sun },
-    { value: 'dark', label: labels.dark, Icon: Moon },
-  ];
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-
-  // WAI-ARIA radio group: arrows move and select; Left/Right follow the reading direction.
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
-    const forward = ['ArrowDown', rtl ? 'ArrowLeft' : 'ArrowRight'];
-    const backward = ['ArrowUp', rtl ? 'ArrowRight' : 'ArrowLeft'];
-    let next = -1;
-    if (forward.includes(event.key)) next = (index + 1) % options.length;
-    else if (backward.includes(event.key)) next = (index - 1 + options.length) % options.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = options.length - 1;
-    if (next < 0) return;
-    event.preventDefault();
-    const option = options[next];
-    if (!option) return;
-    onChange(option.value);
-    refs.current[next]?.focus();
-  };
-
+  const Current = modes[value];
   return (
-    <div
-      role="radiogroup"
-      aria-label={labels.label}
-      className="inline-flex h-9 items-center gap-0.5 rounded-md border border-input bg-card p-0.5"
-    >
-      {options.map(({ value: option, label, Icon }, index) => {
-        const checked = option === value;
-        return (
-          <button
-            key={option}
-            ref={(el) => {
-              refs.current[index] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            aria-label={label}
-            tabIndex={checked ? 0 : -1}
-            onClick={() => onChange(option)}
-            onKeyDown={(event) => onKeyDown(event, index)}
-            className={cn(
-              'group relative grid size-8 place-items-center rounded-unit border transition-colors duration-150 ease-out',
-              checked
-                ? 'border-selected-border bg-surface-selected text-foreground'
-                : 'border-transparent text-muted-foreground hover:bg-state-hover hover:text-foreground',
-            )}
-          >
-            <Icon className="size-4" strokeWidth={checked ? 2.5 : 2} aria-hidden="true" />
-            {/* Tooltip (visual; the accessible name is aria-label). */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-full z-10 mt-1.5 rounded-sm bg-foreground px-2 py-1 text-xs font-bold whitespace-nowrap text-background opacity-0 shadow-popover transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-            >
-              {label}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <DropdownMenu.Root modal={false} dir={dir ?? 'ltr'}>
+      <DropdownMenu.Trigger
+        type="button"
+        aria-label={labels.label}
+        aria-description={labels[value]}
+        title={labels[value]}
+        className={control + ' group'}
+      >
+        <Current className="size-[19px]" aria-hidden />
+        <ChevronDown
+          className="size-3.5 text-muted-foreground motion-safe:transition-transform group-data-[state=open]:rotate-180"
+          aria-hidden
+        />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="center"
+          sideOffset={6}
+          collisionPadding={12}
+          aria-label={labels.label}
+          className="z-[1200] w-48 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-card p-1.5 text-card-foreground shadow-popover"
+        >
+          <DropdownMenu.Label className="px-3 py-2 text-xs font-semibold text-muted-foreground">
+            {labels.label}
+          </DropdownMenu.Label>
+          <DropdownMenu.RadioGroup value={value}>
+            {(['system', 'light', 'dark'] as const).map((mode) => {
+              const Icon = modes[mode];
+              return (
+                <DropdownMenu.RadioItem
+                  key={mode}
+                  value={mode}
+                  onSelect={() => onChange(mode)}
+                  className="flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-md px-3 text-sm font-medium data-[state=checked]:bg-surface-selected data-[state=checked]:font-bold data-[highlighted]:bg-muted data-[highlighted]:ring-1 data-[highlighted]:ring-inset data-[highlighted]:ring-border-subtle"
+                >
+                  <Icon className="size-[18px]" aria-hidden />
+                  {labels[mode]}
+                  <DropdownMenu.ItemIndicator className="ms-auto">
+                    <Check className="size-4" strokeWidth={2.5} aria-hidden />
+                  </DropdownMenu.ItemIndicator>
+                </DropdownMenu.RadioItem>
+              );
+            })}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 
-/**
- * Language: the design's segmented control ("عربي | EN"). The short text is visible; the full
- * language name is the accessible name. Active segment: `--primary` fill + bold + aria-pressed.
- */
-export function LanguageSwitcher(props: {
+/** Show the destination language in its own script. */
+export function LanguageSwitcher({
+  value,
+  onChange,
+  labels,
+}: {
   value: Language;
   onChange: (value: Language) => void;
-  labels: { label: string; ar: string; en: string; arShort?: string; enShort?: string };
+  labels: { label: string; ar: string; en: string };
 }) {
-  const { labels, value, onChange } = props;
-  const options = [
-    { value: 'ar' as const, name: labels.ar, short: labels.arShort ?? labels.ar },
-    { value: 'en' as const, name: labels.en, short: labels.enShort ?? labels.en },
-  ];
+  const next = value === 'ar' ? 'en' : 'ar';
   return (
-    <div
-      role="group"
-      aria-label={labels.label}
-      className="inline-flex h-9 overflow-hidden rounded-md border border-input bg-card"
+    <button
+      type="button"
+      className={control}
+      lang={next}
+      aria-description={labels.label}
+      onClick={() => onChange(next)}
     >
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            lang={option.value}
-            aria-label={option.name}
-            aria-pressed={selected}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              'min-w-14 px-3 text-xs transition-colors duration-150 ease-out',
-              selected
-                ? 'bg-primary font-bold text-primary-foreground'
-                : 'font-medium text-foreground hover:bg-state-hover',
-            )}
-          >
-            {option.short}
-          </button>
-        );
-      })}
-    </div>
+      <Globe2 className="size-[18px]" aria-hidden />
+      <bdi>{labels[next]}</bdi>
+    </button>
   );
 }

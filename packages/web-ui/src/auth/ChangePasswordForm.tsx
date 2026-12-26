@@ -95,7 +95,12 @@ export function ChangePasswordForm({ onSubmit }: ChangePasswordFormProps) {
         error={message(errors.confirm?.message)}
         {...register('confirm')}
       />
-      <Button type="submit" className="self-start" disabled={isSubmitting} aria-busy={isSubmitting}>
+      <Button
+        type="submit"
+        className="w-full sm:w-auto sm:self-start"
+        disabled={isSubmitting}
+        aria-busy={isSubmitting}
+      >
         {isSubmitting ? t('password:submitting') : t('password:submit')}
       </Button>
     </form>

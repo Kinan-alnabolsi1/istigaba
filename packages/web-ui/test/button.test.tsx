@@ -8,6 +8,11 @@ const HARD_CODED =
 const variants = ['default', 'destructive', 'outline', 'secondary', 'ghost', 'link'] as const;
 
 describe('NFR-022 web-ui Button', () => {
+  it('NFR-022 wraps long translated button labels and uses a touch target on narrow screens', () => {
+    expect(buttonVariants()).toContain('whitespace-normal');
+    expect(buttonVariants()).toContain('min-h-11');
+    expect(buttonVariants({ size: 'icon-sm' })).toContain('size-11');
+  });
   it('NFR-022 renders a native button with the default token classes (DESIGN_TOKENS §8.1)', () => {
     render(<Button>حفظ</Button>);
     const button = screen.getByRole('button', { name: 'حفظ' });
