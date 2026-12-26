@@ -1086,7 +1086,7 @@ export interface paths {
         };
         /**
          * [FR-012] List geographic alerts addressed to me
-         * @description Returns hazard, description and time, newest first. Eligibility was evaluated when the alert was sent (consent and last known location). Whether a user who later enters an area should also see older alerts is open (D-16).
+         * @description Returns alerts newest first with the authored title and description. Eligibility is determined at send time (D-16). There is no backfill for later arrivals. Access follows the caller's notification, including after it is read, until the notification is purged by the read-notification retention policy (90 days from creation).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1452,7 +1452,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-027] Create and send a geographic alert
-         * @description Stores `geographic_alerts` (`center`, `radius_m` in metres, WGS-84). Recipients are active users with `location_consent = true` whose `last_known_location` lies within `radius_m` of `center` (geography distance); users without consent never receive it. One `notifications` row (`geographic_alert`) is created per recipient and delivered via the `geographic_alert.received` event. Fan-out runs as a background job after the alert row commits. The send is audited (action `alert.send`). The response gives only `recipient_count`.
+         * @description The send is audited as `alert.send`. At send time the server selects active users of all roles with location consent and a personal location updated in the last `location_freshness_minutes` (default 15, configurable 1–1440), not in the future. The radius and freshness boundaries are inclusive. Unit GPS does not count. After commit, queued fan-out rechecks consent and account activity before creating one geographic notification per eligible recipient and delivering the private events. The response includes the created alert and the eligible count at send, not a delivery receipt.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1503,7 +1503,7 @@ export interface paths {
         };
         /**
          * [FR-030] Export statistics or the report list as PDF or Excel
-         * @description Synchronous download. `dataset=statistics` exports the dashboard indicators; `dataset=reports` exports the filtered report list (the SRS wording is ambiguous, D-14b). **Exports never contain reporter identity for anonymous reports, and contain no reporter personal data at all** (recommended default, D-19b). Each export is audited (`report.export`, proposed).
+         * @description Synchronous download. `dataset=statistics` exports the dashboard indicators; `dataset=reports` exports the filtered report list (the SRS wording is ambiguous, D-14b). **Exports never contain reporter identity for anonymous reports, and contain no reporter personal data at all** (recommended default, D-19b). Each export is audited (`report.export`). The default limit is five requests per user per hour.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -2683,7 +2683,7 @@ export interface components {
             title: string;
             hazard_description: string;
             center: components["schemas"]["GeoPoint"];
-            /** @description Metres. Upper bound is undefined by the SRS (D-13). */
+            /** @description Metres. The configured alert_max_radius_m (100–50000, default 50000) may lower the ceiling. */
             radius_m: number;
         };
         GeographicAlert: {
@@ -2699,7 +2699,7 @@ export interface components {
         };
         GeographicAlertCreated: {
             alert: components["schemas"]["GeographicAlert"];
-            /** @description Number of eligible users (consent = true and last known location inside the circle). Recipients themselves and their locations are never returned. */
+            /** @description Number eligible at send time before delivery checks. Recipients themselves and their locations are never returned. */
             recipient_count: number;
         };
         AreaAlert: {
@@ -2726,7 +2726,7 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
-        /** @description Aggregates only; no personal or per-reporter data. Metric definitions are pending approval (D-14). */
+        /** @description Aggregates only. Reports are counted once and missing severity is grouped under unclassified (D-14). */
         StatisticsOverview: {
             period?: {
                 /** Format: date-time */
@@ -2747,9 +2747,9 @@ export interface components {
             by_source?: {
                 [key: string]: number;
             };
-            /** @description Proposed definition - mean of (first `en_route_at` - `reports.created_at`). */
+            /** @description Mean seconds from report creation to first departure across assignments, null when no report has a departure. */
             avg_response_time_seconds?: number | null;
-            /** @description Proposed definition - share of closed reports not closed as false/duplicate (needs a structured close reason - D-14). */
+            /** @description Unavailable (null) until false and duplicate closures have structured labels. Free text is never classified for this indicator (D-14). */
             confirmation_rate?: number | null;
         };
         HeatmapCell: {
@@ -4531,8 +4531,10 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -5043,8 +5045,10 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -5101,6 +5105,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };

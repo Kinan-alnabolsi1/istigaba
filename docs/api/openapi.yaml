@@ -2618,7 +2618,7 @@ paths:
       operationId: listMyAreaAlerts
       summary: "[FR-012] List geographic alerts addressed to me"
       description: |-
-        Returns hazard, description and time, newest first. Eligibility was evaluated when the alert was sent (consent and last known location). Whether a user who later enters an area should also see older alerts is open (D-16).
+        Returns alerts newest first with the authored title and description. Eligibility is determined at send time (D-16). There is no backfill for later arrivals. Access follows the caller's notification, including after it is read, until the notification is purged by the read-notification retention policy (90 days from creation).
 
         **Authorization**
         - Authentication required (Bearer JWT).
@@ -2638,6 +2638,7 @@ paths:
         - geographic_alerts
         - notifications
       x-mechanism: endpoint
+      x-rate-limited: true
       parameters:
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PerPageParam"
@@ -2658,10 +2659,17 @@ paths:
                       $ref: "#/components/schemas/AreaAlert"
                   meta:
                     $ref: "#/components/schemas/PageMeta"
+              examples:
+                areaAlerts:
+                  value: {"data":[{"id":"0de0a80a-9553-45bc-a908-77cf4e92a47a","title":"تمرين قرب الحديقة","hazard_description":"تنبيه تجريبي ضمن الحي، لا يلزم أي إجراء.","center":{"latitude":33.5138,"longitude":36.2765},"radius_m":800,"created_at":"2026-12-25T09:30:00Z"},{"id":"2133462e-89c6-4c93-bd73-0c27be815f38","title":"اختبار التنبيهات","hazard_description":"تجربة نظام التنبيه الجغرافي فقط.","center":{"latitude":33.515,"longitude":36.277},"radius_m":1000,"created_at":"2026-12-25T08:20:00Z"}],"meta":{"page":1,"per_page":25,"total":2}}
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
   /me/location:
@@ -2823,6 +2831,9 @@ paths:
                       $ref: "#/components/schemas/Notification"
                   meta:
                     $ref: "#/components/schemas/PageMeta"
+              examples:
+                geographicAlert:
+                  value: {"data":[{"id":"b36141ee-546a-480b-b55f-47bf1ceb9f85","type":"geographic_alert","report_id":null,"alert_id":"0de0a80a-9553-45bc-a908-77cf4e92a47a","title":"تمرين قرب الحديقة","body":"تنبيه تجريبي ضمن الحي، لا يلزم أي إجراء.","is_read":false,"created_at":"2026-12-25T09:30:00Z"}],"meta":{"page":1,"per_page":25,"total":1,"unread_count":1}}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -3522,7 +3533,7 @@ paths:
       operationId: createGeographicAlert
       summary: "[FR-027] Create and send a geographic alert"
       description: |-
-        Stores `geographic_alerts` (`center`, `radius_m` in metres, WGS-84). Recipients are active users with `location_consent = true` whose `last_known_location` lies within `radius_m` of `center` (geography distance); users without consent never receive it. One `notifications` row (`geographic_alert`) is created per recipient and delivered via the `geographic_alert.received` event. Fan-out runs as a background job after the alert row commits. The send is audited (action `alert.send`). The response gives only `recipient_count`.
+        The send is audited as `alert.send`. At send time the server selects active users of all roles with location consent and a personal location updated in the last `location_freshness_minutes` (default 15, configurable 1–1440), not in the future. The radius and freshness boundaries are inclusive. Unit GPS does not count. After commit, queued fan-out rechecks consent and account activity before creating one geographic notification per eligible recipient and delivering the private events. The response includes the created alert and the eligible count at send, not a delivery receipt.
 
         **Authorization**
         - Authentication required (Bearer JWT).
@@ -3592,6 +3603,7 @@ paths:
       x-entities:
         - geographic_alerts
       x-mechanism: endpoint
+      x-rate-limited: true
       parameters:
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PerPageParam"
@@ -3612,10 +3624,14 @@ paths:
                       $ref: "#/components/schemas/GeographicAlert"
                   meta:
                     $ref: "#/components/schemas/PageMeta"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
   /operations/alerts/{alertId}:
@@ -3639,6 +3655,7 @@ paths:
       x-entities:
         - geographic_alerts
       x-mechanism: endpoint
+      x-rate-limited: true
       parameters:
         - $ref: "#/components/parameters/AlertIdPath"
       responses:
@@ -3654,6 +3671,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
   /operations/exports:
@@ -3663,7 +3682,7 @@ paths:
       operationId: exportReports
       summary: "[FR-030] Export statistics or the report list as PDF or Excel"
       description: |-
-        Synchronous download. `dataset=statistics` exports the dashboard indicators; `dataset=reports` exports the filtered report list (the SRS wording is ambiguous, D-14b). **Exports never contain reporter identity for anonymous reports, and contain no reporter personal data at all** (recommended default, D-19b). Each export is audited (`report.export`, proposed).
+        Synchronous download. `dataset=statistics` exports the dashboard indicators; `dataset=reports` exports the filtered report list (the SRS wording is ambiguous, D-14b). **Exports never contain reporter identity for anonymous reports, and contain no reporter personal data at all** (recommended default, D-19b). Each export is audited (`report.export`). The default limit is five requests per user per hour.
 
         **Authorization**
         - Authentication required (Bearer JWT).
@@ -7069,6 +7088,7 @@ components:
       properties:
         title:
           type: string
+          minLength: 1
           maxLength: 150
         hazard_description:
           type: string
@@ -7078,7 +7098,8 @@ components:
         radius_m:
           type: integer
           minimum: 1
-          description: Metres. Upper bound is undefined by the SRS (D-13).
+          maximum: 50000
+          description: Metres. The configured alert_max_radius_m (100–50000, default 50000) may lower the ceiling.
     GeographicAlert:
       type: object
       required:
@@ -7095,12 +7116,15 @@ components:
           format: uuid
         title:
           type: string
+          minLength: 1
         hazard_description:
           type: string
         center:
           $ref: "#/components/schemas/GeoPoint"
         radius_m:
           type: integer
+          minimum: 1
+          maximum: 50000
         created_by:
           $ref: "#/components/schemas/StaffRef"
         created_at:
@@ -7117,7 +7141,7 @@ components:
         recipient_count:
           type: integer
           description:
-            Number of eligible users (consent = true and last known location inside the circle). Recipients themselves
+            Number eligible at send time before delivery checks. Recipients themselves
             and their locations are never returned.
     AreaAlert:
       type: object
@@ -7134,12 +7158,15 @@ components:
           format: uuid
         title:
           type: string
+          minLength: 1
         hazard_description:
           type: string
         center:
           $ref: "#/components/schemas/GeoPoint"
         radius_m:
           type: integer
+          minimum: 1
+          maximum: 50000
         created_at:
           type: string
           format: date-time
@@ -7180,7 +7207,7 @@ components:
           format: date-time
     StatisticsOverview:
       type: object
-      description: Aggregates only; no personal or per-reporter data. Metric definitions are pending approval (D-14).
+      description: Aggregates only. Reports are counted once and missing severity is grouped under unclassified (D-14).
       properties:
         period:
           type: object
@@ -7213,7 +7240,7 @@ components:
           type:
             - number
             - "null"
-          description: Proposed definition - mean of (first `en_route_at` - `reports.created_at`).
+          description: Mean seconds from report creation to first departure across assignments, null when no report has a departure.
         confirmation_rate:
           type:
             - number
@@ -7221,8 +7248,7 @@ components:
           minimum: 0
           maximum: 1
           description:
-            Proposed definition - share of closed reports not closed as false/duplicate (needs a structured close
-            reason - D-14).
+            Unavailable (null) until false and duplicate closures have structured labels. Free text is never classified for this indicator (D-14).
     HeatmapCell:
       type: object
       required:
