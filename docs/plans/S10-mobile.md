@@ -1,6 +1,6 @@
 # S10 Area alerts — mobile plan (Track B: mobile-citizen)
 
-Status: **Approved by the owner on 2026-12-10, with the recommended answers to Q1–Q12** (§8.4, "Owner decisions"). **P0–P2 implemented on 2026-12-10 (uncommitted)**: data layer, Alerts tab, list, detail, home card with badge, notification tap, timer-free refresh and the P2 suites; Jest, typecheck, ESLint, Prettier, traceability, Android export and the Prism suite are green (results in `docs/progress-mobile.md`, 2026-12-10 S10 entry). **Still open:** P2-10 real-API run (written, skipped; waits for Track A S10-G1), P2-12 emulator visual pass (not done), Track A requests S10-G1..G7, G9, G10 (open), S10-G8 realtime (deferred). Nothing committed or pushed.
+Status: **Approved by the owner on 2026-12-10, with the recommended answers to Q1–Q12** (§8.4, "Owner decisions"). **P0–P2 implemented on 2026-12-10**: data layer, Alerts tab, list, detail, home card with badge, notification tap, timer-free refresh and the P2 suites; Jest, typecheck, ESLint, Prettier, traceability, Android export and the Prism suite are green (results in `docs/progress-mobile.md`, 2026-12-10 S10 entry). **P2-10 passed on real Laravel and P2-12 done on the emulator on 2026-12-27** (progress entry of that date). **Still open:** the joint check on a physical phone; area alerts in `mobile-field` (N-G6).
 Date: 2026-12-10. Scope: `apps/mobile-citizen` only (see §1.3 for `mobile-field`).
 Requirements: **FR-012** (view area alerts), with **FR-005** (home entry "My area alerts"), **FR-027** (citizen side only: consent and foreground location that make a citizen eligible), D-15, D-16, D-32, NFR-007, NFR-012, NFR-022.
 
@@ -561,9 +561,11 @@ Not touched: `apps/api`, `apps/ai-service`, `apps/web-*`, `packages/api-types`, 
 - [x] P1 tasks done; list and detail marked "no design, needs review" in `apps/mobile-citizen/design/INDEX.md` (2026-12-10).
 - [x] P2 suites green; gates in §6 P2 green (Jest citizen and field, `@istigaba/i18n`, typecheck, ESLint, Prettier, traceability, Android export); Prism suite green against `pnpm mock:api` (2026-12-10). Real-API suite written and skipped (P2-10, open).
 - [x] No identity field shown; no coordinates or alert text logged; nothing stored in AsyncStorage/SecureStore (`area-alerts-privacy.test.tsx`, NFR-012).
-- [ ] Arabic + English strings present and RTL/LTR covered in Jest (done); **light/dark and RTL/LTR on a device not checked**: emulator pass P2-12 still open.
+- [x] Arabic + English strings present and RTL/LTR covered in Jest; Arabic/English and light/dark seen on the emulator with the real API (P2-12, 2026-12-27).
 - [x] No dependency added; no Track A file touched; i18n diff insertions only (`ar.ts` +41/−0, `en.ts` +43/−0).
 - [x] Track A requests S10-G1..G10 recorded as open (`docs/progress-mobile.md`).
 - [x] `docs/progress-mobile.md` appended (done, next, blockers, open decisions) (2026-12-10).
 - [ ] Commits: Track B paths only, explicit `git add <paths>`, subjects with IDs (e.g. `feat(mobile-citizen): area alerts list and detail [FR-012,FR-005,NFR-022]`; i18n in its own commit `feat(i18n): mobile area alerts strings [FR-012,NFR-022]`), no AI attribution trailer (root §8).
-- [ ] Deferred and still open after local completion: real-API run (S10-G1), realtime (S10-G8), N-G6.
+- [x] S10-G1..G10 answered by Track A in `docs/api/CONTRACT_NOTES_TRACK_B.md` §S10 (2026-12-26). Realtime (S10-G8) done: `geographic_alert.received` refreshes the alerts list, `notification.created` the badge.
+- [x] P2-10 run on the real API: 4 of 4 (2026-12-27).
+- [ ] Still open: joint check on a physical phone; N-G6 presentation in the field app.

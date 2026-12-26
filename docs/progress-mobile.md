@@ -3062,3 +3062,84 @@ Started on `449e437`; Track A's release `3bde1bb` (6 commits, no contract, share
 - Joint: J7 and S8-04 again with the real stack, then J1–J9 on a physical phone (§21.4).
 - Track A: provide the running stack.
 - Deferred by the owner on 2026-12-25: speech and audio improvement.
+
+## 2026-12-25 — S9 P4-RT: live chat, forward cursor, sign-out clearing (FR-025, FR-010, D-18, NFR-004, NFR-007, NFR-011, NFR-013) — Implemented and verified on the emulator with the real backend; joint phone acceptance pending
+
+S8 close-out published first: `dd3bf47`, `20b5e21`, `033c1f6`, `c59a5e2`, `1304e74` on `main`; CI run 51844393632 green (secrets, JS, API, AI). Base: Track A's S9 release `2682e29`. Decisions and results: `docs/plans/S9-mobile.md` §11–§12.
+
+**Changed (Track B only):**
+- `packages/mobile-auth`: `joinReportChat` on the shared realtime client (one report UUID, no payload leaves the module, 403/404 leaves the channel).
+- `apps/mobile-citizen`: `useChatRealtime`; `useChatMessages` keeps a separate forward `cursor` (S9-G4), queues one trailing read per burst of signals, drops messages on 403/404; `useRealtimeClient`; `clearCacheOnSignOut` (a session that expires now clears server data from memory, as logout did); NUL refused in the message schema.
+- **Defect fixed (S9-G4):** catch-up started from the greatest message shown, so a sent message could hide an earlier unread operator message for good.
+- `apps/mobile-field`: test mock only. No i18n, contract, dependency or Track A file change.
+
+**Gates:** Jest citizen 916 passed / 102 skipped, field 295 / 45; with Prism citizen 70, field 41; mobile-auth 97 / 12 skipped; i18n 8; typecheck, ESLint, Prettier clean; traceability exit 0. Three deliberate breakages (sign-out clearing, read on signal, focus-only join) each failed the new tests.
+
+**Emulator (Pixel_8, real Laravel, Reverb, `broadcasts` worker; operator role played over REST, not in the Web Ops UI):** operator message on screen without a touch (server read about 1 s after the send), also while typing; composer above the keyboard; send from the phone; Reverb stopped, message sent, Reverb back: caught up on reconnect (the retried broadcast had gone out earlier, to nobody); nothing read in the background, caught up on return; connection cut during a send: text kept, nothing resent, one copy stored after the manual send; report closed while writing: composer off, draft and history kept; operator sees "Anonymous Reporter". Arabic dark and English light. Three fictional reports were created in the local demo database and closed.
+
+**AI bundle:** received (`istigaba-S8-Track-B.zip`, checksums match), installed outside the repository. Text extraction runs here on CPU (58 and 227 ms on two fictional sentences). Voice does not: Whisper large-v3 is not downloaded, FFprobe is not installed, and the standard launcher needs an NVIDIA GPU (this machine has Intel Iris Xe). The CUDA wheels were left out of the environment. Real drafts through Laravel also need the pending local migration `2026_12_14_000001_add_s8_columns_to_ai_extractions`.
+
+**Remaining:**
+- S8, Track B: none known in code. Joint: J7 and S8-04 by Track A on the real stack, J1–J9 on a physical phone.
+- S9, Track B: none known in code. Joint: chat on a physical phone with Web Ops.
+- To check: `mobile-field` also keeps server data in memory when a session expires without a logout.
+
+## 2026-12-26 — S8 on the real AI stack; label truncation fixed (FR-008, FR-010, FR-013, FR-014, FR-016, FR-017, NFR-020, NFR-022) — Verified on the emulator; not committed; joint phone acceptance pending
+
+Base `1304e74` (= `origin/main`, contains `3bde1bb`; no new Track A change). The uncommitted S9 work of 2026-12-25 is untouched.
+
+**Local setup (outside Git):** Attempt 2 checksums match; Whisper large-v3 downloaded with the project script, every file matches its manifest; FFmpeg 9.1 (winget, approved by the owner); migration `2026_12_14_000001` applied to the local database. No NVIDIA GPU, so `s8-demo.mjs --serve` cannot run: the START-HERE §5 CPU fallback was used, with an in-memory key. No `.env` file was changed.
+
+**Passed (Pixel_8 emulator, Arabic, real API badge; dispatcher in the real Web Ops page):**
+- Text: real draft, edited, identity hidden, confirmed once: one report, live in Web Ops about 1 s after creation, "Anonymous Reporter". A second confirm over the API returned the same report.
+- Voice: recording, transcript, edit, anonymous confirm, one report live in Web Ops; no identity on the detail page; recording deleted from the phone and none left on the server.
+- J6: `real-api.ai-drafts.test.ts` (4600 characters); in the app 4849 characters kept, message and manual link, no draft.
+- J7 / S8-01, AI process stopped, Laravel 503: text with the keyboard open and closed, clean launch, dark and light, and voice. No crash, one manual form, text kept.
+- S8-04: a fresh assistant after confirm and Back, text and voice.
+
+**Voice on this CPU (cap: 40 s for transcription):** the voice was synthetic (Windows Arabic voice, injected into the emulator), not a person. A 7 s sentence took 13–20 s with `OMP_NUM_THREADS=10` (28–29 s without) with the emulator idle. In the app it took 15 s once warm with the emulator at a lower priority; 36–55 s otherwise, and above 40 s the app fell back to the manual form. A 60 s recording took 55 s and fell back. One word was misheard ("وبدن" for "وبدنا").
+
+**Defect fixed (Track B):** chip labels lost their last letters or word ("تسرب غاز" → "تسرب"). The 2026-12-25 `Button` correction used the same shrinking that turned out to drop words. New `LabelText` (`packages/ui`), used by `Button`, `ChoiceGroup`, `TypeStep`, `FilterChips`; whole on four visits on the emulator. New `chip-labels.test.tsx`; the old Button test moved there. Both apps use `Button` and `ChoiceGroup`; the field app was not opened natively.
+
+**Gates:** mobile-citizen Jest 920 passed / 102 skipped, mobile-field 295 / 45 skipped, mobile-auth Vitest 93 / 16 skipped (skipped = need Prism or the real API); Jest exits by itself with no worker-shutdown warning. ESLint, Prettier, typecheck of the four Track B workspaces and traceability pass.
+
+**For Track A:** the START-HERE §5 PHP command lacks `max_execution_time`. With the php.ini default (30 s) on Windows a slow transcription ends in a 500 instead of a draft; `docs/plans/S8.md` §3.6 already asks for ≥ 75 s. 75 was used here.
+
+**Remaining:** J5, J8, J9, English, a human voice and a physical phone with Track A. `mobile-field` still keeps server data in memory when a session expires without a logout. Local demo data: 4 fictional AI reports left open, some unconfirmed drafts (purged after 7 days), one J6 test citizen.
+
+## 2026-12-26 — Track A sync to `e5e8fc6` (S10/S11): live alerts list, P2-10 dispatcher session (FR-005, FR-012, FR-027) — Jest and Prism green; real API and device not run; not committed
+
+Baseline `1304e74` → `e5e8fc6` (3 commits touch shared files). No breaking contract change for mobile. S11 needs nothing from Track B.
+
+**Changed (Track B only):**
+- `mobile-citizen/src/lib/realtime.ts` (S10-G8): `geographic_alert.received` on the existing `private-user.{id}` subscription refreshes the alerts list; a reconnect does too. The badge still follows `notification.created`. The payload is not read.
+- `test/real-api.area-alerts.test.ts` (P2-10): the Dispatcher has its own client with `getAccessToken`; the manual `Authorization` header, which the shared client removes, is gone.
+- `test/area-alerts.prism.test.ts` (S10-G7): the named examples `areaAlerts` and `geographicAlert`, and the 400 and 429 responses.
+
+**Gates:** Jest citizen 921 passed / 105 skipped, field 295 / 45 skipped; Prism citizen 73, field 41; mobile-auth 93 / 16 skipped; i18n 8; typecheck, ESLint, Prettier clean. P2-10 against Prism only showed that the dispatcher request is now authenticated.
+
+**Remaining:** run P2-10 (4 cases) on real Laravel with a queue worker on `broadcasts,notifications,alerts,default`; then badge, list, detail, notification tap, read, opt-out and foreground reconnect on a device (P2-12). `composer install` in `apps/api` first (Carbon 3.17.0).
+
+## 2026-12-27 — S10 on real Laravel, field session expiry, first position without network location (FR-005, FR-012, FR-025, FR-027, FR-021, NFR-007, NFR-016, NFR-022) — Verified on the emulator; joint phone acceptance pending
+
+Base `e5e8fc6`. The owner approved commit and push. Everything ran against the test database `istigaba_test`; the development database and the `.env` files were not changed.
+
+**Changed (Track B only):**
+- `mobile-field`: a session that expires now clears cached server data, as `mobile-citizen` already did (`clearCacheOnSignOut`). The new `session-expiry.test.tsx` failed without it.
+- **Defect fixed, both apps:** with Google Location Accuracy off, the balanced request never answers and never tries GPS, so no position reached the server and the citizen could not receive any area alert. `getPosition` now gives it 5 s, then also asks GPS, and takes the first answer. The 15 s limit is unchanged.
+
+**Real Laravel:** P2-10 `real-api.area-alerts.test.ts` 4 of 4. The first run failed 4 of 4: the demo accounts of the test database had an old password. `real-api.ui.test.tsx`: citizen 8 of 8, field 4 of 4; repeated runs reach the login and register limits (429), so the test cache was cleared once between runs.
+
+**Emulator (Pixel_8, real API, Reverb, queue worker):**
+- Citizen: an alert appeared in the open list without a touch, newest first; badge; detail; opening an alert lowered the unread count; notification tap opened its alert; an alert sent while the app was in the background was there on return. After opt-out the stored position was gone, the next alert had 0 recipients and nothing arrived.
+- Field: with the account deactivated on the server, the next request led to the sign-in screen with its notice; another unit then signed in and saw only its own data. Positions of both units were stored.
+- Citizen alerts list in Arabic and English, each light and dark. Field missions and account in English dark, account in English light, missions and unit in Arabic light.
+
+**Gates:** Jest citizen 924 passed / 105 skipped, field 298 / 45 skipped; Prism citizen 73, field 41, mobile-auth 97; mobile-auth 93 / 16 skipped; i18n 8; repository scripts 64; typecheck, ESLint, Prettier, traceability, OpenAPI lint, generated types and tokens, both Android bundles, and `pnpm audit --audit-level high` pass.
+
+**Limits:**
+- After the location permission is granted, the first position can take up to one 60 s cycle to reach the server; until then no alert can arrive.
+- The field app opens no alert from a `geographic_alert` notification (N-G6, deferred).
+- Not run: a physical phone, iOS, an alert with Web Ops as the sender (the dispatcher role was played over REST).
+
+**Remaining:** joint acceptance on a physical phone (S8 J1–J9, S9 chat, S10 alerts) with Track A.

@@ -609,6 +609,7 @@ Out of the phone test: server-side zero-audio (Track A tests), NFR-005 accuracy 
 | Q15 race | The "Stop sending?" dialog could go Back from the wrong screen when the answer arrived while it was open | The dialog outlived the upload | `VoiceMessageScreen.tsx`: "leave" does nothing once the upload has ended or the screen is gone |
 | Keyboard | On Android the keyboard covered the composer and lower form fields | With SDK 57 edge-to-edge the window is no longer resized, and `KeyboardAvoidingView` had no Android behaviour | `KeyboardAvoider` in `packages/ui`, used by both `Screen` components, the assistant and the chat |
 | Labels | "تأكيد وإرسال البلاغ" and "إلغاء المسودة" could lose their last word on Android | A label laid out a pixel too narrow wrapped onto a hidden second line | One-line labels; `Button` shrinks a label that is too long for a narrow button (to 70 % at most) |
+| Labels (2026-12-26) | The correction above was not enough: on the manual form "ابتزاز", "انهيار" and "تسرب غاز" lost their last letters or word, mostly on a second visit | Text a fraction too narrow; `adjustsFontSizeToFit` itself also dropped words | `LabelText` in `packages/ui` (one line + end padding with an equal negative margin, no shrinking), used by `Button`, `ChoiceGroup`, the report-type chips and the My Reports filters. A label that is really too long now ends in "…" instead of shrinking |
 
 **Speech and audio improvement is deferred by the owner (2026-12-25):** no change to microphone presets, noise handling, recording format or limits, the speech model or the AI contract.
 
@@ -618,7 +619,20 @@ Track A passed J1–J6, J8 and J9 on its emulator on 2026-12-24 (`docs/plans/S8.
 
 1. **J7 text:** stop the AI service, send a text with the keyboard open, then again with it closed. Expected: no crash; one manual form with the banner and the full text; no report in Web Ops. Press Back: home. Start the AI service: the assistant works again.
 2. **J7 voice:** AI service stopped, send a recording. Expected: an empty manual form with the banner, no invented text, no crash.
-3. **S8-04:** confirm a text draft, then Back from the report; repeat with a voice draft. Expected: a fresh assistant each time, and exactly one report per draft in Web Ops. Leave a pending draft unconfirmed and go Back: it is still offered.
+3. **S8-04:** confirm a text draft, then Back from the report; repeat with a voice draft. Expected: a fresh assistant each time, and exactly one report per draft in Web Ops. Back from the review of a pending draft asks "Discard draft?" (Q10); "Continue editing" keeps it. Leaving the assistant itself starts a fresh one (the draft expires on the server).
 4. **J6:** run `real-api.ai-drafts.test.ts` (§21.2), then paste the 4600 characters on the phone.
 5. **J1–J5, J8, J9** as in the §21.2 table. For J5 also check that the field app updates live and after the network is turned off and on.
 6. **Keyboard and labels, on a small phone if possible:** composer, manual form and login stay above the keyboard; no button label is cut, in ar and en, light and dark. The chat composer can only be checked once the chat backend (S9) exists.
+
+### 21.5 Real-stack results on the Track B machine (2026-12-26)
+
+Emulator, real Laravel, frozen Attempt 2 and Whisper large-v3 on CPU. Details: `docs/progress-mobile.md`, 2026-12-26. This is not the joint physical-phone acceptance.
+
+| Check | Result |
+|---|---|
+| J1, J2 (ar, light), J3 text | Pass; J3 without device location |
+| J4 voice | Pass with an injected synthetic voice; needs the CPU settings below |
+| J6 | Pass: API with 4600 characters, app with 4849 |
+| J7 text and voice, S8-01 | Pass |
+| S8-04 text and voice | Pass |
+| J5, J8, J9, English, physical phone, human voice | Not run |
