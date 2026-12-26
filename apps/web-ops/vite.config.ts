@@ -9,10 +9,11 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   // `vite` → real Laravel API (VITE_API_BASE_URL); `vite --mode mock` → Prism (VITE_MOCK_API_BASE_URL).
   const api = resolveApiTarget(mode, env);
-  // CSP img-src for the map tiles (S3): Esri's tile host (the local development default, see
-  // src/components/map/tiles.ts) plus the origins of any configured VITE_MAP_TILE_URL(_DARK).
+  // Configured deployments allow only their tile origins. Local defaults are keyless.
   const tileOrigins = [
-    'https://server.arcgisonline.com',
+    ...(env.VITE_MAP_TILE_URL || env.VITE_MAP_TILE_URL_DARK
+      ? []
+      : ['https://server.arcgisonline.com', 'https://tile.openstreetmap.org']),
     ...[env.VITE_MAP_TILE_URL, env.VITE_MAP_TILE_URL_DARK]
       .filter((url): url is string => Boolean(url))
       .flatMap((url) =>

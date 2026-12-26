@@ -166,6 +166,7 @@ describe('NFR-002 NFR-004 FR-011 live subscriptions', () => {
     });
     expect([...echoState.listeners.keys()]).toEqual(['operations', 'user.u-1']);
     expect([...echoState.listeners.get('operations')!.keys()]).toEqual([
+      '.alert.created',
       '.report.created',
       '.report.status_changed',
       '.assignment.created',
@@ -178,7 +179,13 @@ describe('NFR-002 NFR-004 FR-011 live subscriptions', () => {
       echoState.listeners.get('operations')!.get('.report.created')!({ event: 'report.created' }),
     );
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['operations', 'reports'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['operations', 'statistics'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['operations', 'map'] });
+
+    act(() =>
+      echoState.listeners.get('operations')!.get('.alert.created')!({ event: 'alert.created' }),
+    );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['operations', 'alerts'] });
 
     // S7 (FR-021, FR-026): assignment and unit events refresh the dispatch and field unit queries too.
     invalidate.mockClear();

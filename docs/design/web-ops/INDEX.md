@@ -15,7 +15,7 @@ Routes and folders are under `apps/web-ops/src`. "—" means not built yet; the 
 | 07 | `edit-report` | Edit report data | `features/reports` `EditReportDialog` | **S6** |
 | 08 | `close-report` | Close report | `features/reports` `CloseReportDialog` (S7: D-03 warning when a mission is active) | **S6** (close), **S7** (early close, D-03) |
 | 09 | `field-units` | Field units list / availability | `/field-units` → `features/dispatch` `FieldUnitsPage` | **S7** |
-| 10 | `geographic-alerts` | Geographic alert composer | — (`features/alerts`) | S10 |
-| 11 | `statistics-export` | Statistics charts and export | — (`features/statistics`, `features/exports`) | S11 |
+| 10 | `geographic-alerts` | Geographic alert composer | `/alerts` (`features/alerts`) | S10 |
+| 11 | `statistics-export` | Statistics charts and export | `/statistics` (`features/statistics`, `features/exports`) | S11 |
 
 No page: `/profile`, `/profile/password` (S1, "no design, needs review"), chat (S9), notification panel (S6, `features/notifications` `NotificationBell`, "no design, needs review"). The top-bar live indicator and bell follow the top bar of pages 02–08 (S6, `features/realtime` `LiveIndicator`).

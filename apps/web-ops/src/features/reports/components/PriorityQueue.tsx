@@ -1,7 +1,7 @@
 // Priority queue (design p02, FR-022). Advisory order from the API; every card stays clickable so the
 // dispatcher's choice always wins. Chips narrow the already-loaded open reports on the client.
 import { cn } from '@istigaba/web-ui';
-import { Clock, Info } from 'lucide-react';
+import { Clock, Info, ListOrdered } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -42,19 +42,20 @@ export function PriorityQueue({ reports, total, selectedId, onSelect }: Priority
   }, [selectedId]);
 
   return (
-    <section aria-labelledby="queue-title" className="flex min-h-0 flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 id="queue-title" className="text-base font-bold">
+    <section aria-labelledby="queue-title" className="flex min-h-0 min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="queue-title" className="flex items-center gap-2 text-base font-bold">
+          <ListOrdered aria-hidden className="size-5" />
           {t('web:ops.queue.title')}
         </h2>
-        <span className="text-sm text-muted-foreground">
+        <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold text-muted-foreground">
           {t('web:ops.queue.count', { count: total })}
         </span>
       </div>
       <div
         role="group"
         aria-label={t('web:ops.queue.filtersLabel')}
-        className="flex flex-wrap gap-2"
+        className="grid grid-cols-2 gap-2"
       >
         {(Object.keys(MATCH) as Chip[]).map((key) => (
           <button
@@ -63,7 +64,7 @@ export function PriorityQueue({ reports, total, selectedId, onSelect }: Priority
             aria-pressed={chip === key}
             onClick={() => setChip(key)}
             className={cn(
-              'h-9 rounded-full border px-4 text-sm font-bold transition-colors',
+              'min-h-11 md:min-h-9 rounded-md border px-2 py-1 text-sm font-bold transition-colors',
               chip === key
                 ? 'border-primary bg-primary text-primary-foreground'
                 : 'border-border bg-card hover:bg-muted',
@@ -73,7 +74,7 @@ export function PriorityQueue({ reports, total, selectedId, onSelect }: Priority
           </button>
         ))}
       </div>
-      <p className="flex gap-2 text-sm text-muted-foreground">
+      <p className="flex gap-2 text-xs leading-5 text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
         {t('web:ops.queue.hint')}
       </p>
@@ -94,11 +95,13 @@ export function PriorityQueue({ reports, total, selectedId, onSelect }: Priority
                   onFocus={() => onSelect?.(report.id)}
                   aria-current={selectedId === report.id ? 'true' : undefined}
                   className={cn(
-                    'grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border bg-card p-4 text-start transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring',
-                    selectedId === report.id ? 'border-primary border-2' : 'border-border',
+                    'grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-lg border bg-card p-3 wrap-anywhere text-start transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring',
+                    selectedId === report.id
+                      ? 'border-primary ring-1 ring-inset ring-primary'
+                      : 'border-border',
                   )}
                 >
-                  <div className="row-span-3 text-center">
+                  <div className="row-span-3 flex min-w-14 flex-col items-center justify-center rounded-md bg-muted p-1 text-center">
                     <div className="text-xl font-bold tabular-nums">{score ?? '—'}</div>
                     <div className="text-xs text-muted-foreground">
                       {t('web:ops.queue.priority')}
@@ -116,7 +119,7 @@ export function PriorityQueue({ reports, total, selectedId, onSelect }: Priority
                     </span>
                     <SeverityBadge severity={report.severity} />
                   </div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <StatusBadge status={report.status} />
                     {waiting ? (
                       <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
@@ -125,7 +128,7 @@ export function PriorityQueue({ reports, total, selectedId, onSelect }: Priority
                       </span>
                     ) : null}
                   </div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <ReporterLabel reporter={report.reporter} />
                     <span className="text-sm text-muted-foreground">
                       {t(`reports:source.${report.source}`)}

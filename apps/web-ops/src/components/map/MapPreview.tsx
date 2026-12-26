@@ -9,11 +9,19 @@ export interface MapPreviewProps {
   latitude: number;
   longitude: number;
   category: string;
+  typeName: string;
   severity: MarkerSeverity | null;
   label: string;
 }
 
-export function MapPreview({ latitude, longitude, category, severity, label }: MapPreviewProps) {
+export function MapPreview({
+  latitude,
+  longitude,
+  category,
+  typeName,
+  severity,
+  label,
+}: MapPreviewProps) {
   return (
     <BaseMap
       center={[latitude, longitude]}
@@ -24,7 +32,7 @@ export function MapPreview({ latitude, longitude, category, severity, label }: M
     >
       <Marker
         position={[latitude, longitude]}
-        icon={reportMarkerIcon(category, severity, false)}
+        icon={reportMarkerIcon(category, severity, false, typeName)}
         keyboard={false}
         interactive={false}
         eventHandlers={{ add: (e) => labelMarker(e.target as L.Marker, label) }}

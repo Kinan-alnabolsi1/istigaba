@@ -2,7 +2,8 @@ import { resources } from '@istigaba/i18n';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type MockAdapter from 'axios-mock-adapter';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import L from 'leaflet';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { distanceKm, suggestedUnitTypes } from '../src/features/dispatch/lib/units';
 import { useLanguageStore } from '../src/stores/language.store';
@@ -337,6 +338,36 @@ describe('FR-026 D-01 reassign and the assignment card', () => {
 });
 
 describe('FR-021 field units page (design p09)', () => {
+  it('FR-021 starts over Syria even with a distant unit and frames filtered units only on demand', async () => {
+    signedInAt('/field-units');
+    const fit = vi.spyOn(L.Map.prototype, 'fitBounds');
+    try {
+      mock.onGet('/field-units').reply(200, {
+        data: [...UNITS, { ...UNITS[0], id: 5, location: { latitude: 0, longitude: 0 } }],
+      });
+      render(<App />);
+      await screen.findByText('شرطة البرامكة 3');
+      await userEvent.selectOptions(
+        screen.getByLabelText(ar.web.ops.fieldUnits.availability),
+        'offline',
+      );
+      expect(fit).toHaveBeenCalledTimes(1);
+      const initial = fit.mock.calls[0]![0];
+      const bounds = initial instanceof L.LatLngBounds ? initial : L.latLngBounds(initial);
+      expect(bounds.contains([0, 0])).toBe(false);
+      expect(
+        bounds.contains([
+          [32.4, 35.8],
+          [37.3, 42.3],
+        ]),
+      ).toBe(true);
+      await userEvent.click(screen.getByRole('button', { name: ar.web.ops.map.fit }));
+      expect(fit.mock.calls[1]?.[0]).toEqual([[33.51, 36.29]]);
+    } finally {
+      fit.mockRestore();
+    }
+  });
+
   it('FR-021 counts units by availability and filters the table', async () => {
     signedInAt('/field-units');
     render(<App />);

@@ -1,8 +1,7 @@
-// Basemap (DESIGN_TOKENS §10.1). Raster tiles cannot be recoloured, so light and dark use two tile
-// sources and swap on theme change; never a CSS filter. Local development defaults to Esri World Light
-// Gray / Dark Gray Canvas (no key; pale like the design) with their label layers on top. The production
-// provider is a separate decision (S3 gate G-06), set per deployment through VITE_MAP_TILE_URL(_DARK);
-// a custom URL replaces the base and drops the default label layer.
+// The themed gray basemaps use separate light and dark sources without CSS filters.
+// The local street layer uses the standard OSM service for interactive browsing only.
+// Keep deployment overrides isolated. Never switch a configured deployment to a public source.
+// https://operations.osmfoundation.org/policies/tiles/
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
 
 export interface TileSource {
@@ -32,16 +31,17 @@ function source(custom: string | undefined, esriBase: string, esriLabels: string
       };
 }
 
+export const STREET_TILES = source('https://tile.openstreetmap.org/{z}/{x}/{y}.png', '', '');
+export const HAS_CUSTOM_TILES = Boolean(
+  import.meta.env.VITE_MAP_TILE_URL || import.meta.env.VITE_MAP_TILE_URL_DARK,
+);
 export const LIGHT_TILES = source(
-  import.meta.env.VITE_MAP_TILE_URL,
+  import.meta.env.VITE_MAP_TILE_URL || import.meta.env.VITE_MAP_TILE_URL_DARK,
   'World_Light_Gray_Base',
   'World_Light_Gray_Reference',
 );
 export const DARK_TILES = source(
-  import.meta.env.VITE_MAP_TILE_URL_DARK,
+  import.meta.env.VITE_MAP_TILE_URL_DARK || import.meta.env.VITE_MAP_TILE_URL,
   'World_Dark_Gray_Base',
   'World_Dark_Gray_Reference',
 );
-
-/** Damascus, used only when there is nothing to centre on. */
-export const DEFAULT_CENTER: [number, number] = [33.5138, 36.2765];

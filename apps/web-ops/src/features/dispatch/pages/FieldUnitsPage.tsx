@@ -2,6 +2,8 @@
 // location are set by each unit's representative (D-21); this page only reads and stays live through
 // `field_unit.updated`. Availability is a labelled badge plus a coloured square, never colour alone.
 import {
+  LoadingSkeleton,
+  Skeleton,
   Alert,
   Badge,
   Button,
@@ -16,26 +18,15 @@ import {
   TableRow,
 } from '@istigaba/web-ui';
 import type L from 'leaflet';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Marker, useMap } from 'react-leaflet';
+import { Marker } from 'react-leaflet';
 import { BaseMap, labelMarker, unitMarkerIcon } from '../../../components/map';
 import { type UnitAvailability, useFieldUnitsList } from '../api/dispatch.api';
 import { useMinuteClock } from '../hooks/useMinuteClock';
 import { formatLastSeen } from '../lib/lastSeen';
 
 const AVAILABILITIES: readonly UnitAvailability[] = ['available', 'busy', 'offline'];
-
-function FitUnits({ coords }: { coords: [number, number][] }) {
-  const map = useMap();
-  const done = useRef(false);
-  useEffect(() => {
-    if (done.current || coords.length === 0) return;
-    done.current = true;
-    map.fitBounds(coords, { padding: [48, 48], maxZoom: 15 });
-  }, [coords, map]);
-  return null;
-}
 
 export function FieldUnitsPage() {
   const { t, i18n } = useTranslation();
@@ -75,16 +66,20 @@ export function FieldUnitsPage() {
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[3fr_2fr]">
       <div className="flex min-w-0 flex-col gap-4">
-        <ul aria-label={t('web:ops.fieldUnits.summaryLabel')} className="grid gap-4 sm:grid-cols-3">
+        <ul aria-label={t('web:ops.fieldUnits.summaryLabel')} className="grid grid-cols-3 gap-2">
           {AVAILABILITIES.map((a) => (
             <li key={a}>
-              <Card className="flex flex-row items-center gap-3 p-4">
-                <span className={`ist-unit--${a} size-4 shrink-0 rounded-sm`} aria-hidden />
+              <Card className="flex flex-row flex-wrap items-center gap-2 p-2 sm:gap-3 sm:p-4">
+                <span className={`ist-unit--${a} size-3 shrink-0 rounded-full`} aria-hidden />
                 <span className="flex flex-col">
                   <span className="text-2xl font-bold tabular-nums">
-                    {units.isSuccess ? all.filter((u) => u.availability === a).length : '—'}
+                    {units.isSuccess ? (
+                      all.filter((u) => u.availability === a).length
+                    ) : (
+                      <Skeleton className="h-7 w-8" />
+                    )}
                   </span>
-                  <span className="text-sm text-muted-foreground">
+                  <span className="text-xs font-medium text-muted-foreground sm:text-sm">
                     {t(`web:ops.availability.${a}`)}
                   </span>
                 </span>
@@ -117,6 +112,7 @@ export function FieldUnitsPage() {
               <Label htmlFor="u-type">{t('web:ops.fieldUnits.unitType')}</Label>
               <NativeSelect
                 id="u-type"
+                aria-busy={units.isLoading}
                 value={unitType}
                 onChange={(e) => setUnitType(e.target.value)}
               >
@@ -131,79 +127,77 @@ export function FieldUnitsPage() {
           </form>
         </Card>
         <Card className="overflow-hidden p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('web:ops.fieldUnits.colUnit')}</TableHead>
-                <TableHead>{t('web:ops.fieldUnits.colType')}</TableHead>
-                <TableHead>{t('web:ops.fieldUnits.colAvailability')}</TableHead>
-                <TableHead>{t('web:ops.fieldUnits.colUpdated')}</TableHead>
-                <TableHead>{t('web:ops.fieldUnits.colCoordinates')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {units.isSuccess && rows.length === 0 ? (
+          {units.isLoading ? (
+            <LoadingSkeleton label={t('common:loading')} />
+          ) : (
+            <Table aria-label={t('web:ops.fieldUnits.title')}>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={5} className="text-muted-foreground">
-                    {t('web:ops.fieldUnits.empty')}
-                  </TableCell>
+                  <TableHead>{t('web:ops.fieldUnits.colUnit')}</TableHead>
+                  <TableHead>{t('web:ops.fieldUnits.colType')}</TableHead>
+                  <TableHead>{t('web:ops.fieldUnits.colAvailability')}</TableHead>
+                  <TableHead>{t('web:ops.fieldUnits.colUpdated')}</TableHead>
+                  <TableHead>{t('web:ops.fieldUnits.colCoordinates')}</TableHead>
                 </TableRow>
-              ) : null}
-              {rows.map((u) => (
-                <TableRow key={u.id}>
-                  <TableCell className="font-bold">
-                    <bdi>{u.name}</bdi>
-                  </TableCell>
-                  <TableCell>
-                    <bdi>{u.unit_type}</bdi>
-                  </TableCell>
-                  <TableCell>
-                    <Badge tone={`avail-${u.availability}`}>
-                      <span className="size-1.5 rounded-full bg-current" aria-hidden />
-                      {t(`web:ops.availability.${u.availability}`)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="tabular-nums">
-                    {u.location_updated_at ? (
-                      <time dateTime={u.location_updated_at}>
-                        {formatLastSeen(u.location_updated_at, t, i18n.language, now)}
-                      </time>
-                    ) : (
-                      t('web:ops.fieldUnits.never')
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {u.location ? (
-                      <bdi dir="ltr" className="tabular-nums">
-                        {u.location.latitude.toFixed(4)}, {u.location.longitude.toFixed(4)}
-                      </bdi>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {units.isSuccess && rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-muted-foreground">
+                      {t('web:ops.fieldUnits.empty')}
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+                {rows.map((u) => (
+                  <TableRow key={u.id}>
+                    <TableCell mobileLabel={t('web:ops.fieldUnits.colUnit')} className="font-bold">
+                      <bdi>{u.name}</bdi>
+                    </TableCell>
+                    <TableCell mobileLabel={t('web:ops.fieldUnits.colType')}>
+                      <bdi>{u.unit_type}</bdi>
+                    </TableCell>
+                    <TableCell mobileLabel={t('web:ops.fieldUnits.colAvailability')}>
+                      <Badge tone={`avail-${u.availability}`}>
+                        <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                        {t(`web:ops.availability.${u.availability}`)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell
+                      mobileLabel={t('web:ops.fieldUnits.colUpdated')}
+                      className="tabular-nums"
+                    >
+                      {u.location_updated_at ? (
+                        <time dateTime={u.location_updated_at}>
+                          {formatLastSeen(u.location_updated_at, t, i18n.language, now)}
+                        </time>
+                      ) : (
+                        t('web:ops.fieldUnits.never')
+                      )}
+                    </TableCell>
+                    <TableCell mobileLabel={t('web:ops.fieldUnits.colCoordinates')}>
+                      {u.location ? (
+                        <bdi dir="ltr" className="inline-flex flex-col tabular-nums">
+                          <span>{u.location.latitude.toFixed(4)},</span>{' '}
+                          <span>{u.location.longitude.toFixed(4)}</span>
+                        </bdi>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </Card>
       </div>
-      <div className="flex flex-col gap-2 xl:sticky xl:top-4">
+      <div className="flex min-w-0 flex-col gap-2 max-xl:order-first xl:sticky xl:top-4">
         <BaseMap
+          dataReady={!units.isLoading}
+          fitPoints={coords}
           label={t('web:ops.fieldUnits.mapLabel')}
-          className="h-[28rem] xl:h-[calc(100vh-9rem)]"
-          overlay={
-            <div className="absolute bottom-3 start-3 z-[500] flex flex-wrap items-center gap-3 rounded-md border border-border bg-surface-raised px-3 py-2 text-sm shadow-sm">
-              <span className="font-bold">{t('web:ops.fieldUnits.legendUnits')}</span>
-              {AVAILABILITIES.map((a) => (
-                <span key={a} className="inline-flex items-center gap-1.5">
-                  <span className={`ist-unit--${a} size-3 rounded-sm`} aria-hidden />
-                  {t(`web:ops.availability.${a}`)}
-                </span>
-              ))}
-            </div>
-          }
+          className="h-[clamp(320px,46dvh,480px)] xl:h-[calc(100vh-9rem)]"
         >
-          <FitUnits coords={coords} />
           {rows
             .filter((u) => u.location)
             .map((u) => {
@@ -219,6 +213,15 @@ export function FieldUnitsPage() {
               );
             })}
         </BaseMap>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="font-bold">{t('web:ops.fieldUnits.legendUnits')}</span>
+          {AVAILABILITIES.map((a) => (
+            <span key={a} className="inline-flex items-center gap-1.5">
+              <span className={`ist-unit--${a} size-3 rounded-sm`} aria-hidden />
+              {t(`web:ops.availability.${a}`)}
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   );

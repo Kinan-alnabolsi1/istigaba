@@ -3,6 +3,7 @@
 // offline units (and, when reassigning, the current unit) cannot be chosen. The server decides everything
 // else (status, one active assignment, D-21) and answers 409 with a localized code.
 import {
+  LoadingSkeleton,
   Alert,
   Badge,
   Button,
@@ -195,6 +196,7 @@ export function AssignUnitDialog({
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor={typeId}>{t('web:ops.dispatch.unitType')}</Label>
                   <NativeSelect
+                    aria-busy={units.isLoading}
                     id={typeId}
                     value={effectiveType}
                     onChange={(e) => setTypeFilter(e.target.value)}
@@ -228,7 +230,9 @@ export function AssignUnitDialog({
                   </NativeSelect>
                 </div>
               </div>
-              {units.isError ? (
+              {units.isLoading ? (
+                <LoadingSkeleton label={t('common:loading')} layout="list" rows={3} />
+              ) : units.isError ? (
                 <Alert tone="danger" role="alert">
                   {t('web:ops.dispatch.loadError')}
                 </Alert>
@@ -308,6 +312,7 @@ export function AssignUnitDialog({
             </div>
             <div className="flex flex-col gap-2">
               <BaseMap
+                dataReady={!units.isLoading}
                 center={center}
                 zoom={13}
                 label={t('web:ops.dispatch.mapLabel')}
@@ -316,7 +321,7 @@ export function AssignUnitDialog({
                 {report.location ? (
                   <Marker
                     position={[report.location.latitude, report.location.longitude]}
-                    icon={reportMarkerIcon(report.category, report.severity, true)}
+                    icon={reportMarkerIcon(report.category, report.severity, true, report.typeName)}
                     zIndexOffset={3000}
                     eventHandlers={{
                       add: (e) =>

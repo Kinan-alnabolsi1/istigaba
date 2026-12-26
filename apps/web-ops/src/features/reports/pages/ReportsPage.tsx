@@ -1,6 +1,6 @@
 // Reports list with filters and sort (design p03, FR-020, FR-022). Filter state is local UI state; the
 // rows are server state in TanStack Query.
-import { Alert, Button, Card, Pagination } from '@istigaba/web-ui';
+import { LoadingSkeleton, Alert, Button, Card, Pagination } from '@istigaba/web-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -33,27 +33,33 @@ export function ReportsPage() {
           </Button>
         </Alert>
       ) : null}
-      <Card className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
-          {query.data && query.data.data.length === 0 ? (
-            <p className="p-8 text-center text-muted-foreground">{t('web:ops.list.empty')}</p>
-          ) : (
-            <ReportsTable reports={query.data?.data ?? []} />
-          )}
-        </div>
-        <Pagination
-          summary={t('web:ops.list.showing', {
-            from: number(first),
-            to: number(last),
-            total: number(total),
-          })}
-          previousLabel={t('web:ops.list.previous')}
-          nextLabel={t('web:ops.list.next')}
-          hasPrevious={filters.page > 1}
-          hasNext={last < total}
-          onPrevious={() => setFilters({ ...filters, page: filters.page - 1 })}
-          onNext={() => setFilters({ ...filters, page: filters.page + 1 })}
-        />
+      <Card className="min-w-0 gap-0 overflow-hidden p-0">
+        {query.isLoading || query.isPlaceholderData ? (
+          <LoadingSkeleton label={t('common:loading')} rows={REPORTS_PER_PAGE} />
+        ) : (
+          <>
+            <div className="min-w-0">
+              {query.data && query.data.data.length === 0 ? (
+                <p className="p-8 text-center text-muted-foreground">{t('web:ops.list.empty')}</p>
+              ) : (
+                <ReportsTable reports={query.data?.data ?? []} />
+              )}
+            </div>
+            <Pagination
+              summary={t('web:ops.list.showing', {
+                from: number(first),
+                to: number(last),
+                total: number(total),
+              })}
+              previousLabel={t('web:ops.list.previous')}
+              nextLabel={t('web:ops.list.next')}
+              hasPrevious={filters.page > 1}
+              hasNext={last < total}
+              onPrevious={() => setFilters({ ...filters, page: filters.page - 1 })}
+              onNext={() => setFilters({ ...filters, page: filters.page + 1 })}
+            />
+          </>
+        )}
       </Card>
     </div>
   );

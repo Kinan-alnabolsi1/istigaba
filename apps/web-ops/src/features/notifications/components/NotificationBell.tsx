@@ -1,7 +1,7 @@
 // Top-bar bell with the unread badge and a notification panel (FR-011, S6-D17). No design page for the panel
 // ("no design, needs review"): it reuses the card and list styles. Text is shown as stored (S6-D9), each in
 // its own direction. Unread rows have a dot plus a visually hidden "Unread" label, never colour alone.
-import { Button, cn } from '@istigaba/web-ui';
+import { LoadingSkeleton, Button, cn } from '@istigaba/web-ui';
 import { Bell } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -70,13 +70,13 @@ export function NotificationBell() {
             : t('web:ops.notifications.open')
         }
         onClick={() => setOpen((v) => !v)}
-        className="relative grid size-10 place-items-center rounded-lg border border-border bg-card text-foreground hover:bg-state-hover focus-visible:outline-2 focus-visible:outline-ring"
+        className="relative grid size-11 cursor-pointer place-items-center rounded-md text-foreground transition-colors duration-150 hover:bg-state-hover aria-expanded:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
       >
         <Bell className="size-5" aria-hidden />
         {unread > 0 ? (
           <span
             aria-hidden
-            className="absolute -end-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[11px] font-bold text-destructive-foreground tabular-nums"
+            className="absolute end-0 top-0 grid h-[18px] min-w-[18px] ring-2 ring-topbar place-items-center rounded-full bg-destructive px-1 text-[11px] font-bold text-destructive-foreground tabular-nums"
           >
             {badgeText(unread)}
           </span>
@@ -87,7 +87,7 @@ export function NotificationBell() {
           id={panelId}
           role="region"
           aria-label={t('web:ops.notifications.title')}
-          className="absolute end-0 top-12 z-[1100] flex max-h-[70dvh] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-dialog-admin"
+          className="absolute end-0 top-12 z-[1100] max-md:fixed max-md:inset-x-4 max-md:top-[min(9rem,24dvh)] max-md:mx-auto flex max-h-[70dvh] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-dialog-admin"
         >
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
             <h2 className="text-base font-bold">{t('web:ops.notifications.title')}</h2>
@@ -101,7 +101,9 @@ export function NotificationBell() {
             </Button>
           </div>
           <div className="overflow-y-auto">
-            {query.isPending ? null : query.isError ? (
+            {query.isPending ? (
+              <LoadingSkeleton layout="list" rows={3} label={t('common:loading')} />
+            ) : query.isError ? (
               <div className="flex flex-col items-start gap-2 p-4 text-sm">
                 <p role="alert">{t('web:ops.notifications.loadError')}</p>
                 <Button variant="outline" size="sm" onClick={() => void query.refetch()}>

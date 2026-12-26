@@ -14,7 +14,7 @@ export function ReportsTable({ reports }: { reports: ReportSummary[] }) {
   const none = t('web:ops.list.none');
 
   return (
-    <Table>
+    <Table wide aria-label={t('web:ops.list.title')}>
       <TableHeader>
         <TableRow>
           {(
@@ -41,36 +41,43 @@ export function ReportsTable({ reports }: { reports: ReportSummary[] }) {
           <TableRow
             key={r.id}
             tabIndex={0}
-            className="cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+            className="cursor-pointer focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
             onClick={() => void navigate(`/reports/${r.id}`)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') void navigate(`/reports/${r.id}`);
             }}
           >
-            <TableCell className="font-bold tabular-nums">
+            <TableCell
+              mobileLabel={t('web:ops.list.colPriority')}
+              className="font-bold tabular-nums text-base"
+            >
               {formatScore(r.priority_score, i18n.language) ?? none}
             </TableCell>
-            <TableCell>
+            <TableCell mobileLabel={t('web:ops.list.colReport')}>
               <div className="font-bold">{r.report_type.name}</div>
               <div className="text-xs text-muted-foreground">
                 {r.report_type.category} · <bdi>{shortRef(r.id)}</bdi>
               </div>
             </TableCell>
-            <TableCell>
+            <TableCell mobileLabel={t('web:ops.list.colSeverity')}>
               <SeverityBadge severity={r.severity} />
             </TableCell>
-            <TableCell>
+            <TableCell mobileLabel={t('web:ops.list.colStatus')}>
               <StatusBadge status={r.status} />
             </TableCell>
-            <TableCell>{r.administrative_area ?? none}</TableCell>
-            <TableCell>
+            <TableCell mobileLabel={t('web:ops.list.colArea')}>
+              {r.administrative_area ?? none}
+            </TableCell>
+            <TableCell mobileLabel={t('web:ops.list.colReporter')}>
               <ReporterLabel reporter={r.reporter} />
             </TableCell>
-            <TableCell>{t(`reports:source.${r.source}`)}</TableCell>
-            <TableCell className="tabular-nums">
+            <TableCell mobileLabel={t('web:ops.list.colSource')}>
+              {t(`reports:source.${r.source}`)}
+            </TableCell>
+            <TableCell mobileLabel={t('web:ops.list.colWaiting')} className="tabular-nums">
               {formatWaiting(r.waiting_seconds) ?? none}
             </TableCell>
-            <TableCell className="tabular-nums">
+            <TableCell mobileLabel={t('web:ops.list.colCreated')} className="tabular-nums">
               {formatTime(r.created_at, i18n.language)}
             </TableCell>
           </TableRow>

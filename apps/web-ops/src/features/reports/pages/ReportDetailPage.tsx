@@ -2,8 +2,16 @@
 // review starts and nothing is written. S6 adds the header actions (start review, edit, close), S7 assign /
 // reassign and the assignment card; S9 adds report chat.
 import { isApiError } from '@istigaba/api-client';
-import { Alert, Card, CardHeader, CardTitle } from '@istigaba/web-ui';
-import { ArrowLeft, ArrowRight, EyeOff, User } from 'lucide-react';
+import { LoadingSkeleton, Alert, Card, CardHeader, CardTitle } from '@istigaba/web-ui';
+import {
+  ArrowLeft,
+  ArrowRight,
+  EyeOff,
+  User,
+  ClipboardList,
+  Paperclip,
+  History,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -12,6 +20,7 @@ import { ReportChatCard } from '../../chat';
 import { AssignmentCard } from '../../dispatch';
 import { type ReportDetail, useOperationsReport, useSuggestedAuthority } from '../api/reports.api';
 import { AttachmentList } from '../components/AttachmentList';
+import { ConfirmedExtraction } from '../components/ConfirmedExtraction';
 import { ReportActions } from '../components/ReportActions';
 import { ReporterLabel } from '../components/ReporterLabel';
 import { ReportTimeline } from '../components/ReportTimeline';
@@ -34,7 +43,13 @@ export function ReportDetailPage() {
     </Link>
   );
 
-  if (query.isPending) return back;
+  if (query.isPending)
+    return (
+      <div className="space-y-4">
+        {back}
+        <LoadingSkeleton layout="detail" label={t('common:loading')} />
+      </div>
+    );
   if (query.isError) {
     const notFound = isApiError(query.error) && query.error.status === 404;
     return (
@@ -51,17 +66,23 @@ export function ReportDetailPage() {
   return (
     <div className="flex flex-col gap-4">
       <DetailHeader report={r} back={back} />
-      <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 wrap-anywhere lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="flex flex-col gap-4">
           <Card>
             <CardHeader>
-              <CardTitle>{t('web:ops.detail.incident')}</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardList aria-hidden className="size-5 text-muted-foreground" />
+                {t('web:ops.detail.incident')}
+              </CardTitle>
             </CardHeader>
             <div className="flex flex-col gap-4">
-              <p dir="auto" className="text-base text-start whitespace-pre-wrap">
+              <p
+                dir="auto"
+                className="rounded-md bg-muted p-4 text-base text-start leading-7 whitespace-pre-wrap"
+              >
                 {r.description ?? t('web:ops.list.none')}
               </p>
-              <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6 gap-y-3 text-sm">
+              <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[minmax(7rem,auto)_minmax(0,1fr)] sm:gap-y-3 max-sm:[&>dd]:mb-2 text-sm">
                 <dt className="font-bold">{t('web:ops.detail.locationText')}</dt>
                 <dd>{r.location_text ? <bdi>{r.location_text}</bdi> : t('web:ops.list.none')}</dd>
                 <dt className="font-bold">{t('web:ops.list.area')}</dt>
@@ -100,6 +121,7 @@ export function ReportDetailPage() {
               </dl>
               {r.location ? (
                 <MapPreview
+                  typeName={r.report_type.name}
                   latitude={r.location.latitude}
                   longitude={r.location.longitude}
                   category={r.report_type.category}
@@ -107,16 +129,22 @@ export function ReportDetailPage() {
                   label={t('web:ops.detail.mapPreview')}
                 />
               ) : null}
+              <ConfirmedExtraction report={r} />
             </div>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>{t('web:ops.detail.attachments')}</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <Paperclip aria-hidden className="size-5 text-muted-foreground" />
+                {t('web:ops.detail.attachments')}
+              </CardTitle>
             </CardHeader>
             <div className="flex flex-col gap-3">
               <AttachmentList reportId={r.id} attachments={r.attachments} />
               {r.attachments.some((a) => a.file_type === 'image') ? (
-                <p className="text-sm text-muted-foreground">{t('web:ops.detail.metadataNote')}</p>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  {t('web:ops.detail.metadataNote')}
+                </p>
               ) : null}
             </div>
           </Card>
@@ -129,7 +157,10 @@ export function ReportDetailPage() {
         <div className="flex flex-col gap-4">
           <Card>
             <CardHeader>
-              <CardTitle>{t('web:ops.detail.reporter')}</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <User aria-hidden className="size-5 text-muted-foreground" />
+                {t('web:ops.detail.reporter')}
+              </CardTitle>
             </CardHeader>
             <div className="flex flex-col gap-3">
               {r.reporter.is_anonymous ? (
@@ -163,7 +194,10 @@ export function ReportDetailPage() {
           <ReportAssignment report={r} />
           <Card>
             <CardHeader>
-              <CardTitle>{t('web:ops.detail.timeline')}</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <History aria-hidden className="size-5 text-muted-foreground" />
+                {t('web:ops.detail.timeline')}
+              </CardTitle>
             </CardHeader>
             <div>
               <ReportTimeline entries={r.timeline} />
@@ -191,11 +225,11 @@ function DetailHeader({ report: r, back }: { report: ReportDetail; back: ReactNo
   ].filter((fact): fact is string => fact !== null);
 
   return (
-    <div className="flex flex-wrap items-start gap-4 border-b border-border pb-4">
+    <div className="flex flex-wrap items-start gap-3 rounded-lg border border-border bg-card p-4">
       {back}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 className="text-2xl font-bold">
+          <h2 className="wrap-anywhere text-xl font-bold sm:text-2xl">
             <bdi>{r.report_type.name}</bdi>
           </h2>
           <bdi className="text-base text-muted-foreground tabular-nums">{shortRef(r.id)}</bdi>

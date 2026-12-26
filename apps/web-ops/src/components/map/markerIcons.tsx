@@ -2,7 +2,22 @@
 // severity, and the selected state is an outline ring, so the three never get confused. Field units are
 // rounded squares with a car icon, coloured by availability, so they never look like reports.
 import L from 'leaflet';
-import { Car, CircleAlert, Flame, HeartPulse, Shield, Siren, type LucideIcon } from 'lucide-react';
+import {
+  Wind,
+  Waves,
+  Building2,
+  CarFront,
+  Search,
+  ShieldAlert,
+  Stethoscope,
+  Car,
+  CircleAlert,
+  Flame,
+  HeartPulse,
+  Shield,
+  Siren,
+  type LucideIcon,
+} from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 export type MarkerSeverity = 'critical' | 'high' | 'medium' | 'low';
@@ -19,28 +34,64 @@ const CATEGORY_ICON: Record<string, LucideIcon> = {
 };
 
 export function categoryIcon(category: string): LucideIcon {
-  return CATEGORY_ICON[category] ?? CircleAlert;
+  return Object.hasOwn(CATEGORY_ICON, category) ? CATEGORY_ICON[category]! : CircleAlert;
 }
 
-function svg(Icon: LucideIcon): string {
+// Only the seeded type names get more specific artwork. Never interpolate API text into HTML.
+const TYPE_ICON = new Map<string, LucideIcon>([
+  ['تسرب غاز', Wind],
+  ['انهيار', Building2],
+  ['فيضان', Waves],
+  ['حادث مروري', CarFront],
+  ['مفقود', Search],
+  ['نشاط مشبوه', ShieldAlert],
+  ['خطر صحي', Stethoscope],
+]);
+function svg(Icon: LucideIcon, size = 16): string {
   return renderToStaticMarkup(
-    <Icon size={14} strokeWidth={2.4} aria-hidden="true" focusable="false" />,
+    <Icon size={size} strokeWidth={2.35} aria-hidden="true" focusable="false" />,
   );
 }
+
+// DivIcon creates a separate DOM node per marker. Reuse only the finite artwork
+// variants so React Leaflet doesn't replace unchanged marker contents on zoom.
+// No report data, coordinates, API strings or group counts are cached.
+const reportIcons = new Map<LucideIcon, Map<string, L.DivIcon>>();
+const unitIcons = new Map<UnitAvailability, L.DivIcon>();
 
 export function reportMarkerIcon(
   category: string,
   severity: MarkerSeverity | null,
   selected: boolean,
+  typeName?: string,
+  total = 1,
 ): L.DivIcon {
   const size = severity === 'critical' ? 34 : 30;
-  return L.divIcon({
-    className: `ist-marker ist-marker--${severity ?? 'none'}${selected ? ' is-selected' : ''}`,
+  const symbol = TYPE_ICON.get(typeName ?? '') ?? categoryIcon(category);
+  const className = `ist-marker ist-marker--${severity ?? 'none'}${selected ? ' is-selected' : ''}`;
+  const variants = reportIcons.get(symbol) ?? new Map<string, L.DivIcon>();
+  const existing = variants.get(className);
+  if (total === 1 && existing) return existing;
+  const icon = L.divIcon({
+    className,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -size / 2],
-    html: svg(categoryIcon(category)),
+    html:
+      svg(symbol, size - 12) +
+      (total > 1
+        ? renderToStaticMarkup(
+            <span className="ist-report-count" aria-hidden="true">
+              {total}
+            </span>,
+          )
+        : ''),
   });
+  if (total === 1) {
+    variants.set(className, icon);
+    reportIcons.set(symbol, variants);
+  }
+  return icon;
 }
 
 /**
@@ -52,17 +103,21 @@ export function reportMarkerZIndex(severity: MarkerSeverity | null, selected: bo
   if (selected) return 3000;
   if (severity === 'critical') return 2000;
   if (severity === 'high') return 1000;
-  return 0;
+  return 500;
 }
 
 export function unitMarkerIcon(availability: UnitAvailability): L.DivIcon {
-  return L.divIcon({
+  const existing = unitIcons.get(availability);
+  if (existing) return existing;
+  const icon = L.divIcon({
     className: `ist-unit ist-unit--${availability}`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
     popupAnchor: [0, -14],
     html: svg(Car),
   });
+  unitIcons.set(availability, icon);
+  return icon;
 }
 
 /** Leaflet renders the marker element itself as role="button"; give it the spoken label (§10.2). */

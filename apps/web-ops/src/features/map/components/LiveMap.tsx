@@ -7,7 +7,8 @@ import type L from 'leaflet';
 import { Clock, MapPin } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Marker, Popup, useMap } from 'react-leaflet';
+import { Marker, Popup } from 'react-leaflet';
+import { ReportGroups } from './ReportGroups';
 import { Link } from 'react-router';
 import {
   BaseMap,
@@ -27,19 +28,8 @@ import {
 type Point = Schema<'MapReportPoint'>;
 type Unit = Schema<'FieldUnit'>;
 
-/** Opens on the reports and units (design p02 is zoomed to the incidents), once, so it never fights panning. */
-function FitToData({ coords }: { coords: [number, number][] }) {
-  const map = useMap();
-  const done = useRef(false);
-  useEffect(() => {
-    if (done.current || coords.length === 0) return;
-    done.current = true;
-    map.fitBounds(coords, { padding: [72, 72], maxZoom: 15 });
-  }, [coords, map]);
-  return null;
-}
-
 export interface LiveMapProps {
+  ready: boolean;
   points: Point[];
   units: Unit[];
   /** Queue rows by id, used to enrich the popup (waiting time, reporter, place). */
@@ -49,7 +39,15 @@ export interface LiveMapProps {
   onSelect: (id: string) => void;
 }
 
-export function LiveMap({ points, units, details, showUnits, selectedId, onSelect }: LiveMapProps) {
+export function LiveMap({
+  ready,
+  points,
+  units,
+  details,
+  showUnits,
+  selectedId,
+  onSelect,
+}: LiveMapProps) {
   const { t } = useTranslation();
   // Two independent layer toggles, both on by default (design p02).
   const [layers, setLayers] = useState({ reports: true, units: true });
@@ -60,13 +58,12 @@ export function LiveMap({ points, units, details, showUnits, selectedId, onSelec
       marker.getElement()?.setAttribute('aria-pressed', String(id === selectedId)),
     );
   }, [selectedId]);
-  const center = points[0]
-    ? ([points[0].location.latitude, points[0].location.longitude] as [number, number])
-    : undefined;
-
   const coords: [number, number][] = [
-    ...points.map((p): [number, number] => [p.location.latitude, p.location.longitude]),
-    ...units.flatMap((u): [number, number][] =>
+    ...(layers.reports ? points : []).map((p): [number, number] => [
+      p.location.latitude,
+      p.location.longitude,
+    ]),
+    ...(showUnits && layers.units ? units : []).flatMap((u): [number, number][] =>
       u.location ? [[u.location.latitude, u.location.longitude]] : [],
     ),
   ];
@@ -89,7 +86,7 @@ export function LiveMap({ points, units, details, showUnits, selectedId, onSelec
             aria-pressed={layers[key]}
             onClick={() => setLayers((l) => ({ ...l, [key]: !l[key] }))}
             className={cn(
-              'h-9 rounded-md px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-ring',
+              'min-h-11 sm:min-h-9 rounded-md px-3 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-ring',
               layers[key] ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted',
             )}
           >
@@ -101,14 +98,15 @@ export function LiveMap({ points, units, details, showUnits, selectedId, onSelec
 
   return (
     <BaseMap
-      center={center}
+      dataReady={ready}
+      fitPoints={ready ? coords : []}
       label={t('web:ops.map.label')}
-      className="h-full min-h-[420px]"
+      className="max-lg:order-first max-lg:h-[clamp(330px,54dvh,530px)] lg:h-full lg:min-h-[420px]"
       overlay={toggles}
     >
-      <FitToData coords={coords} />
-      {layers.reports
-        ? points.map((p) => {
+      {layers.reports ? (
+        <ReportGroups points={points} selectedId={selectedId}>
+          {(p) => {
             const row = details.get(p.id);
             const selected = p.id === selectedId;
             const label = `${p.report_type.name}${row?.location_text ? `، ${row.location_text}` : ''} · ${severityLabel(p)}`;
@@ -117,7 +115,12 @@ export function LiveMap({ points, units, details, showUnits, selectedId, onSelec
               <Marker
                 key={p.id}
                 position={[p.location.latitude, p.location.longitude]}
-                icon={reportMarkerIcon(p.report_type.category, p.severity, selected)}
+                icon={reportMarkerIcon(
+                  p.report_type.category,
+                  p.severity,
+                  selected,
+                  p.report_type.name,
+                )}
                 title={label}
                 zIndexOffset={reportMarkerZIndex(p.severity, selected)}
                 eventHandlers={{
@@ -170,8 +173,9 @@ export function LiveMap({ points, units, details, showUnits, selectedId, onSelec
                 </Popup>
               </Marker>
             );
-          })
-        : null}
+          }}
+        </ReportGroups>
+      ) : null}
       {showUnits && layers.units
         ? units
             .filter((u) => u.location)

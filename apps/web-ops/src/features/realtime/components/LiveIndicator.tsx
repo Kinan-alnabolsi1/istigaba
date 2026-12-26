@@ -33,12 +33,12 @@ export function LiveIndicator() {
       aria-live="polite"
       data-status={status}
       title={t('web:ops.live.label')}
-      className="hidden items-center gap-2 text-sm md:flex"
+      className="hidden items-center gap-2.5 md:flex md:me-1 text-xs"
     >
       <span
         aria-hidden
         className={cn(
-          'size-2.5 shrink-0 rounded-full',
+          'size-2 shrink-0 rounded-full',
           connected
             ? 'bg-live-dot shadow-[0_0_0_4px_var(--color-live-halo)]'
             : 'border-2 border-muted-foreground bg-transparent',
@@ -48,7 +48,7 @@ export function LiveIndicator() {
         {label}
       </span>
       {time ? (
-        <span className="text-muted-foreground tabular-nums">
+        <span className="hidden text-muted-foreground tabular-nums lg:inline">
           {t('web:ops.live.updated', { time })}
         </span>
       ) : null}

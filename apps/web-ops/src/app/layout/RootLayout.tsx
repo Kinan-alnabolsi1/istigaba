@@ -41,10 +41,11 @@ export function RootLayout() {
       nav={<OpsNav />}
       title={handle ? t(handle.titleKey) : t(`web:${APP_ID}.title`)}
       {...(handle?.subtitleKey ? { subtitle: t(handle.subtitleKey) } : {})}
+      preferences={<PreferenceControls />}
       actions={
         <>
           <LiveIndicator />
-          <PreferenceControls />
+
           <NotificationBell />
         </>
       }

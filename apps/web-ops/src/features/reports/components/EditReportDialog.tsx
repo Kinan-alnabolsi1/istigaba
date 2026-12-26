@@ -148,6 +148,7 @@ export function EditReportDialog({
           <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
             <Field id={ids.type} label={t('web:ops.edit.type')}>
               <NativeSelect
+                aria-busy={types.isLoading}
                 id={ids.type}
                 value={values.reportTypeId}
                 onChange={(e) => set('reportTypeId', e.target.value)}

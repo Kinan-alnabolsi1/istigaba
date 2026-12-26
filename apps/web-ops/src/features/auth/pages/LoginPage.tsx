@@ -1,6 +1,6 @@
 // FR-002 login in the design's split frame (Ops p01/p12).
 import { useQueryClient } from '@tanstack/react-query';
-import { AuthLayout } from '@istigaba/web-ui';
+import { LoadingSkeleton, AuthLayout } from '@istigaba/web-ui';
 import { LoginForm } from '@istigaba/web-ui/auth';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router';
@@ -17,6 +17,8 @@ export function LoginPage() {
   const notice = session.useAuthStore((s) => s.notice);
   const from = (location.state as { from?: string } | null)?.from ?? '/';
 
+  if (status === 'unknown')
+    return <LoadingSkeleton layout="session" label={t('auth:checkingSession')} />;
   if (status === 'signedIn') return <Navigate to={from} replace />;
 
   return (

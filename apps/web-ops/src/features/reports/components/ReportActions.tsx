@@ -40,8 +40,12 @@ export function ReportActions({ report }: { report: ReportDetail }) {
   if (!canReview && !canEdit && !canClose && !canAssign && !canReassign) return null;
 
   return (
-    <div className="flex flex-col items-end gap-2">
-      <div role="group" aria-label={t('web:ops.actions.label')} className="flex flex-wrap gap-2">
+    <div className="flex max-w-full flex-col items-end gap-2 max-xl:w-full">
+      <div
+        role="group"
+        aria-label={t('web:ops.actions.label')}
+        className="flex w-full flex-wrap gap-2 max-sm:[&>button]:flex-auto max-sm:[&>button]:basis-[45%] max-sm:[&>button]:px-2"
+      >
         {canEdit ? (
           <Button variant="outline" size="lg" onClick={() => setEditing(true)}>
             <Pencil aria-hidden />

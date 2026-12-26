@@ -16,6 +16,7 @@ import { NOTIFICATIONS_KEY } from '../../notifications';
 export const LIVE_REPORT_KEYS = [
   ['operations', 'reports'],
   ['operations', 'map'],
+  ['operations', 'statistics'],
   ['operations', 'dispatch'],
   ['field-units'],
 ] as const;
@@ -93,6 +94,9 @@ export function useOperationsRealtime(userId: string | undefined): void {
 
     echo
       .private(REALTIME_CHANNELS.operations)
+      .listen(`.${REALTIME_EVENTS.alertCreated}`, () => {
+        void queryClient.invalidateQueries({ queryKey: ['operations', 'alerts'] });
+      })
       .listen(`.${REALTIME_EVENTS.reportCreated}`, refreshReports)
       .listen(`.${REALTIME_EVENTS.reportStatusChanged}`, refreshReports)
       // S7: assignments and unit availability/location (NFR-002, NFR-004).
@@ -107,6 +111,7 @@ export function useOperationsRealtime(userId: string | undefined): void {
     // After a (re)connection, refetch what may have been missed while offline.
     const offStatus = useRealtimeStore.subscribe((state, previous) => {
       if (state.status === 'connected' && previous.status !== 'connected') {
+        void queryClient.invalidateQueries({ queryKey: ['operations', 'alerts'] });
         for (const key of LIVE_REPORT_KEYS) void queryClient.invalidateQueries({ queryKey: key });
         void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
       }

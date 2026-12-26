@@ -1,7 +1,7 @@
 // Assignment card of the report detail page (design p04/p05, FR-026, FR-033): the active unit with its
 // mission status and stage times, earlier (cancelled) assignments, and the field action reports of every
 // assignment with their attachment. Mission status is a labelled badge, never colour alone.
-import { Alert, Badge, Card, CardHeader, CardTitle } from '@istigaba/web-ui';
+import { LoadingSkeleton, Alert, Badge, Card, CardHeader, CardTitle } from '@istigaba/web-ui';
 import { Car, FileText, Paperclip } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -112,6 +112,9 @@ export function AssignmentCard({
         <CardTitle>{t('web:ops.detail.assignment')}</CardTitle>
       </CardHeader>
       <div className="flex flex-col gap-4">
+        {assignments.isLoading && (
+          <LoadingSkeleton layout="list" rows={2} label={t('common:loading')} />
+        )}
         {!hasAssignment || (assignments.isSuccess && all.length === 0) ? (
           <p className="text-sm text-muted-foreground">
             {t('web:ops.detail.notAssigned')}
@@ -166,6 +169,9 @@ export function AssignmentCard({
               <FileText className="size-4" aria-hidden />
               {t('web:ops.assignment.fieldActions')}
             </h3>
+            {actions.isLoading && (
+              <LoadingSkeleton layout="list" rows={2} label={t('common:loading')} />
+            )}
             {actions.isSuccess && actions.data.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t('web:ops.assignment.noFieldActions')}

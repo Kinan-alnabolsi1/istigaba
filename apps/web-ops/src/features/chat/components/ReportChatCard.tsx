@@ -1,4 +1,4 @@
-import { Alert, Button, Card, CardHeader, CardTitle } from '@istigaba/web-ui';
+import { LoadingSkeleton, Alert, Button, Card, CardHeader, CardTitle } from '@istigaba/web-ui';
 import { MessageSquare, RefreshCw, Send, ShieldCheck, LockKeyhole } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -77,7 +77,9 @@ function ThreadCard({
           {t('web:ops.chat.anonymous')}
         </p>
       )}
-      {query.isPending && <p role="status">{t('web:ops.chat.loading')}</p>}
+      {query.isPending && (
+        <LoadingSkeleton label={t('web:ops.chat.loading')} layout="list" rows={2} />
+      )}
       {(query.isError || older.isError) && (
         <Alert tone="danger" role="alert">
           {t('web:ops.chat.failed')}
@@ -125,12 +127,12 @@ function ThreadCard({
               rows={2}
               dir="auto"
               value={sender.text}
-              className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+              className="w-full resize-y rounded-md border border-input bg-card px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
               onChange={(event) => sender.setText(event.target.value)}
               disabled={sender.pending}
               aria-invalid={count > 4000}
             />
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs text-muted-foreground" role="status">
                 {count > 3800 ? (
                   <bdi>{count} / 4000</bdi>
@@ -190,7 +192,7 @@ function Messages({ messages, anonymous }: { messages: ChatMessage[]; anonymous:
         aria-label={t('web:ops.chat.title')}
         tabIndex={0}
         ref={list}
-        className="flex max-h-96 flex-col gap-3 overflow-y-auto [overflow-anchor:none] pe-1 focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex max-h-96 flex-col gap-3 overscroll-contain overflow-y-auto [overflow-anchor:none] pe-1 focus-visible:outline-2 focus-visible:outline-ring"
         onScroll={({ currentTarget: node }) => {
           const end = node.scrollHeight - node.scrollTop - node.clientHeight < 32;
           position.current.atEnd = end;

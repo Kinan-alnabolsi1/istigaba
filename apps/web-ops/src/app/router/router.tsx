@@ -1,5 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 import { ChangePasswordPage, LoginPage, ProfilePage, RequireAuth } from '../../features/auth';
+import { StatisticsPage } from '../../features/statistics';
+import { AlertsPage } from '../../features/alerts';
 import { FieldUnitsPage } from '../../features/dispatch';
 import { LiveMapPage } from '../../features/map';
 import { ReportDetailPage, ReportsPage } from '../../features/reports';
@@ -24,6 +26,22 @@ export function createAppRouter() {
               handle: {
                 titleKey: 'web:ops.liveMap.title',
                 subtitleKey: 'web:ops.liveMap.subtitle',
+              } satisfies RouteTitle,
+            },
+            {
+              path: 'statistics',
+              element: <StatisticsPage />,
+              handle: {
+                titleKey: 'web:ops.stats.heading',
+                subtitleKey: 'web:ops.stats.subtitle',
+              } satisfies RouteTitle,
+            },
+            {
+              path: 'alerts',
+              element: <AlertsPage />,
+              handle: {
+                titleKey: 'web:ops.alerts.heading',
+                subtitleKey: 'web:ops.alerts.subtitle',
               } satisfies RouteTitle,
             },
             {
