@@ -63,7 +63,42 @@ export interface PositionOptions {
   silent?: boolean;
 }
 
-/** One fix with balanced accuracy. Never asks for permission itself. */
+/** How long a balanced fix may take before GPS is asked too (inside the 15 s limit). */
+const BALANCED_HEAD_START_MS = 5_000;
+
+/**
+ * A balanced fix, or a GPS one when the balanced one fails or is slow. With Google's "Location
+ * Accuracy" switched off, Android leaves a balanced request waiting and never tries GPS, so the user
+ * would silently have no location. The first fix wins; it fails only when both do. The GPS attempt
+ * never opens the settings dialog: the balanced one already could.
+ */
+async function readPosition(silent: boolean): Promise<Location.LocationObject> {
+  const readGps = async () =>
+    Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.High,
+      mayShowUserSettingsDialog: false,
+    });
+  const balanced = Location.getCurrentPositionAsync({
+    accuracy: Location.Accuracy.Balanced,
+    ...(silent ? { mayShowUserSettingsDialog: false } : {}),
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const headStart = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), BALANCED_HEAD_START_MS);
+  });
+  try {
+    const first = await Promise.race([balanced, headStart]);
+    if (first) return first;
+  } catch {
+    return readGps();
+  } finally {
+    clearTimeout(timer);
+  }
+  const gps = readGps();
+  return Promise.race([balanced.catch(() => gps), gps.catch(() => balanced)]);
+}
+
+/** One fix within 15 s. Never asks for permission itself. */
 export async function getCurrentPosition({
   silent = false,
 }: PositionOptions = {}): Promise<GeoPoint> {
@@ -74,13 +109,7 @@ export async function getCurrentPosition({
     timer = setTimeout(() => reject(new LocationError('timeout')), POSITION_TIMEOUT_MS);
   });
   try {
-    const position = await Promise.race([
-      Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-        ...(silent ? { mayShowUserSettingsDialog: false } : {}),
-      }),
-      timeout,
-    ]);
+    const position = await Promise.race([readPosition(silent), timeout]);
     const { latitude, longitude } = position.coords;
     if (!isValidPoint(latitude, longitude)) throw new LocationError('unavailable');
     return { latitude, longitude };

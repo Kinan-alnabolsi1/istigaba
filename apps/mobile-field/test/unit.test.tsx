@@ -200,6 +200,33 @@ describe('FR-021 foreground location service', () => {
     });
   });
 
+  it('FR-021 falls back to GPS, without system UI, when there is no balanced fix', async () => {
+    jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue(permission('granted'));
+    jest
+      .mocked(Location.getCurrentPositionAsync)
+      .mockRejectedValueOnce(new Error('Current location is unavailable'));
+    await expect(getCurrentPosition({ silent: true })).resolves.toEqual(DAMASCUS);
+    expect(jest.mocked(Location.getCurrentPositionAsync).mock.calls).toEqual([
+      [{ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: false }],
+      [{ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false }],
+    ]);
+  });
+
+  it('FR-021 asks GPS after 5 seconds when the balanced fix never comes (Location Accuracy off)', async () => {
+    jest.useFakeTimers();
+    jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue(permission('granted'));
+    jest.mocked(Location.getCurrentPositionAsync).mockReturnValueOnce(new Promise(() => {}));
+    const result = getCurrentPosition({ silent: true });
+    await jest.advanceTimersByTimeAsync(4_999);
+    expect(Location.getCurrentPositionAsync).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toEqual(DAMASCUS);
+    expect(Location.getCurrentPositionAsync).toHaveBeenLastCalledWith({
+      accuracy: Location.Accuracy.High,
+      mayShowUserSettingsDialog: false,
+    });
+  });
+
   it('FR-021 never asks for the permission itself and fails as denied without it', async () => {
     await expect(getCurrentPosition()).rejects.toEqual(new LocationError('denied'));
     expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
@@ -208,7 +235,11 @@ describe('FR-021 foreground location service', () => {
 
   it('FR-021 a failed fix is unavailable; an invalid point is never returned', async () => {
     jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue(permission('granted'));
-    jest.mocked(Location.getCurrentPositionAsync).mockRejectedValueOnce(new Error('no fix'));
+    // Neither the balanced fix nor GPS.
+    jest
+      .mocked(Location.getCurrentPositionAsync)
+      .mockRejectedValueOnce(new Error('no fix'))
+      .mockRejectedValueOnce(new Error('no fix'));
     await expect(getCurrentPosition()).rejects.toEqual(new LocationError('unavailable'));
     for (const coords of [
       { latitude: Number.NaN, longitude: 36.2 },
@@ -227,7 +258,7 @@ describe('FR-021 foreground location service', () => {
     jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue(permission('granted'));
     jest
       .mocked(Location.getCurrentPositionAsync)
-      .mockReturnValueOnce(new Promise<never>(() => undefined));
+      .mockReturnValue(new Promise<never>(() => undefined));
     const result = getCurrentPosition().catch((error: unknown) => error);
     await act(() => jest.advanceTimersByTimeAsync(15_000));
     await expect(result).resolves.toEqual(new LocationError('timeout'));
@@ -691,7 +722,10 @@ describe('FR-021 update location now', () => {
   });
 
   it('FR-021 no fix: a localized message and nothing is sent', async () => {
-    jest.mocked(Location.getCurrentPositionAsync).mockRejectedValueOnce(new Error('off'));
+    jest
+      .mocked(Location.getCurrentPositionAsync)
+      .mockRejectedValueOnce(new Error('off'))
+      .mockRejectedValueOnce(new Error('off'));
     await openUnit();
     await fireEvent.press(screen.getByRole('button', { name: ar.updateLocation }));
     expect(await screen.findByText(ar.locationUnavailable)).toBeTruthy();
@@ -702,7 +736,7 @@ describe('FR-021 update location now', () => {
     jest.useFakeTimers();
     jest
       .mocked(Location.getCurrentPositionAsync)
-      .mockReturnValueOnce(new Promise<never>(() => undefined));
+      .mockReturnValue(new Promise<never>(() => undefined));
     await renderApp(<UnitRoute />);
     await act(() => jest.advanceTimersByTimeAsync(0));
     await fireEvent.press(screen.getByRole('button', { name: ar.updateLocation }));

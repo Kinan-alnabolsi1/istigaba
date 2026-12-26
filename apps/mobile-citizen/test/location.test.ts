@@ -50,6 +50,36 @@ describe('FR-007 location service', () => {
     });
   });
 
+  it('FR-006 FR-007 FR-027 falls back to GPS, without system UI, when there is no balanced fix', async () => {
+    jest.mocked(Location.getCurrentPositionAsync).mockClear();
+    jest
+      .mocked(Location.getCurrentPositionAsync)
+      .mockRejectedValueOnce(new Error('Current location is unavailable'));
+    await expect(getCurrentPosition({ silent: true })).resolves.toEqual({
+      latitude: 33.5138,
+      longitude: 36.2765,
+    });
+    expect(jest.mocked(Location.getCurrentPositionAsync).mock.calls).toEqual([
+      [{ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: false }],
+      [{ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false }],
+    ]);
+  });
+
+  it('FR-006 FR-007 FR-027 asks GPS after 5 seconds when the balanced fix never comes (Location Accuracy off)', async () => {
+    jest.useFakeTimers();
+    jest.mocked(Location.getCurrentPositionAsync).mockClear();
+    jest.mocked(Location.getCurrentPositionAsync).mockReturnValueOnce(new Promise(() => {}));
+    const result = getCurrentPosition({ silent: true });
+    await jest.advanceTimersByTimeAsync(4_999);
+    expect(Location.getCurrentPositionAsync).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toEqual({ latitude: 33.5138, longitude: 36.2765 });
+    expect(Location.getCurrentPositionAsync).toHaveBeenLastCalledWith({
+      accuracy: Location.Accuracy.High,
+      mayShowUserSettingsDialog: false,
+    });
+  });
+
   it('FR-007 fails with "denied" when permission is not granted, without reading the position', async () => {
     jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue(permission('denied'));
     jest.mocked(Location.getCurrentPositionAsync).mockClear();

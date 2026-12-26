@@ -126,7 +126,11 @@ describe('FR-027 foreground location updates (service)', () => {
   });
 
   it('FR-027 a failed fix or a failed request (429, offline) skips only that tick', async () => {
-    jest.mocked(Location.getCurrentPositionAsync).mockRejectedValueOnce(new Error('no provider'));
+    // Neither the balanced fix nor GPS.
+    jest
+      .mocked(Location.getCurrentPositionAsync)
+      .mockRejectedValueOnce(new Error('no provider'))
+      .mockRejectedValueOnce(new Error('no provider'));
     const send = jest
       .fn<Promise<void>, [GeoPoint]>()
       .mockRejectedValueOnce(apiError(429, 'rate_limited'))
