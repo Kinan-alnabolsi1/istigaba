@@ -1,5 +1,5 @@
 // All / In progress / Closed (design 04). The selected chip is filled and announced as selected.
-import { Text, useTokens } from '@istigaba/ui';
+import { LabelText, useTokens } from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import type { ReportFilter } from '../hooks/useMyReports';
@@ -37,9 +37,9 @@ export function FilterChips({
             onPress={() => onChange(filter.value)}
             className={`min-h-11 justify-center rounded-full border-[1.5px] px-4 ${selected ? 'border-primary bg-primary' : 'border-border bg-card'}`}
           >
-            <Text variant="label" weight={600} style={{ color }}>
+            <LabelText variant="label" weight={600} style={{ color }}>
               {t(filter.key)}
-            </Text>
+            </LabelText>
           </Pressable>
         );
       })}

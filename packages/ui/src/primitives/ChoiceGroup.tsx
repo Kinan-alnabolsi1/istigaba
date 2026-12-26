@@ -1,6 +1,7 @@
 // Single-choice chips (theme, language …). Selection is shown by border + weight +
 // accessibilityState, never by colour alone (pattern from the S0 placeholder).
 import { Pressable, View } from 'react-native';
+import { LabelText } from './LabelText';
 import { Text } from './Text';
 
 export interface ChoiceOption<T extends string> {
@@ -39,9 +40,9 @@ export function ChoiceGroup<T extends string>({
               hitSlop={8}
               className={`min-h-11 justify-center rounded-md border px-4 ${box}`}
             >
-              <Text variant="label" weight={selected ? 700 : 500}>
+              <LabelText variant="label" weight={selected ? 700 : 500}>
                 {option.label}
-              </Text>
+              </LabelText>
             </Pressable>
           );
         })}

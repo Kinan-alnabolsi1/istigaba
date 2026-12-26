@@ -4,7 +4,7 @@ import type { ColorToken } from '@istigaba/config';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import type { LucideIcon } from '../icons';
 import { useTokens } from '../theme/ThemeProvider';
-import { Text } from './Text';
+import { LabelText } from './LabelText';
 
 export type ButtonVariant = 'primary' | 'outline' | 'destructive' | 'outline-destructive';
 
@@ -60,17 +60,9 @@ export function Button({
       {loading ? <ActivityIndicator color={color} /> : null}
       {!loading && Icon ? <Icon size={20} color={color} strokeWidth={2} /> : null}
       <View>
-        {/* One line: Android could move the last word to a hidden second line. A label too long for
-            a narrow button shrinks instead of being cut. */}
-        <Text
-          variant="button-mobile"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.7}
-          style={{ color }}
-        >
+        <LabelText variant="button-mobile" style={{ color }}>
           {label}
-        </Text>
+        </LabelText>
       </View>
     </Pressable>
   );

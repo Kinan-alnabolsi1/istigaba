@@ -1,4 +1,5 @@
 export { ThemeProvider, useLang, useScheme, useTokens } from './theme/ThemeProvider';
+export { LabelText } from './primitives/LabelText';
 export { Num, Text } from './primitives/Text';
 export { Button } from './primitives/Button';
 export type { ButtonVariant } from './primitives/Button';

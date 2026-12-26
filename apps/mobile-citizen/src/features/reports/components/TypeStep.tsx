@@ -1,7 +1,7 @@
 // Step 1 (FR-008): report types grouped by category, each group with its suggested authority.
 // A selected chip is filled and carries a check icon (never colour alone).
 import { toFormErrors } from '@istigaba/mobile-auth';
-import { Button, Check, FormMessage, Text, useTokens } from '@istigaba/ui';
+import { Button, Check, FormMessage, LabelText, Text, useTokens } from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { useMessageText } from '../../../lib/messages';
@@ -54,9 +54,9 @@ function TypeChip({
       className={`min-h-11 flex-row items-center gap-1.5 rounded-full border-[1.5px] px-4 ${box}`}
     >
       {selected ? <Check size={16} color={color} strokeWidth={2.5} /> : null}
-      <Text variant="label" weight={600} style={{ color }}>
+      <LabelText variant="label" weight={600} style={{ color }}>
         {type.name}
-      </Text>
+      </LabelText>
     </Pressable>
   );
 }
