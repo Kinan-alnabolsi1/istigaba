@@ -17,6 +17,10 @@ final class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
         config(['telescope.ignore_paths' => [
             ...config('telescope.ignore_paths', []),
             'api/v1/*/reports/*/chat-messages*',
+            'api/v1/operations/alerts*',
+            'api/v1/operations/statistics/*',
+            'api/v1/operations/exports*',
+            'api/v1/me/area-alerts*',
         ]]);
 
         Telescope::hideRequestHeaders([

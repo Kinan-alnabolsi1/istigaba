@@ -26,6 +26,9 @@ final readonly class ListMyNotificationsAction
 
     private static function localized(NotificationData $n): NotificationData
     {
+        if ($n->type === 'geographic_alert') {
+            return $n;
+        }
         $text = NotificationText::fromStored($n->title, $n->body);
         if ($text === null) {
             return $n;

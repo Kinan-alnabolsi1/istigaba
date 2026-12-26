@@ -41,6 +41,8 @@ return [
     // FR-025 attempts per sender and report, shared by both send routes.
     'chat_send' => ['per_minute' => (int) env('RATE_CHAT_SEND_PER_MINUTE', 30)],
 
+    'export' => ['per_hour' => (int) env('RATE_EXPORT_PER_HOUR', 5)],
+
     'authenticated' => ['per_minute' => (int) env('RATE_AUTHENTICATED_PER_MINUTE', 120)],
 
     'unauthenticated' => ['per_minute' => (int) env('RATE_UNAUTHENTICATED_PER_MINUTE', 60)],

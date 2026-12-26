@@ -3,6 +3,7 @@
 use App\Modules\Operations\Http\Controllers\OperationsReportAttachmentController;
 use App\Modules\Operations\Http\Controllers\OperationsReportsController;
 use App\Modules\Operations\Http\Controllers\ReportWorkflowController;
+use App\Modules\Operations\Http\Controllers\StatisticsController;
 use App\Support\Http\AttachmentDownload;
 use Illuminate\Support\Facades\Route;
 
@@ -32,3 +33,9 @@ Route::middleware(['auth:api', 'role:Dispatcher', 'throttle:authenticated'])
         Route::patch('/{reportId}', [ReportWorkflowController::class, 'update'])->middleware('permission:report.edit');
         Route::post('/{reportId}/close', [ReportWorkflowController::class, 'close'])->middleware('permission:report.close');
     });
+
+Route::middleware(['auth:api', 'role:Dispatcher'])->prefix('operations')->group(function (): void {
+    Route::get('statistics/overview', [StatisticsController::class, 'overview'])->middleware(['permission:statistics.view', 'throttle:authenticated'])->name('statistics.overview');
+    Route::get('statistics/heatmap', [StatisticsController::class, 'heatmap'])->middleware(['permission:statistics.view', 'throttle:authenticated'])->name('statistics.heatmap');
+    Route::get('exports', [StatisticsController::class, 'download'])->middleware(['permission:report.export', 'throttle:export'])->name('statistics.export');
+});

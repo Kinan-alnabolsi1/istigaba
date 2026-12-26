@@ -36,6 +36,8 @@ it('NFR-010 audit action values are stable', function () {
         'report.edit',
         'report.close',
         'report.assign',
+        'alert.send',
+        'report.export',
     ]);
 })->group('NFR-010');
 

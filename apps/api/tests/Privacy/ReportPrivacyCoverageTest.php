@@ -41,6 +41,9 @@ const REPORT_PRIVACY_CASES = [
     'confirmAiDraft' => 'AiDraftPrivacyTest P14',
     'listMyReportChatMessages' => 'ChatPrivacyTest FR-025 (author only)',
     'listReportChatMessages' => 'ChatPrivacyTest NFR-013 (anonymous and identified projections)',
+    'getStatisticsOverview' => 'StatisticsPrivacyTest NFR-013 dashboard',
+    'getStatisticsHeatmap' => 'StatisticsPrivacyTest NFR-013 cell projections',
+    'exportReports' => 'StatisticsPrivacyTest NFR-013 both datasets in both formats',
     // Admin: the only identity path, and the audit trail that records it.
     'revealAnonymousReporterIdentity' => 'RevealReporterIdentityTest and RevealAndReportPrivacyTest P4–P7',
 ];
