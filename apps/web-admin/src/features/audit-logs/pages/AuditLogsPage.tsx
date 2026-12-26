@@ -18,7 +18,7 @@ import {
   TextField,
   cn,
 } from '@istigaba/web-ui';
-import { Lock } from 'lucide-react';
+import { Lock, FileSearch } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -111,7 +111,7 @@ function Details({ entry }: { entry: AuditLogEntry | undefined }) {
         <ActionPill action={entry.action} />
         <span className="num text-sm text-muted-foreground">#{entry.id}</span>
       </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+      <dl className="grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="font-bold text-muted-foreground">{label}</dt>
@@ -180,7 +180,7 @@ export function AuditLogsPage() {
   }, [entityIdText]);
 
   const set = (patch: Partial<AuditFilters>) => setFilters((f) => ({ ...f, ...patch, page: 1 }));
-  const page = logs.data;
+  const page = logs.isPlaceholderData ? undefined : logs.data;
   const total = page?.meta.total ?? 0;
   const from = total === 0 ? 0 : (filters.page - 1) * AUDIT_PER_PAGE + 1;
   const to = Math.min(filters.page * AUDIT_PER_PAGE, total);
@@ -191,10 +191,11 @@ export function AuditLogsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-6">
+      <Card className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-actor`}>{t('web:admin.audit.actor')}</Label>
           <NativeSelect
+            aria-busy={roles.isLoading || admins.isLoading}
             id={`${id}-actor`}
             value={filters.actorId}
             onChange={(e) => set({ actorId: e.target.value })}
@@ -267,15 +268,15 @@ export function AuditLogsPage() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <Card className="gap-0 overflow-hidden p-0">
-          {logs.isLoading ? (
-            <Loading />
+          {logs.isLoading || logs.isPlaceholderData ? (
+            <Loading rows={AUDIT_PER_PAGE} />
           ) : logs.isError ? (
             <LoadError error={logs.error} onRetry={() => void logs.refetch()} />
           ) : page && page.data.length === 0 ? (
             <Empty />
           ) : page ? (
             <>
-              <Table>
+              <Table wide aria-label={t('web:admin.audit.title')}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('web:admin.audit.colTime')}</TableHead>
@@ -292,26 +293,30 @@ export function AuditLogsPage() {
                       <TableRow
                         key={entry.id}
                         className={cn(
-                          active && 'bg-state-hover',
+                          active &&
+                            'bg-surface-selected outline-2 -outline-offset-2 outline-primary',
                           entry.action === SENSITIVE_ACTION && 'bg-callout-danger-bg',
                         )}
                       >
-                        <TableCell>
+                        <TableCell
+                          className="@max-xl:first:col-span-1"
+                          mobileLabel={t('web:admin.audit.colTime')}
+                        >
                           <button
                             type="button"
                             aria-pressed={active}
                             title={formatDateTimeSeconds(entry.created_at)}
-                            className="num rounded-sm font-bold underline-offset-4 hover:underline"
+                            className="num inline-flex min-h-11 items-center rounded-sm font-bold underline-offset-4 hover:underline"
                             onClick={() => setSelectedId(entry.id)}
                           >
                             {formatTime(entry.created_at)}
                           </button>
                         </TableCell>
-                        <TableCell>
+                        <TableCell mobileLabel={t('web:admin.audit.colActor')}>
                           {entry.actor ? (
                             <button
                               type="button"
-                              className="font-bold underline-offset-4 hover:underline"
+                              className="inline-flex min-h-11 items-center text-start font-bold text-link underline-offset-4 hover:underline"
                               title={t('web:admin.audit.filterActor', {
                                 name: entry.actor.full_name,
                               })}
@@ -330,21 +335,27 @@ export function AuditLogsPage() {
                             </span>
                           )}
                         </TableCell>
-                        <TableCell>
+                        <TableCell
+                          className="@max-xl:col-span-full"
+                          mobileLabel={t('web:admin.audit.colAction')}
+                        >
                           <ActionPill action={entry.action} />
                         </TableCell>
-                        <TableCell>
+                        <TableCell mobileLabel={t('web:admin.audit.colEntity')}>
                           <span
-                            className="code block max-w-40 truncate text-xs"
+                            className="code block max-w-40 truncate @max-xl:max-w-full text-xs"
                             dir="ltr"
                             title={`${entry.entity_type} · ${entry.entity_id ?? '—'}`}
                           >
                             {entry.entity_type} · {shortId(entry.entity_id)}
                           </span>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">
+                        <TableCell
+                          mobileLabel={t('web:admin.audit.colDetails')}
+                          className="text-muted-foreground"
+                        >
                           <span
-                            className="block max-w-40 truncate"
+                            className="block max-w-40 truncate @max-xl:max-w-full"
                             dir="auto"
                             title={summary(entry)}
                           >
@@ -372,8 +383,14 @@ export function AuditLogsPage() {
             </>
           ) : null}
         </Card>
-        <Card className="h-fit p-5" aria-live="polite">
-          <h2 className="mb-4 text-base font-bold">{t('web:admin.audit.details')}</h2>
+        <Card
+          className="h-fit min-w-0 p-5 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-auto"
+          aria-live="polite"
+        >
+          <h2 className="flex items-center gap-2 border-b border-border pb-3 text-base font-bold">
+            <FileSearch aria-hidden className="size-5" />
+            {t('web:admin.audit.details')}
+          </h2>
           <Details entry={selected} />
         </Card>
       </div>

@@ -144,15 +144,20 @@ export function ReportTypesTable({ types }: { types: ReportType[] }) {
   const [editing, setEditing] = useState<ReportType | null>(null);
 
   return (
-    <Card className="gap-0 overflow-hidden p-0">
+    <Card className="min-w-0 gap-0 overflow-hidden p-0">
       <div className="border-b border-border p-5">
-        <h2 className="text-base font-bold">{t('web:admin.reportTypes.title')}</h2>
+        <h2 className="text-base font-bold">
+          {t('web:admin.reportTypes.title')}
+          <span aria-hidden className="ms-2 rounded-md bg-muted px-2 py-1 text-sm tabular-nums">
+            {types.length}
+          </span>
+        </h2>
         <p className="text-xs text-muted-foreground">{t('web:admin.reportTypes.subtitle')}</p>
       </div>
       {types.length === 0 ? (
         <Empty />
       ) : (
-        <Table>
+        <Table aria-label={t('web:admin.reportTypes.title')}>
           <TableHeader>
             <TableRow>
               <TableHead>{t('web:admin.reportTypes.colCategory')}</TableHead>
@@ -168,16 +173,19 @@ export function ReportTypesTable({ types }: { types: ReportType[] }) {
               const sos = type.name === SOS_TYPE_NAME;
               return (
                 <TableRow key={type.id} className={sos ? 'bg-muted' : undefined}>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell
+                    mobileLabel={t('web:admin.reportTypes.colCategory')}
+                    className="text-muted-foreground"
+                  >
                     <bdi>{type.category}</bdi>
                   </TableCell>
-                  <TableCell className="font-bold">
+                  <TableCell mobileLabel={t('web:admin.reportTypes.colType')} className="font-bold">
                     <bdi>{type.name}</bdi>
                   </TableCell>
-                  <TableCell>
+                  <TableCell mobileLabel={t('web:admin.reportTypes.colAuthority')}>
                     <bdi>{type.responsible_authority}</bdi>
                   </TableCell>
-                  <TableCell>
+                  <TableCell mobileLabel={t('web:admin.users.colActions')}>
                     <div className="flex justify-end">
                       {sos ? (
                         <span

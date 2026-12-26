@@ -15,10 +15,10 @@ export function SettingsPage() {
   const categories = [...new Set(ordered.map((t) => t.category))];
 
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
         {settings.isLoading ? (
-          <Loading />
+          <Loading layout="form" rows={3} />
         ) : settings.isError ? (
           <LoadError error={settings.error} onRetry={() => void settings.refetch()} />
         ) : (

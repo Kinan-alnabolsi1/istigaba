@@ -8,7 +8,7 @@ export function RestrictedStrip() {
   return (
     <div
       role="note"
-      className="-mx-5 -mt-4 mb-4 flex items-center gap-3 bg-sensitive-strip px-5 py-3 text-sm text-sensitive-header-fg"
+      className="mb-4 flex items-center gap-3 rounded-lg bg-sensitive-strip px-4 py-3.5 text-sm text-sensitive-header-fg"
     >
       <Lock className="size-5 shrink-0" aria-hidden />
       <p>

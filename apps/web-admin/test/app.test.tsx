@@ -40,14 +40,21 @@ describe('NFR-022 web-admin shell', () => {
 
   it('NFR-022 switches between light and dark themes and marks the choice without colour alone', async () => {
     render(<App />);
-    const dark = await screen.findByRole('radio', { name: resources.ar.theme.dark });
+    const trigger = await screen.findByRole('button', { name: resources.ar.theme.label });
+    await userEvent.click(trigger);
+    const dark = await screen.findByRole('menuitemradio', { name: resources.ar.theme.dark });
     await userEvent.click(dark);
 
     expect(document.documentElement.classList.contains('dark')).toBe(true);
-    expect(dark).toHaveAttribute('aria-checked', 'true');
+    expect(trigger.querySelector('.lucide-moon')).toBeInTheDocument();
     expect(localStorage.getItem('istigaba-theme')).toBe('dark');
 
-    await userEvent.click(screen.getByRole('radio', { name: resources.ar.theme.light }));
+    await userEvent.click(trigger);
+    expect(screen.getByRole('menuitemradio', { name: resources.ar.theme.dark })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await userEvent.click(screen.getByRole('menuitemradio', { name: resources.ar.theme.light }));
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 

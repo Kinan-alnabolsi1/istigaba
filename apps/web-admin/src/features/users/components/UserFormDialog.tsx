@@ -202,6 +202,7 @@ export function UserFormDialog({ mode, open, onOpenChange, user, selfId }: Props
                   {t('web:admin.users.create.fieldUnit')}
                 </Label>
                 <NativeSelect
+                  aria-busy={units.isLoading}
                   id={`${roleGroupId}-unit`}
                   disabled={isSelf}
                   aria-invalid={err('fieldUnitId') ? true : undefined}

@@ -1,3 +1,4 @@
+import { History } from 'lucide-react';
 // "Previous disclosures" (design Admin p09-p11): the latest identity.reveal audit rows — actor, short report
 // id, time and reason. The audit log never holds the revealed identity, so neither does this panel. Shown
 // only when the administrator also holds audit.view (the API enforces it).
@@ -20,13 +21,16 @@ export function RevealHistoryPanel() {
   const history = useRevealHistory(true);
 
   return (
-    <Card className="flex flex-col gap-1 p-6">
-      <h2 className="text-base font-bold">{t('web:admin.identityReveal.history.title')}</h2>
+    <Card className="flex min-w-0 flex-col gap-1 p-4 sm:p-5">
+      <h2 className="flex items-center gap-2 text-base font-bold">
+        <History aria-hidden className="size-5" />
+        {t('web:admin.identityReveal.history.title')}
+      </h2>
       <p className="text-xs text-muted-foreground">
         {t('web:admin.identityReveal.history.subtitle')}
       </p>
       {history.isPending ? (
-        <Loading />
+        <Loading layout="list" rows={3} />
       ) : history.isError ? (
         <LoadError error={history.error} onRetry={() => void history.refetch()} />
       ) : history.data.length === 0 ? (
@@ -34,7 +38,7 @@ export function RevealHistoryPanel() {
           {t('web:admin.identityReveal.history.empty')}
         </p>
       ) : (
-        <ul className="mt-3 flex flex-col">
+        <ul className="mt-3 flex max-h-[55dvh] flex-col overflow-y-auto wrap-anywhere">
           {history.data.map((entry) => {
             const time = formatDateTime(entry.created_at);
             return (

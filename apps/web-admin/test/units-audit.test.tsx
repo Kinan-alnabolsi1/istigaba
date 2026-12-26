@@ -29,7 +29,13 @@ describe('FR-021 D-37 field units', () => {
     });
     const table = await screen.findByRole('table');
     expect(within(table).getByText(ar.fieldUnits.availabilityLabels.busy)).toBeInTheDocument();
-    expect(within(table).getByText('33.5158, 36.2987')).toBeInTheDocument();
+    const coordinates = within(table).getByText('33.5158, 36.2987');
+    expect(coordinates).toHaveAttribute('dir', 'ltr');
+    expect(coordinates).toHaveAccessibleDescription(ar.fieldUnits.coordinateOrder);
+    expect(within(table).getAllByRole('time')[0]).toHaveAttribute(
+      'datetime',
+      UNITS[0]!.location_updated_at,
+    );
 
     await userEvent.selectOptions(screen.getByLabelText(ar.fieldUnits.availability), 'busy');
     // The filter and the create form share the Arabic label; the filter comes first on the page.
@@ -137,10 +143,34 @@ describe('FR-035 audit log', () => {
         method: config.method ?? '',
         params: { ...(config.params as Record<string, unknown>) },
       });
-      return [200, { data: ENTRIES, meta: { page: 1, per_page: 20, total: 2 } }];
+      return [200, { data: ENTRIES, meta: { page: 1, per_page: 4, total: 2 } }];
     });
     return requests;
   }
+
+  it('FR-035 requests four audit entries per page and handles a shorter last page', async () => {
+    mock = renderSignedIn('/audit-logs');
+    mock.onGet('/admin/users').reply(200, { data: [], meta: { page: 1, per_page: 100, total: 0 } });
+    mock.onGet('/admin/audit-logs').reply(({ params }) => {
+      const { page, per_page } = params as { page: number; per_page: number };
+      const rows = Array.from({ length: 6 }, (_, i) => ({ ...ENTRIES[0], id: 100 + i }));
+      return [
+        200,
+        {
+          data: rows.slice((page - 1) * per_page, page * per_page),
+          meta: { page, per_page, total: rows.length },
+        },
+      ];
+    });
+    const rowCount = () => document.querySelectorAll('tbody tr').length;
+    await screen.findByRole('table');
+    expect(rowCount()).toBe(4);
+    await userEvent.click(screen.getByRole('button', { name: ar.next }));
+    await waitFor(() => expect(rowCount()).toBe(2));
+    expect(screen.getByRole('button', { name: ar.next })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: ar.previous }));
+    await waitFor(() => expect(rowCount()).toBe(4));
+  });
 
   it('FR-035 filters map to listAuditLogs query parameters', async () => {
     const requests = openAudit();
@@ -153,7 +183,7 @@ describe('FR-035 audit log', () => {
     await waitFor(() =>
       expect(requests.at(-1)?.params).toEqual({
         page: 1,
-        per_page: 20,
+        per_page: 4,
         action: 'user.disable',
         entity_type: 'user',
         entity_id: 'u-2',
@@ -193,7 +223,7 @@ describe('FR-035 audit log', () => {
     mock.onAny().reply((config) => {
       methods.push(`${config.method ?? ''} ${config.url ?? ''}`);
       if (config.url === '/admin/audit-logs') {
-        return [200, { data: ENTRIES, meta: { page: 1, per_page: 20, total: 2 } }];
+        return [200, { data: ENTRIES, meta: { page: 1, per_page: 4, total: 2 } }];
       }
       return [200, { data: [], meta: { page: 1, per_page: 100, total: 0 } }];
     });

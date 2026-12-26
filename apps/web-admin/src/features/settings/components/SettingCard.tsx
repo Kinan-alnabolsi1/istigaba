@@ -1,3 +1,4 @@
+import { Settings2 } from 'lucide-react';
 // One system setting (design Admin p06, SOS card; the other two keys reuse it, needs review). Title,
 // description and unit label come from i18n by key (rev 2 change 6), never from the DB description.
 // Client checks mirror the API (canonical integer within range); the API stays the authority.
@@ -41,7 +42,10 @@ export function SettingCard({ setting, settingKey }: { setting: Setting; setting
   return (
     <Card className="flex flex-col gap-3 p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="text-base font-bold">{t(`${prefix}.title`)}</h2>
+        <h2 className="flex items-center gap-2 text-base font-bold">
+          <Settings2 className="size-4 shrink-0" aria-hidden />
+          {t(`${prefix}.title`)}
+        </h2>
         <Badge tone="code" dir="ltr">
           {setting.key}
         </Badge>
@@ -71,7 +75,7 @@ export function SettingCard({ setting, settingKey }: { setting: Setting; setting
         />
         <Button
           type="submit"
-          className="mt-6"
+          className="mt-6 flex-1"
           disabled={update.isPending || value === setting.value}
         >
           <Check aria-hidden />

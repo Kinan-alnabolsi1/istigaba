@@ -53,6 +53,7 @@ describe('FR-034 users list', () => {
     openUsers();
 
     const layla = await rowOf('Layla Haddad');
+    expect(screen.getByRole('table', { name: ar.users.title })).toBeVisible();
     expect(within(layla).getByText(ar.roleNames.dispatcher)).toBeInTheDocument();
     expect(within(layla).getByText(ar.users.active)).toBeInTheDocument();
     expect(within(await rowOf('Reem Al-Hasan')).getByText('شرطة ساروجة 2')).toBeInTheDocument();

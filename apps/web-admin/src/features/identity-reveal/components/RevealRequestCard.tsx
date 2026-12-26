@@ -16,7 +16,7 @@ export function RevealRequestCard({ onContinue }: Props) {
   const [error, setError] = useState<string | undefined>();
 
   return (
-    <Card className="flex flex-col gap-5 p-6">
+    <Card className="flex min-w-0 flex-col gap-5 p-4 sm:p-6">
       <div className="flex items-start gap-4">
         <span
           aria-hidden
@@ -59,7 +59,7 @@ export function RevealRequestCard({ onContinue }: Props) {
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
-        <ul className="flex flex-col gap-2 text-sm">
+        <ul className="flex flex-col gap-3 rounded-lg bg-muted p-4 text-sm leading-6">
           {(['factReason', 'factAttempts', 'factRate'] as const).map((key) => (
             <li key={key} className="flex items-start gap-2.5">
               <Check className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -67,7 +67,7 @@ export function RevealRequestCard({ onContinue }: Props) {
             </li>
           ))}
         </ul>
-        <div className="flex justify-end">
+        <div className="flex justify-end max-sm:[&>button]:w-full">
           <Button type="submit" variant="destructive" size="lg">
             <Lock aria-hidden />
             {t('web:admin.identityReveal.request.continue')}

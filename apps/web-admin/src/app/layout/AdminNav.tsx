@@ -26,7 +26,7 @@ const ITEMS: readonly { to: string; labelKey: string; icon: LucideIcon }[] = [
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex h-10 items-center gap-3 rounded-md px-3 text-sm font-bold transition-colors duration-150',
+    'flex min-h-11 py-2 items-center gap-3 rounded-md px-3 text-sm font-bold transition-colors duration-150',
     isActive
       ? 'bg-sidebar-accent text-sidebar-accent-foreground'
       : 'text-sidebar-foreground hover:bg-sidebar-hover',
@@ -44,7 +44,7 @@ export function AdminNav() {
           <li key={to}>
             <NavLink to={to} className={linkClass}>
               <Icon className="size-[18px] shrink-0" aria-hidden />
-              <span className="truncate">{t(labelKey)}</span>
+              <span className="min-w-0 wrap-anywhere">{t(labelKey)}</span>
             </NavLink>
           </li>
         ))}
@@ -60,7 +60,7 @@ export function AdminNav() {
                 {({ isActive }) => (
                   <>
                     <Eye className="size-[18px] shrink-0" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate">
+                    <span className="min-w-0 flex-1 wrap-anywhere">
                       {t('web:admin.nav.identityReveal')}
                     </span>
                     <Lock

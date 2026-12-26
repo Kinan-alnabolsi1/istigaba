@@ -6,7 +6,7 @@ import { api } from '../../../lib/api';
 export type AuditLogEntry = Schema<'AuditLog'>;
 
 export const AUDIT_LOGS_KEY = ['admin', 'audit-logs'] as const;
-export const AUDIT_PER_PAGE = 20;
+export const AUDIT_PER_PAGE = 4;
 
 export interface AuditFilters {
   actorId: string;

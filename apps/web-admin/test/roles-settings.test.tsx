@@ -41,6 +41,7 @@ describe('FR-004 roles & permissions', () => {
     ).toBeInTheDocument();
 
     const boxes = screen.getAllByRole('checkbox');
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuemax', String(PERMISSIONS.length));
     expect(boxes).toHaveLength(PERMISSIONS.length);
     expect(screen.getByRole('checkbox', { name: /user\.manage/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /report\.view/ })).not.toBeChecked();

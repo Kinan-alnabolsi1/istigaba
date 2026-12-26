@@ -21,11 +21,11 @@ import {
   TableRow,
 } from '@istigaba/web-ui';
 import { errorMessage, fieldErrors } from '@istigaba/web-ui/auth';
-import { Check, Pencil, Plus } from 'lucide-react';
+import { Truck, MapPin, Check, Pencil, Plus } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Empty, LoadError, Loading } from '../../../components/QueryState';
-import { formatTime } from '../../../lib/format';
+import { formatDate, formatTime } from '../../../lib/format';
 import {
   useCreateFieldUnit,
   useFieldUnits,
@@ -103,7 +103,10 @@ function CreatePanel() {
 
   return (
     <Card className="flex flex-col gap-4 p-5">
-      <h2 className="text-base font-bold">{t('web:admin.fieldUnits.newTitle')}</h2>
+      <h2 className="flex items-center gap-2 border-b border-border pb-3 text-base font-bold">
+        <Truck aria-hidden className="size-5" />
+        {t('web:admin.fieldUnits.newTitle')}
+      </h2>
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -256,8 +259,8 @@ export function FieldUnitsPage() {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-      <Card className="gap-0 overflow-hidden p-0">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <Card className="min-w-0 gap-0 overflow-hidden p-0">
         <div className="grid grid-cols-1 gap-4 border-b border-border p-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-availability`}>{t('web:admin.fieldUnits.availability')}</Label>
@@ -280,6 +283,7 @@ export function FieldUnitsPage() {
             <Label htmlFor={`${id}-type`}>{t('web:admin.fieldUnits.unitType')}</Label>
             <NativeSelect
               id={`${id}-type`}
+              aria-busy={all.isLoading}
               value={filters.unitType}
               onChange={(e) => setFilters((f) => ({ ...f, unitType: e.target.value }))}
             >
@@ -299,7 +303,7 @@ export function FieldUnitsPage() {
         ) : (units.data ?? []).length === 0 ? (
           <Empty />
         ) : (
-          <Table>
+          <Table aria-label={t('web:admin.fieldUnits.title')}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t('web:admin.fieldUnits.colUnit')}</TableHead>
@@ -315,30 +319,51 @@ export function FieldUnitsPage() {
             <TableBody>
               {(units.data ?? []).map((unit) => (
                 <TableRow key={unit.id}>
-                  <TableCell className="font-bold">
+                  <TableCell mobileLabel={t('web:admin.fieldUnits.colUnit')} className="font-bold">
                     <bdi>{unit.name}</bdi>
                   </TableCell>
-                  <TableCell>
+                  <TableCell mobileLabel={t('web:admin.fieldUnits.colType')}>
                     <bdi>{unit.unit_type}</bdi>
                   </TableCell>
-                  <TableCell>
+                  <TableCell mobileLabel={t('web:admin.fieldUnits.colAvailability')}>
                     <AvailabilityBadge value={unit.availability} />
                   </TableCell>
-                  <TableCell>
-                    <span className="num" dir="ltr">
-                      {unit.location
-                        ? `${unit.location.latitude.toFixed(4)}, ${unit.location.longitude.toFixed(4)}`
-                        : t('web:admin.none')}
-                    </span>
+                  <TableCell mobileLabel={t('web:admin.fieldUnits.colLocation')}>
+                    {unit.location ? (
+                      <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
+                        <MapPin aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                        <span
+                          dir="ltr"
+                          className="num wrap-anywhere"
+                          aria-describedby={`unit-coords-${unit.id}`}
+                        >{`${unit.location.latitude.toFixed(4)}, ${unit.location.longitude.toFixed(4)}`}</span>
+                        <span className="sr-only" id={`unit-coords-${unit.id}`}>
+                          {t('web:admin.fieldUnits.coordinateOrder')}
+                        </span>
+                      </span>
+                    ) : (
+                      t('web:admin.none')
+                    )}
                   </TableCell>
-                  <TableCell>
-                    <span className="num">
-                      {unit.location_updated_at
-                        ? formatTime(unit.location_updated_at).slice(0, 5)
-                        : t('web:admin.none')}
-                    </span>
+                  <TableCell mobileLabel={t('web:admin.fieldUnits.colLocationUpdated')}>
+                    {unit.location_updated_at ? (
+                      <time
+                        dir="ltr"
+                        className="num inline-flex flex-col items-start"
+                        dateTime={unit.location_updated_at}
+                      >
+                        <span className="font-semibold">
+                          {formatTime(unit.location_updated_at).slice(0, 5)}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {formatDate(unit.location_updated_at)}
+                        </span>
+                      </time>
+                    ) : (
+                      t('web:admin.none')
+                    )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell mobileLabel={t('web:admin.users.colActions')}>
                     <div className="flex justify-end">
                       <Button
                         variant="outline"

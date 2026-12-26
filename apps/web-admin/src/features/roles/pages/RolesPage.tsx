@@ -3,7 +3,7 @@
 // (replaceRolePermissions, audited). Removing identity.reveal / role.manage is allowed (D-08).
 import { Alert, Badge, Button, Card, ChoiceCard, cn } from '@istigaba/web-ui';
 import { errorMessage } from '@istigaba/web-ui/auth';
-import { Check, Info, Lock } from 'lucide-react';
+import { Check, Info, Lock, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoadError, Loading } from '../../../components/QueryState';
@@ -67,7 +67,7 @@ export function RolesPage() {
     byGroup.set(g, [...(byGroup.get(g) ?? []), p]);
   }
 
-  if (roles.isLoading || permissions.isLoading) return <Loading />;
+  if (roles.isLoading || permissions.isLoading) return <Loading layout="detail" />;
   if (roles.isError) return <LoadError error={roles.error} onRetry={() => void roles.refetch()} />;
   if (permissions.isError) {
     return <LoadError error={permissions.error} onRetry={() => void permissions.refetch()} />;
@@ -81,8 +81,11 @@ export function RolesPage() {
     : selectedName;
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-      <section className="flex flex-col gap-3" aria-labelledby="official-roles">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+      <section
+        className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-1 [&>h2]:col-span-full [&>div]:col-span-full"
+        aria-labelledby="official-roles"
+      >
         <h2 id="official-roles" className="text-base font-bold">
           {t('web:admin.roles.official')}
         </h2>
@@ -97,10 +100,12 @@ export function RolesPage() {
               onClick={() => setSelectedName(role.name)}
               className={cn(
                 'flex flex-col gap-2 rounded-lg border bg-card p-4 text-start transition-colors duration-150 hover:bg-state-hover',
-                active ? 'border-2 border-primary' : 'border-border',
+                active
+                  ? 'border-primary ring-1 ring-inset ring-primary bg-surface-selected'
+                  : 'border-border',
               )}
             >
-              <span className="flex items-start justify-between gap-2">
+              <span className="flex flex-wrap items-start justify-between gap-2">
                 <span className="text-base font-bold">{meta ? t(meta.labelKey) : role.name}</span>
                 <Badge tone="neutral">
                   {t('web:admin.roles.count', { count: role.permissions.length })}
@@ -123,7 +128,8 @@ export function RolesPage() {
       <Card className="flex flex-col gap-0 p-0">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-5">
           <div>
-            <h2 className="text-lg font-bold">
+            <h2 className="flex items-center gap-2 text-lg font-bold">
+              <ShieldCheck className="size-5 shrink-0" aria-hidden />
               {t('web:admin.roles.editorTitle', { role: selectedLabel })}
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -132,8 +138,25 @@ export function RolesPage() {
                 total: permissions.data?.length ?? 0,
               })}
             </p>
+            {!!permissions.data?.length && (
+              <div
+                role="meter"
+                aria-label={selectedLabel}
+                aria-valuenow={draft.size}
+                aria-valuemin={0}
+                aria-valuemax={permissions.data.length}
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
+              >
+                <div
+                  className="h-full bg-primary"
+                  style={{
+                    width: Math.min(100, (100 * draft.size) / permissions.data.length) + '%',
+                  }}
+                />
+              </div>
+            )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               disabled={!dirty || replace.isPending}
@@ -177,7 +200,7 @@ export function RolesPage() {
                   if (items.length === 0) return null;
                   const sensitive = group === 'sensitive';
                   return (
-                    <fieldset key={group} className="flex flex-col gap-2">
+                    <fieldset key={group} className="flex min-w-0 flex-col gap-2">
                       <legend
                         className={cn(
                           'mb-1 flex items-center gap-1.5 text-sm font-bold',
@@ -206,7 +229,7 @@ export function RolesPage() {
                           }
                         >
                           <span className="block">
-                            <span className="code font-bold" dir="ltr">
+                            <span className="code wrap-anywhere text-xs font-semibold" dir="ltr">
                               {p.code}
                             </span>
                           </span>

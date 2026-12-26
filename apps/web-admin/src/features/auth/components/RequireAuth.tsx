@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '@istigaba/web-ui';
 // Route guard (UX only: the backend enforces every permission). Signed-out users go to /login.
 import { useTranslation } from 'react-i18next';
 import { Navigate, Outlet, useLocation } from 'react-router';
@@ -9,11 +10,7 @@ export function RequireAuth() {
   const location = useLocation();
 
   if (status === 'unknown') {
-    return (
-      <p role="status" className="text-start text-muted-foreground">
-        {t('auth:checkingSession')}
-      </p>
-    );
+    return <LoadingSkeleton layout="session" label={t('auth:checkingSession')} />;
   }
   if (status === 'signedOut') {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
