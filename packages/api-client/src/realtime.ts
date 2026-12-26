@@ -49,6 +49,8 @@ export const REALTIME_CHANNELS = {
 /** Event names as sent (`broadcastAs`); with Echo listen with a leading dot, e.g. `.report.created`. */
 export const REALTIME_EVENTS = {
   reportCreated: 'report.created',
+  alertCreated: 'alert.created',
+  geographicAlertReceived: 'geographic_alert.received',
   chatMessageCreated: 'chat.message.created',
   reportStatusChanged: 'report.status_changed',
   notificationCreated: 'notification.created',
@@ -206,3 +208,10 @@ export type ChatMessageCreatedEvent = RealtimeEnvelope<
   'chat.message.created',
   { id: number; report_id: string }
 >;
+
+// FR-012 / FR-027. Only the recipient gets the public alert body and their notification ID.
+export type GeographicAlertReceivedEvent = RealtimeEnvelope<
+  'geographic_alert.received',
+  components['schemas']['AreaAlert'] & { notification_id: string }
+>;
+export type AlertCreatedEvent = RealtimeEnvelope<'alert.created', { id: string }>;

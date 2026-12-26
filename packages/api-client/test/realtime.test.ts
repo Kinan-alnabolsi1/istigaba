@@ -63,6 +63,11 @@ describe('S6 realtime channel authorization', () => {
     ).rejects.toBeInstanceOf(ApiError);
   });
 
+  it('FR-012 FR-027 keeps the personal delivery and operations hint distinct', () => {
+    expect(REALTIME_EVENTS.geographicAlertReceived).toBe('geographic_alert.received');
+    expect(REALTIME_EVENTS.alertCreated).toBe('alert.created');
+  });
+
   it('FR-025 names the report-scoped hint for Echo without a double private prefix', () => {
     expect(REALTIME_CHANNELS.reportChat('r-1')).toBe('report-chat.r-1');
     expect(REALTIME_EVENTS.chatMessageCreated).toBe('chat.message.created');

@@ -21,6 +21,8 @@ export const AUDIT_ACTIONS = [
   'report.edit',
   'report.close',
   'report.assign',
+  'alert.send',
+  'report.export',
 ] as const;
 
 export type AuditActionName = (typeof AUDIT_ACTIONS)[number];
