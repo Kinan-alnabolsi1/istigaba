@@ -200,6 +200,8 @@ System Administrator role **and** `identity.reveal`; mandatory non-blank `reason
 
 Other defaults below are approved as written. Default = what the OpenAPI implements.
 
+**Owner confirmation, 2026-12-25.** [S10](../plans/S10.md) D1–D3 and [S11](../plans/S11.md) D1–D2 approved. Alert eligibility is fixed at send time. Activity and consent are checked again before fan-out. Only an ID is broadcast to the shared operations audience. D-14 uses the first actual departure per report. Confirmation rate remains null without a structured closure reason. No new schema, dependencies or production changes.
+
 ### 9.2 Full log
 
 Default = what the OpenAPI currently implements.
@@ -218,10 +220,10 @@ Default = what the OpenAPI currently implements.
 | D-10 | Where idempotency keys live and for how long | Application cache, TTL set in configuration | Add a DB column |
 | D-11 | `priority_score` algorithm; severity of SOS | Algorithm left to design; **SOS severity = `critical` (approved)** | n/a |
 | D-12 | Names and whitelist for public settings | `sos_cancel_timeout_seconds` only | Other keys |
-| D-13 | Alert radius bounds, location freshness, recipient roles | `radius_m >= 1`; freshness unspecified; all roles with consent | Citizens only; max radius; freshness window |
+| D-13 | Alert radius bounds, location freshness, recipient roles | 1–50,000 metres subject to the configured ceiling, 15 minutes by default, all active roles with consent and personal location | Citizens only; max radius; freshness window |
 | D-14 / D-14b | Statistics definitions; export dataset | response time = `created_at` to first `en_route_at`; confirmation rate needs a structured closure reason; `statistics` and `reports` datasets | Define precisely in test plan |
 | D-15 | Clear `last_known_location` when consent is revoked | Yes (recommended) | Keep but ignore |
-| D-16 | FR-012 semantics | Alerts the user received a notification for | Compute by current location |
+| D-16 | FR-012 semantics | Alerts linked to the caller’s retained notifications, including read ones. No backfill | Compute by current location |
 | D-17 | AI failure behaviour and draft expiry | 503 + no draft; abandoned drafts handled by retention (D-30) | Store a failed draft |
 | D-18 | Chat on closed reports | Read-only | Allow |
 | D-19 / D-19b | Reporter data for field units and exports (non-anonymous) | Field units: display name only; exports: no reporter personal data | Show phone to units |

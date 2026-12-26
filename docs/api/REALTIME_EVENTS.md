@@ -120,7 +120,7 @@ There is no public channel. Administrators subscribe to no operational channel (
 ### 3.7 `geographic_alert.received`
 | | |
 |---|---|
-| Trigger | Background job of `createGeographicAlert` creates one `notifications` row per eligible recipient (consent = true, last known location inside the circle) |
+| Trigger | Background job of `createGeographicAlert` creates one `notifications` row per eligible recipient (active, consenting, fresh personal location in the circle at send, still active and consenting at delivery) |
 | Recipients | `private-user.{userId}` of **each eligible user only** |
 | Payload | `data: AreaAlert` plus `notification_id` |
 | Privacy | Recipients are not revealed to each other or to the sender; the dispatcher gets only `recipient_count` over REST. Users without `location_consent` are never recipients |
@@ -132,7 +132,7 @@ There is no public channel. Administrators subscribe to no operational channel (
 |---|---|
 | Trigger | Commit of the `geographic_alerts` row |
 | Recipients | `private-operations` |
-| Payload | `data: GeographicAlert` and `recipient_count` once known |
+| Payload | `data: { id: string }` only (alert UUID). Invalidate history and refetch with `alert.view`. The operations channel alone does not authorize alert detail. No creator, message, center or count on this channel (S10-D2). |
 | Related REST | `listGeographicAlerts` |
 
 ### 3.8 `chat.message.created`

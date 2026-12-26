@@ -62,7 +62,9 @@ Roles: `Citizen`, `Dispatcher`, `Field Unit Representative`, `System Administrat
 | FR-019 | Endpoint + WebSocket | Initial data through `getOperationsMapReports`; live updates via `report.created` / `report.status_changed` events. |
 | FR-022 | Query parameter | Fulfilled by `sort=priority` on `listOperationsReports`; `priority_score` is advisory. |
 | FR-025 | Endpoints + WebSocket | Four REST operations with separate citizen and dispatcher projections. `chat.message.created` carries IDs only on the private report channel. [S9 implementation and evidence](../plans/S9.md#7-handoff-and-owner-record). |
-| FR-027 | Endpoint + background job + WebSocket | Creation endpoint; recipient fan-out is a background job; delivery via `geographic_alert.received`. |
+| FR-012, FR-027 | Endpoint + background job + WebSocket | Consent, active account, location age and inclusive distance at send. Recheck consent and activity on delivery. [Eligibility and live verification](../plans/S10.md#evidence). |
+| FR-029 | Aggregate endpoints | Filtered counts, first departure and location cells. Confirmation rate unavailable without structured closure labels. [Definitions and tests](../plans/S11.md). |
+| FR-030 | Synchronous downloads | Aggregate indicators or restricted report dimensions, no reporter data. Rate limited and audited. [Export privacy and evidence](../plans/S11.md#evidence). |
 | FR-032 | Endpoints (explicit transitions) | Three explicit transition operations. No generic status-update endpoint exists. |
 | FR-038 | Backend logic + notification endpoints | No endpoint of its own: notifications are generated inside `assignReport`, `reassignReport`, mission transitions and `closeReport`, and read via `/me/notifications`. |
 | FR-039 | Internal service (+ optional read endpoint) | Simulation runs inside assignment operations; `simulated_integration_logs` rows are written by the backend. The only API surface is the optional, proposed read endpoint. |
@@ -94,7 +96,7 @@ Roles: `Citizen`, `Dispatcher`, `Field Unit Representative`, `System Administrat
 | NFR-014 | No identity to AI component | `user_id` never in AI payload; draft schema has no identity. | Privacy |
 | NFR-015 | Delete audio after transcription | No audio storage/retrieval endpoint; deletion inside the audio-draft operation. | Privacy |
 | NFR-016 | Identity data to authorised only | `identity.reveal` permission + admin role + mandatory reason + audit; 404 for foreign resources. | Privacy |
-| NFR-017 | Retention policy | Undefined in sources; not an API operation (D-30). | Data retention (open) |
+| NFR-017 | Retention policy | Internal [scheduled maintenance](../../apps/api/routes/console.php) covers expired drafts, read notifications, expired or revoked refresh tokens and abandoned probe inputs. Confirmed drafts, reports, attachments and audit logs remain permanent. | [Engineering evidence](../verification/track-a-graduation-audit.md#correction-results) |
 | NFR-018 | Simple UI | Client concern. | Usability |
 | NFR-019 | Voice input | `createAiDraftFromAudio`. | Usability |
 | NFR-020 | Fallback when AI is down | 503 `ai_component_unavailable` with `fallback: manual_report`; manual endpoint independent of AI. | Reliability |

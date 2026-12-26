@@ -10,6 +10,8 @@ If the two disagree, the contract wins. Report the gap to Track A and do not cod
 
 ## Current Track B actions
 
+After pulling S10, see [the alert integration and dispatcher test fix](#s10--contract-notes-for-track-b).
+
 Read [S9](#s9--contract-notes-for-track-b) after pulling. Run `/sync-track-a` for shared changes, then finish P4-RT and the real two-client checks in [S9-mobile](../plans/S9-mobile.md). The earlier S8 field mapping is already on main. Keep joint S8 acceptance separate.
 
 ## Earlier S8 checklist (2026-12-21)
@@ -721,3 +723,31 @@ The demo uses Track A's Windows host with the Android emulator on that host. A s
 - **G7.** No idempotency key. On timeout, transport failure or 5xx keep the draft and reconcile by GET before any user-directed resend. Never automatically resend or collapse identical texts. Display only the citizen projection (`is_mine`, `sender_role`). No personal operator details, raw chat logs or persisted drafts. Warn about voluntary identity disclosure.
 
 **Evidence and remaining work.** Run `php vendor/bin/pest --group=FR-025` from `apps/api` against the isolated test database. See ChatHistoryTest, SendChatMessageTest, ChatPrivacyTest, ChatEventsTest, ChatSerializationTest and ChatExamplesTest. From root run `pnpm --filter web-ops test`. With Prism running, set process-only `PRISM_URL=http://127.0.0.1:4010` and run `pnpm --filter mobile-citizen exec jest 'chat(-flow)?\.prism' --maxWorkers=2`. Both existing suites passed. Add named fixture assertions in B. For real acceptance run local Laravel, PostgreSQL, Reverb, a worker on `broadcasts` and Web Ops. Developer selects the real mobile target outside sync. Follow S9-mobile §11 with fictional reports. A verified real REST ↔ Web Ops and socket recovery. B mobile P4-RT and joint device sign-off remain open. No field or admin chat.
+
+## S10 — Contract Notes for Track B
+
+After publication run `/sync-track-a`. Keep P0–P2. No breaking API change, mobile dependency change or new S10/S11 migration. Run `composer install` in `apps/api` for the Carbon 3.17.0 lockfile. Local API owners start Reverb and `php artisan queue:work --queue=broadcasts,notifications,alerts,default` with the local queue connection. Use fictional data only.
+
+| Operation | Contract | Backend | Tested |
+|---|---|---|---|
+| listMyAreaAlerts | Yes | Yes | Yes |
+| createGeographicAlert | Yes | Yes | Yes |
+| listGeographicAlerts | Yes | Yes | Yes |
+| getGeographicAlert | Yes | Yes | Yes |
+
+- G1–G4 and G7. GET /me/area-alerts is newest first with page and per_page (1–100). Use the existing notification list filtered to unread geographic alerts for the badge. Keep the approved lookup fallback. Malformed pagination returns 400. No new endpoint or mobile type required. Use `Prefer: example=areaAlerts` on this list and `Prefer: example=geographicAlert` on GET /me/notifications for the linked, fictional Prism pair. Read requests share the authenticated limit (120/min by default, 429 with Retry-After). Alerts use the existing maximum of 50,000 m.
+- G5–G6, G9 and N-G6. Active users including field representatives need consent and their own recent personal fix at send (default 15 minutes inclusive). Unit GPS does not count. Radius is inclusive, maximum 50 km by default. Recheck consent and activity at delivery. No retroactive backfill. Recipient count is a snapshot, not a delivery receipt. Preserve the authored language. History follows the caller's notification even if read or subsequently out of range. Existing retention may remove read notifications older than 90 days.
+- G8. Use the existing authenticated private user subscription and notification.created to refresh badge and list. geographic_alert.received also carries public alert fields and notification_id on that same channel. Reconcile by REST on reconnect, foreground and focus. Avoid double increments. No OS push. Operations consumes an ID-only alert.created hint and authorizes its own fetch. Use `REALTIME_EVENTS.geographicAlertReceived` with `GeographicAlertReceivedEvent` and `REALTIME_EVENTS.alertCreated` with `AlertCreatedEvent` from `@istigaba/api-client`. The second event is for Web Ops only. Full deployment and queue notes are in [S10](../plans/S10.md).
+- **B fix required before joint sign-off.** In mobile-citizen/test/real-api.area-alerts.test.ts the dispatcher request currently uses an empty session with a manual Authorization header. The shared client removes it, so POST gets 401 and the remaining assertions cascade. Give the sending dispatcher a separate authenticated client with getAccessToken returning dispatcherToken and remove that override. Keep the citizen session independent. All four cases passed using that change in an isolated diagnostic copy against Laravel, PostGIS and a real worker. The original suite failed four cases. Rerun the checked-in opt-in suite after fixing it and check the actual badge, list/detail, notification navigation, read, opt-out and foreground reconnect on device. No Track A edits to mobile files.
+
+**26 December retest.** P2-10 still fails four cases on the published mobile source. Three failed while sending and one expected the missing notification. A separate loopback HTTP check using the dispatcher's own authenticated session passed delivery, newest-first pagination, mark-read decrement and the consent-off case. The API still rejects an unauthenticated send. No mobile, API contract or client authentication change by Track A.
+
+## S11 — Contract Notes for Track B
+
+Dispatcher Web Ops only. No mobile routes, dependencies, models, environment changes or permissions to add. The existing three operations are implemented and locally tested. Shared config and web audit labels cover report.export. The optional development API setting RATE_EXPORT_PER_HOUR defaults to 5. See [S11](../plans/S11.md) for metric and format limitations.
+
+| Operation | Contract | Backend | Tested |
+|---|---|---|---|
+| getStatisticsOverview | Yes | Yes | Yes |
+| getStatisticsHeatmap | Yes | Yes | Yes |
+| exportReports | Yes | Yes | Yes |
