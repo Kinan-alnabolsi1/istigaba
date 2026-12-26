@@ -2,8 +2,7 @@
 //
 // The contract lists messages oldest first and `after_id` returns only greater ids; delivery may be
 // at-least-once (REALTIME_EVENTS.md §1). So the client keys messages by `id`, never shows one twice
-// and keeps them in ascending `id` order. Which field the server orders by is still open (S9-G4); the
-// ids are increasing integers, so `id` order is used.
+// and keeps them in ascending `id` order, the order the server uses (S9-G4).
 import type { ChatMessage } from './api/chat.api';
 
 /**
@@ -18,7 +17,7 @@ export function mergeMessages(existing: ChatMessage[], incoming: ChatMessage[]):
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
-/** The greatest known id (the `after_id` for catching up), or undefined for an empty chat. */
+/** The greatest id in the list, or undefined when it is empty. */
 export function maxId(messages: ChatMessage[]): number | undefined {
   let max: number | undefined;
   for (const { id } of messages) if (max === undefined || id > max) max = id;

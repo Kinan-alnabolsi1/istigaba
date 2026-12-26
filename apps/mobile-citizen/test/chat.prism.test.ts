@@ -7,11 +7,9 @@
 //
 // What this proves: the requests the chat API module builds are accepted by the contract (method,
 // path, query, body) and the responses have the contract's shape and status codes, and the error
-// mapping classifies them. What it does not prove: anything about the real Laravel API, which has no
-// chat routes yet (S9-G1). The chat operations have no examples (S9-G2): Prism generates placeholder
-// values (negative ids, a different report_id, page 0) and ignores `after_id`, so only shapes and codes
-// are asserted, never values. Its only 409 example is `invalid_state_transition`, so `report_closed`
-// cannot be produced here (S9-G3); Jest covers it.
+// mapping classifies them. Track A's named examples (S9-G2, G3) are selected with `Prefer: example=…`
+// and asserted by value. What it does not prove: anything about the real Laravel API; Prism is
+// stateless and does not apply `after_id`.
 import type * as ApiClient from '@istigaba/api-client';
 import { ApiError } from '@istigaba/api-client';
 import { chatApi, type ChatMessage } from '../src/features/chat/api/chat.api';
@@ -81,6 +79,19 @@ describeIfPrism('Prism contract smoke: chat (S9 P0/P1)', () => {
     );
   });
 
+  it('FR-025 S9-G2 the named examples: thread, empty and afterId', async () => {
+    prism.prefer = 'code=200, example=thread';
+    const page = await chatApi.list(REPORT_ID);
+    expect(page.data.map((m) => [m.id, m.report_id, m.sender_role, m.is_mine])).toEqual([
+      [1, REPORT_ID, 'citizen', true],
+      [2, REPORT_ID, 'operations_room', false],
+    ]);
+    prism.prefer = 'code=200, example=empty';
+    expect(await chatApi.list(REPORT_ID)).toMatchObject({ data: [], meta: { total: 0 } });
+    prism.prefer = 'code=200, example=afterId';
+    expect((await chatApi.list(REPORT_ID, { after_id: 1 })).data.map((m) => m.id)).toEqual([2]);
+  });
+
   it('FR-025 listMyReportChatMessages accepts after_id, page and per_page 100 (the data layer’s query)', async () => {
     const page = await chatApi.list(REPORT_ID, { after_id: 5, page: 2, per_page: 100 });
     expect(Array.isArray(page.data)).toBe(true);
@@ -127,12 +138,19 @@ describeIfPrism('Prism contract smoke: chat (S9 P0/P1)', () => {
     expect(toChatSendError(error).kind).toBe('rate_limited');
   });
 
-  it('FR-025 sendMyReportChatMessage: Prism’s 409 is the generic conflict, not report_closed (S9-G3)', async () => {
+  it('FR-025 sendMyReportChatMessage: a generic conflict is not read as a closed report', async () => {
     prism.prefer = 'code=409';
     const error = await rejection(chatApi.send(REPORT_ID, { message: 'نص' }));
     expect(error.status).toBe(409);
     expect(error.code).toBe('invalid_state_transition');
     expect(toChatSendError(error).kind).toBe('final');
+  });
+
+  it('FR-025 D-18 S9-G3 sendMyReportChatMessage: 409 report_closed is "closed"', async () => {
+    prism.prefer = 'code=409, example=reportClosed';
+    const error = await rejection(chatApi.send(REPORT_ID, { message: 'نص' }));
+    expect(error.code).toBe('report_closed');
+    expect(toChatSendError(error).kind).toBe('closed');
   });
 
   it.each([

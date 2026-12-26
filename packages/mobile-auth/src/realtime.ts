@@ -3,7 +3,7 @@
 // the injected authorizer (`authorizeChannel` from @istigaba/api-client: Bearer token and refresh come
 // from the API client's interceptors). Events are hints: only the event name leaves this module, never
 // the payload (H1, NFR-013), so apps can only invalidate queries and refetch over REST.
-import type { ApiClient } from '@istigaba/api-client';
+import { REALTIME_CHANNELS, REALTIME_EVENTS, type ApiClient } from '@istigaba/api-client';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 
@@ -41,7 +41,9 @@ type ConnectionStatus = 'connected' | 'disconnected' | 'connecting' | 'reconnect
 export interface EchoLike {
   private(channel: string): {
     listen(event: string, callback: (data: unknown) => void): unknown;
+    subscribed(callback: () => void): unknown;
   };
+  leave(channel: string): void;
   disconnect(): void;
   connector: { onConnectionChange(callback: (status: ConnectionStatus) => void): () => void };
 }
@@ -76,7 +78,20 @@ export interface RealtimeClientOptions {
   createEcho?(options: EchoOptions): EchoLike;
 }
 
+/** The chat of one report the citizen has open (S9-G6). Callbacks never receive a payload. */
+export interface ReportChatSubscription {
+  reportId: string;
+  /** A message was stored in this report's chat: read it over REST. */
+  onHint(): void;
+  /** Every subscription success, the first and after each reconnect: catch up over REST. */
+  onSubscribed(): void;
+  /** The server refused this channel (403/404): the channel has been left. */
+  onDenied(): void;
+}
+
 export interface RealtimeClient {
+  /** Joins `private-report-chat.{reportId}` on this connection; returns the function that leaves it. */
+  joinReportChat(subscription: ReportChatSubscription): () => void;
   stop(): void;
 }
 
@@ -102,8 +117,12 @@ export function createChannelAuthorizer(
   };
 }
 
-/** Mobile apps may only use their own user channel and, for field reps, their unit channel. */
+/**
+ * Start-up subscriptions are the user's own channel and, for field reps, their unit channel only. A
+ * report chat is joined only through `joinReportChat`, while that chat is open.
+ */
 const ALLOWED_CHANNEL = /^(user\.[^.]+|field-unit\.\d+)$/;
+const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SEEN_LIMIT = 500;
 
 /**
@@ -133,6 +152,16 @@ function eventIdOf(message: unknown): string | null {
   return typeof id === 'string' && id.length > 0 ? id : null;
 }
 
+function reportIdOf(message: unknown): unknown {
+  const data = (message as { data?: unknown } | null)?.data;
+  return (data as { report_id?: unknown } | null | undefined)?.report_id;
+}
+
+const isDenied = (error: unknown): boolean => {
+  const status = (error as { status?: unknown } | null)?.status;
+  return status === 403 || status === 404;
+};
+
 export function startRealtimeClient(options: RealtimeClientOptions): RealtimeClient {
   for (const { channel } of options.subscriptions) {
     if (!ALLOWED_CHANNEL.test(channel)) {
@@ -141,6 +170,8 @@ export function startRealtimeClient(options: RealtimeClientOptions): RealtimeCli
   }
 
   let stopped = false;
+  /** Joined report chats by full channel name: what to do when the server refuses the channel. */
+  const denials = new Map<string, () => void>();
   const report = (status: RealtimeStatus) => {
     if (!stopped) options.onStatus?.(status);
   };
@@ -155,7 +186,10 @@ export function startRealtimeClient(options: RealtimeClientOptions): RealtimeCli
       customHandler: (params, callback) => {
         options.authorize(params).then(
           (authorization) => callback(null, authorization),
-          (error: unknown) => callback(error instanceof Error ? error : new Error('refused'), null),
+          (error: unknown) => {
+            callback(error instanceof Error ? error : new Error('refused'), null);
+            if (isDenied(error)) denials.get(params.channelName)?.();
+          },
         );
       },
     },
@@ -163,12 +197,15 @@ export function startRealtimeClient(options: RealtimeClientOptions): RealtimeCli
 
   // At-least-once delivery (a failed broadcast is retried with the same event_id): bounded memory.
   const seen = new Set<string>();
-  const handle = (event: string) => (message: unknown) => {
+  const isNew = (message: unknown): boolean => {
     const id = eventIdOf(message);
-    if (stopped || id === null || seen.has(id)) return;
+    if (stopped || id === null || seen.has(id)) return false;
     seen.add(id);
     if (seen.size > SEEN_LIMIT) seen.delete(seen.values().next().value as string);
-    options.onEvent(event);
+    return true;
+  };
+  const handle = (event: string) => (message: unknown) => {
+    if (isNew(message)) options.onEvent(event);
   };
 
   for (const { channel, events } of options.subscriptions) {
@@ -192,6 +229,33 @@ export function startRealtimeClient(options: RealtimeClientOptions): RealtimeCli
   });
 
   return {
+    joinReportChat({ reportId, onHint, onSubscribed, onDenied }) {
+      if (!REPORT_ID.test(reportId)) throw new Error('Realtime channel not allowed: report chat');
+      if (stopped) return () => undefined;
+      const channel = REALTIME_CHANNELS.reportChat(reportId);
+      const fullName = `private-${channel}`;
+      let joined = true;
+      const leave = () => {
+        if (!joined) return;
+        joined = false;
+        denials.delete(fullName);
+        // A stopped client has already disconnected.
+        if (!stopped) echo.leave(channel);
+      };
+      // Registered before subscribing: the authorization may be refused at any time after that.
+      denials.set(fullName, () => {
+        leave();
+        onDenied();
+      });
+      const subscription = echo.private(channel);
+      subscription.subscribed(() => {
+        if (joined && !stopped) onSubscribed();
+      });
+      subscription.listen(`.${REALTIME_EVENTS.chatMessageCreated}`, (message) => {
+        if (joined && reportIdOf(message) === reportId && isNew(message)) onHint();
+      });
+      return leave;
+    },
     stop() {
       if (stopped) return;
       offStatus();

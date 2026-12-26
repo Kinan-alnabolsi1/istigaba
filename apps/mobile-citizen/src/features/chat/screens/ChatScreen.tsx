@@ -27,6 +27,7 @@ import { ClosedNotice } from '../components/ClosedNotice';
 import { MessageList } from '../components/MessageList';
 import type { ChatSendFailure } from '../errors';
 import { useChatMessages } from '../hooks/useChatMessages';
+import { useChatRealtime } from '../hooks/useChatRealtime';
 import { useChatRefresh } from '../hooks/useChatRefresh';
 import { useChatReport } from '../hooks/useChatReport';
 import { useSendChatMessage } from '../hooks/useSendChatMessage';
@@ -144,6 +145,8 @@ function ChatBody({ reportId }: { reportId: string }) {
     [refetchReportQuery],
   );
   const refresh = useChatRefresh({ refreshThread: chat.refresh, refetchReport });
+  const { catchUp } = chat;
+  useChatRealtime(chat.accessLost ? null : reportId, () => void catchUp());
 
   const header = <ChatHeader report={report.data} onBack={() => router.back()} />;
 

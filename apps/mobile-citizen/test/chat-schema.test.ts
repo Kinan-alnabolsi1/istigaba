@@ -23,6 +23,12 @@ describe('FR-025 chat message schema', () => {
     }
   });
 
+  it('FR-025 S9-G5 rejects a NUL character, which the server refuses', () => {
+    const result = schema.safeParse({ message: 'a\u0000b' });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe('errors:validation_failed');
+  });
+
   it('FR-025 rejects 4001 characters', () => {
     const result = schema.safeParse({ message: 'ب'.repeat(CHAT_MESSAGE_MAX_LENGTH + 1) });
     expect(result.success).toBe(false);

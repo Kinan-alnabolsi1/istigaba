@@ -17,6 +17,8 @@ function fakeEcho() {
   const listeners = new Map<string, (data: unknown) => void>();
   const statusListeners = new Set<(status: ConnectionStatus) => void>();
   const subscribed: string[] = [];
+  const left: string[] = [];
+  const subscribedCallbacks = new Map<string, () => void>();
   let options: EchoOptions | null = null;
   const echo: EchoLike = {
     private(name) {
@@ -26,9 +28,14 @@ function fakeEcho() {
           listeners.set(`${name}:${event}`, callback);
           return channel;
         },
+        subscribed(callback: () => void) {
+          subscribedCallbacks.set(name, callback);
+          return channel;
+        },
       };
       return channel;
     },
+    leave: (name) => void left.push(name),
     disconnect: vi.fn(),
     connector: {
       onConnectionChange(callback) {
@@ -40,6 +47,8 @@ function fakeEcho() {
   return {
     echo,
     subscribed,
+    left,
+    subscriptionSucceeded: (channel: string) => subscribedCallbacks.get(channel)?.(),
     create: (o: EchoOptions) => {
       options = o;
       return echo;
@@ -118,7 +127,7 @@ describe('realtime client', () => {
     expect(fake.options()).toMatchObject({ broadcaster: 'reverb', key: 'key', wsPort: 8080 });
   });
 
-  it('FR-011 it never subscribes to a chat or operations channel', () => {
+  it('FR-011 a start-up subscription is never a chat or operations channel', () => {
     for (const channel of ['report-chat.r-1', 'operations']) {
       expect(() => start({ subscriptions: [{ channel, events: ['x'] }] })).toThrow(/not allowed/);
     }
@@ -200,6 +209,113 @@ describe('realtime client', () => {
   });
 });
 
+describe('report chat channel (S9 P4-RT, S9-G6)', () => {
+  const REPORT = '7d1c2b8e-4a5b-4c6d-8e7f-90a1b2c3d4e5';
+  const CHAT = `report-chat.${REPORT}`;
+  const EVENT = 'chat.message.created';
+
+  function join(overrides: Partial<RealtimeClientOptions> = {}) {
+    const started = start(overrides);
+    const onHint = vi.fn();
+    const onSubscribed = vi.fn();
+    const onDenied = vi.fn();
+    const leave = started.client.joinReportChat({
+      reportId: REPORT,
+      onHint,
+      onSubscribed,
+      onDenied,
+    });
+    return { ...started, onHint, onSubscribed, onDenied, leave };
+  }
+  const hint = (eventId: string, id = 42, reportId = REPORT) =>
+    envelope(EVENT, eventId, { id, report_id: reportId });
+
+  it('FR-025 joins private-report-chat.{id} on the same connection and leaves only that channel', () => {
+    const { fake, leave } = join();
+    expect(fake.subscribed).toEqual(['user.u-1', CHAT]);
+    leave();
+    leave();
+    expect(fake.left).toEqual([CHAT]);
+    expect(fake.echo.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('FR-025 refuses anything that is not a report UUID', () => {
+    const { client, fake } = start();
+    const handlers = { onHint: vi.fn(), onSubscribed: vi.fn(), onDenied: vi.fn() };
+    for (const reportId of ['r-1', `${REPORT}.x`, '', '../operations']) {
+      expect(() => client.joinReportChat({ reportId, ...handlers })).toThrow(/not allowed/);
+    }
+    expect(fake.subscribed).toEqual(['user.u-1']);
+  });
+
+  it('FR-025 NFR-013 an event is a hint without any payload, once per event_id', () => {
+    const { fake, onHint, onEvent } = join();
+    fake.emit(CHAT, EVENT, hint('e-1'));
+    fake.emit(CHAT, EVENT, hint('e-1'));
+    fake.emit(CHAT, EVENT, hint('e-2', 43));
+    expect(onHint.mock.calls).toEqual([[], []]);
+    expect(onEvent).not.toHaveBeenCalled();
+  });
+
+  it('FR-025 ignores another report, a message without an envelope and events after leaving', () => {
+    const { fake, onHint, onSubscribed, leave } = join();
+    fake.emit(CHAT, EVENT, hint('e-1', 1, '00000000-0000-4000-8000-0000000000aa'));
+    fake.emit(CHAT, EVENT, { id: 1, report_id: REPORT });
+    fake.emit(CHAT, EVENT, envelope(EVENT, 'e-2', null));
+    leave();
+    fake.emit(CHAT, EVENT, hint('e-3'));
+    fake.subscriptionSucceeded(CHAT);
+    expect(onHint).not.toHaveBeenCalled();
+    expect(onSubscribed).not.toHaveBeenCalled();
+  });
+
+  it('FR-025 NFR-004 every subscription success (first and after a reconnect) is reported', () => {
+    const { fake, onSubscribed } = join();
+    fake.subscriptionSucceeded(CHAT);
+    fake.subscriptionSucceeded(CHAT);
+    expect(onSubscribed).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([403, 404])(
+    'FR-025 NFR-007 a %i on channel auth leaves and reports denial',
+    async (s) => {
+      const { fake, onDenied } = join({
+        authorize: () => Promise.reject(Object.assign(new Error('refused'), { status: s })),
+      });
+      const callback = vi.fn();
+      const auth = fake.options()!.channelAuthorization;
+      auth.customHandler({ socketId: '1.2', channelName: `private-${CHAT}` }, callback);
+      await vi.waitFor(() => expect(onDenied).toHaveBeenCalledTimes(1));
+      expect(callback.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+      expect(fake.left).toEqual([CHAT]);
+    },
+  );
+
+  it('FR-025 a failed auth request (no connection, 5xx) or another channel is not a denial', async () => {
+    let status = 0;
+    const { fake, onDenied } = join({
+      authorize: () => Promise.reject(Object.assign(new Error('refused'), { status })),
+    });
+    const callback = vi.fn();
+    const auth = fake.options()!.channelAuthorization;
+    auth.customHandler({ socketId: '1.2', channelName: `private-${CHAT}` }, callback);
+    status = 403;
+    auth.customHandler({ socketId: '1.2', channelName: 'private-user.u-1' }, callback);
+    await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(2));
+    // The first rejection carried status 0, the second is another channel.
+    expect(onDenied).not.toHaveBeenCalled();
+  });
+
+  it('FR-025 nothing is joined or reported once the client has stopped', () => {
+    const { fake, client, onHint, leave } = join();
+    client.stop();
+    fake.emit(CHAT, EVENT, hint('e-1'));
+    leave();
+    expect(onHint).not.toHaveBeenCalled();
+    expect(fake.left).toEqual([]);
+  });
+});
+
 describe('module interop', () => {
   it('FR-011 takes the constructor whether a bundler gives the class or { default: class }', () => {
     class Fake {}
@@ -251,7 +367,7 @@ describe('channel authorizer', () => {
 describe('realtime lifecycle', () => {
   it('FR-011 connects only while active and disconnects when inactive (background, sign-out)', () => {
     const stop = vi.fn();
-    const startFn = vi.fn(() => ({ stop }));
+    const startFn = vi.fn(() => ({ stop, joinReportChat: () => () => undefined }));
     const lifecycle = createRealtimeLifecycle(startFn);
 
     lifecycle.update(null);
@@ -270,7 +386,7 @@ describe('realtime lifecycle', () => {
 
   it('FR-011 restarts when the subscription set changes (another user or unit)', () => {
     const stop = vi.fn();
-    const startFn = vi.fn(() => ({ stop }));
+    const startFn = vi.fn(() => ({ stop, joinReportChat: () => () => undefined }));
     const lifecycle = createRealtimeLifecycle(startFn);
     lifecycle.update('user.u-1');
     lifecycle.update('user.u-2');

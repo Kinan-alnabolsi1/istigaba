@@ -9,7 +9,8 @@
 //    while the app is in the background.
 // 4. Pull to refresh: `onPullToRefresh`, with its own spinner state.
 // 5. After every successful send: `useSendChatMessage` invalidates the thread.
-// Every trigger reuses a fetch that is already running (`cancelRefetch: false`), so they never stack.
+// 6. A realtime signal while the chat is open: `useChatRealtime`, which queues a read of its own.
+// Triggers 1–5 reuse a fetch that is already running (`cancelRefetch: false`), so they never stack.
 // The report is fetched with the thread, so a report closed meanwhile turns the composer off (D-18).
 // Leaving the screen unmounts it: expo-router removes the focus listener, nothing else is subscribed.
 import { useFocusEffect } from 'expo-router';

@@ -33,6 +33,7 @@ export type {
   RealtimeClientOptions,
   RealtimeStatus,
   RealtimeSubscription,
+  ReportChatSubscription,
   ReverbConnection,
   ReverbEnv,
 } from './realtime';

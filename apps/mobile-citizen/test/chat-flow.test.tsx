@@ -163,7 +163,7 @@ describe('FR-025 2. sending flow', () => {
     expect(input().props.value).toBe('');
     expect(renderedIds()).toEqual([106, 105, 104, 103, 102, 101]);
     expect(spies.send).toHaveBeenCalledTimes(1);
-    expect(listQueries(spies).at(-1)).toEqual(after(105));
+    expect(listQueries(spies).at(-1)).toEqual(after(104));
   });
 
   it('FR-025 Q5 a 4001-character text cannot be sent: it stops at 4000, which is sent', async () => {
@@ -320,7 +320,7 @@ describe('FR-025 4. errors', () => {
 });
 
 describe('FR-025 5. lifecycle', () => {
-  it('FR-025 back to the chat, from the background, pull to refresh and after a send: each catches up once from the newest id', async () => {
+  it('FR-025 back to the chat, from the background, pull to refresh and after a send: each catches up once from the last read', async () => {
     await openFromTracking();
     await waitWritable();
 
@@ -355,7 +355,8 @@ describe('FR-025 5. lifecycle', () => {
       after(104),
       after(105),
       after(106),
-      after(108),
+      // The citizen's own 108 does not move the cursor (S9-G4).
+      after(107),
     ]);
     expect(renderedIds()).toEqual([109, 108, 107, 106, 105, 104, 103, 102, 101]);
   });

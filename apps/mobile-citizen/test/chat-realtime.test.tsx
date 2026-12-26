@@ -1,0 +1,267 @@
+// S9 P4-RT: live chat (FR-025, FR-010, D-18, NFR-004, NFR-013; S9-G4, S9-G6). The real tracking and
+// chat screens and the app's own `useRealtime` run together; only `startRealtimeClient` is replaced,
+// so the test plays the server's part: subscription success, hints, denial. What this proves: when the
+// channel is joined and left, and that every signal ends in a REST read that loses and repeats
+// nothing. The socket itself is covered in packages/mobile-auth/test/realtime.test.ts.
+import {
+  startRealtimeClient,
+  type RealtimeClientOptions,
+  type ReportChatSubscription,
+} from '@istigaba/mobile-auth';
+import { resources } from '@istigaba/i18n';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
+import type { ChatPage } from '../src/features/chat/api/chat.api';
+import { CHAT_PAGE_SIZE } from '../src/features/chat/hooks/useChatMessages';
+import { auth } from '../src/lib/api';
+import { useClearCacheOnSignOut } from '../src/lib/clearCacheOnSignOut';
+import { useRealtime } from '../src/lib/realtime';
+import { CHAT_REPORT_ID, chatPage } from './chat-fixtures';
+import {
+  captureAppState,
+  ChatFlowScreens,
+  chatReport,
+  deferred,
+  emitAppState,
+  listQueries,
+  mine,
+  reply,
+  spyChatApis,
+  todayThread,
+  type ChatSpies,
+} from './chat-harness';
+import { router, startAt } from './chat-router';
+import { apiError, renderApp, resetAll, signInAs } from './fixtures';
+
+jest.mock('expo-router', () => require('./chat-router').routerMock);
+jest.mock('@istigaba/mobile-auth', () => ({
+  ...jest.requireActual('@istigaba/mobile-auth'),
+  startRealtimeClient: jest.fn(),
+}));
+
+const ar = resources.ar;
+const startMock = startRealtimeClient as jest.MockedFunction<typeof startRealtimeClient>;
+const after = (id: number) => ({ after_id: id, page: 1, per_page: CHAT_PAGE_SIZE });
+const FIRST_PAGE = { page: 1, per_page: CHAT_PAGE_SIZE };
+
+let spies: ChatSpies;
+/** Every join, in order; `active` is false once the app left it. */
+let joins: (ReportChatSubscription & { active: boolean })[] = [];
+const activeJoins = () => joins.filter((j) => j.active).map((j) => j.reportId);
+
+function App() {
+  useRealtime();
+  useClearCacheOnSignOut();
+  return <ChatFlowScreens />;
+}
+
+const options = (): RealtimeClientOptions => {
+  const call = startMock.mock.calls.at(-1);
+  if (!call) throw new Error('realtime client was not started');
+  return call[0];
+};
+const chat = () => {
+  const join = joins.at(-1);
+  if (!join?.active) throw new Error('no chat channel is joined');
+  return join;
+};
+const signal = (kind: 'onHint' | 'onSubscribed' | 'onDenied') => act(async () => chat()[kind]());
+
+async function openChat() {
+  startAt('/chat/[reportId]', { reportId: CHAT_REPORT_ID });
+  await renderApp(<App />);
+  await screen.findByTestId('chat-message-104');
+  await waitFor(() => expect(activeJoins()).toEqual([CHAT_REPORT_ID]));
+}
+
+beforeEach(async () => {
+  await resetAll();
+  await signInAs('Citizen');
+  captureAppState();
+  Object.defineProperty(AppState, 'currentState', {
+    value: 'active',
+    writable: true,
+    configurable: true,
+  });
+  process.env.EXPO_PUBLIC_REVERB_APP_KEY = 'local-key';
+  process.env.EXPO_PUBLIC_REVERB_HOST = '10.0.2.2';
+  joins = [];
+  startMock.mockReset().mockImplementation(() => {
+    const own: typeof joins = [];
+    return {
+      joinReportChat: (subscription) => {
+        const join = { ...subscription, active: true };
+        own.push(join);
+        joins.push(join);
+        return () => void (join.active = false);
+      },
+      stop: () => own.forEach((join) => (join.active = false)),
+    };
+  });
+  spies = spyChatApis();
+  spies.list.mockResolvedValueOnce(chatPage(todayThread()));
+  spies.list.mockResolvedValue(chatPage([]));
+});
+
+afterEach(() => {
+  delete process.env.EXPO_PUBLIC_REVERB_APP_KEY;
+  delete process.env.EXPO_PUBLIC_REVERB_HOST;
+});
+
+describe('FR-025 S9-G6 live messages', () => {
+  it('FR-025 NFR-004 a hint reads after the cursor and shows the reply, with no action by the citizen', async () => {
+    await openChat();
+    spies.list.mockResolvedValueOnce(chatPage([reply(105)]));
+
+    await signal('onHint');
+
+    await screen.findByTestId('chat-message-105');
+    expect(listQueries(spies)).toEqual([FIRST_PAGE, after(104)]);
+    expect(startMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-025 subscription success, the first and after a reconnect, catches up', async () => {
+    await openChat();
+    spies.list.mockResolvedValueOnce(chatPage([reply(105)]));
+    await signal('onSubscribed');
+    await screen.findByTestId('chat-message-105');
+
+    spies.list.mockResolvedValueOnce(chatPage([reply(106), reply(107)]));
+    await signal('onSubscribed');
+    await screen.findByTestId('chat-message-107');
+    expect(listQueries(spies)).toEqual([FIRST_PAGE, after(104), after(105)]);
+  });
+
+  it('FR-025 S9-G4 hints during a read queue exactly one more read', async () => {
+    await openChat();
+    const running = deferred<ChatPage>();
+    spies.list.mockImplementationOnce(() => running.promise);
+    await signal('onHint');
+    await signal('onHint');
+    await signal('onHint');
+    expect(spies.list).toHaveBeenCalledTimes(2);
+
+    spies.list.mockResolvedValueOnce(chatPage([reply(106)]));
+    await act(async () => running.resolve(chatPage([reply(105)])));
+
+    await screen.findByTestId('chat-message-106');
+    expect(listQueries(spies)).toEqual([FIRST_PAGE, after(104), after(105)]);
+  });
+
+  it('FR-025 S9-G4 a hint for the own message and an earlier missed reply: both shown once', async () => {
+    await openChat();
+    await waitFor(() => expect(screen.getByTestId('chat-input').props.editable).toBe(true));
+    const own = mine(106, 'تمام');
+    spies.send.mockResolvedValueOnce(own);
+    spies.list.mockResolvedValue(chatPage([reply(105), own]));
+
+    await fireEvent.changeText(screen.getByTestId('chat-input'), 'تمام');
+    await fireEvent.press(screen.getByTestId('chat-send'));
+    await signal('onHint');
+
+    await screen.findByTestId('chat-message-105');
+    expect(screen.getAllByTestId('chat-message-106')).toHaveLength(1);
+    expect(spies.send).toHaveBeenCalledTimes(1);
+    expect(listQueries(spies)[1]).toEqual(after(104));
+  });
+
+  it('FR-025 NFR-011 after a 429 the read waits for Retry-After, then runs once', async () => {
+    await openChat();
+    spies.list.mockRejectedValueOnce(
+      Object.assign(apiError(429, 'rate_limited'), { retryAfterSeconds: 1 }),
+    );
+    spies.list.mockResolvedValueOnce(chatPage([reply(105)]));
+
+    await signal('onHint');
+    expect(spies.list).toHaveBeenCalledTimes(2);
+
+    await screen.findByTestId('chat-message-105', {}, { timeout: 4000 });
+    expect(spies.list).toHaveBeenCalledTimes(3);
+  });
+
+  it('FR-025 NFR-013 a signal hands over nothing, so nothing of it can be shown', async () => {
+    await openChat();
+    expect(chat().onHint).toHaveLength(0);
+    expect(options().subscriptions.map((s) => s.channel)).toEqual([
+      expect.stringMatching(/^user\./),
+    ]);
+  });
+});
+
+describe('FR-025 S9-G6 joining and leaving', () => {
+  it('FR-025 joins only while the chat is the focused screen', async () => {
+    startAt('/reports/[id]', { id: CHAT_REPORT_ID });
+    await renderApp(<App />);
+    const open = await screen.findByRole('button', { name: ar.mobile.chat.open });
+    expect(joins).toEqual([]);
+
+    await fireEvent.press(open);
+    await waitFor(() => expect(activeJoins()).toEqual([CHAT_REPORT_ID]));
+    await act(async () => router.push('/notifications'));
+    expect(activeJoins()).toEqual([]);
+    await act(async () => router.back());
+    expect(activeJoins()).toEqual([CHAT_REPORT_ID]);
+    await act(async () => router.back());
+    expect(activeJoins()).toEqual([]);
+  });
+
+  it('FR-025 leaves in the background and joins the new connection in the foreground', async () => {
+    await openChat();
+    await act(async () => emitAppState('background'));
+    expect(activeJoins()).toEqual([]);
+    await act(async () => emitAppState('active'));
+    expect(startMock).toHaveBeenCalledTimes(2);
+    expect(activeJoins()).toEqual([CHAT_REPORT_ID]);
+  });
+
+  it('FR-025 NFR-007 access lost: the messages go, the channel is left', async () => {
+    await openChat();
+    spies.list.mockRejectedValue(apiError(404, 'not_found'));
+
+    await signal('onDenied');
+
+    expect(await screen.findByText(ar.mobile.chat.notFound)).toBeTruthy();
+    expect(screen.queryByTestId('chat-message-104')).toBeNull();
+    expect(activeJoins()).toEqual([]);
+  });
+
+  it('FR-025 NFR-007 an expired session leaves the channel and drops the messages from memory', async () => {
+    await openChat();
+    // The next citizen on this phone gets a new first read, never the cached thread.
+    await act(async () => {
+      auth.session.store.setState({ status: 'signedOut', reason: 'expired' });
+    });
+    expect(activeJoins()).toEqual([]);
+    await act(async () => router.back());
+
+    spies.list.mockClear();
+    spies.list.mockResolvedValue(chatPage([]));
+    await act(async () => {
+      auth.session.store.setState({ status: 'signedIn', reason: null });
+    });
+    await act(async () =>
+      router.push({ pathname: '/chat/[reportId]', params: { reportId: CHAT_REPORT_ID } }),
+    );
+    await waitFor(() => expect(spies.list).toHaveBeenCalled());
+    expect(listQueries(spies)[0]).toEqual(FIRST_PAGE);
+    expect(screen.queryByTestId('chat-message-104')).toBeNull();
+  });
+});
+
+describe('FR-025 D-18 closed while the chat is open', () => {
+  it('FR-025 FR-010 the status event turns the composer off; the text and the history stay', async () => {
+    await openChat();
+    await waitFor(() => expect(screen.getByTestId('chat-input').props.editable).toBe(true));
+    await fireEvent.changeText(screen.getByTestId('chat-input'), 'هل من جديد؟');
+    spies.get.mockResolvedValue(chatReport({ status: 'closed' }));
+
+    await act(async () => options().onEvent('report.status_changed'));
+
+    expect(await screen.findByText(ar.mobile.chat.closed)).toBeTruthy();
+    expect(screen.getByTestId('chat-input').props.editable).toBe(false);
+    expect(screen.getByTestId('chat-input').props.value).toBe('هل من جديد؟');
+    expect(screen.getByTestId('chat-message-104')).toBeTruthy();
+    // Still joined: the chat stays readable, and an operator's last message may still arrive.
+    expect(activeJoins()).toEqual([CHAT_REPORT_ID]);
+  });
+});

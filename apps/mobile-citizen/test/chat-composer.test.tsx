@@ -125,7 +125,7 @@ describe('FR-025 sending', () => {
 
     await waitFor(() => expect(input().props.value).toBe(''));
     expect(screen.getAllByTestId('chat-message-105')).toHaveLength(1);
-    expect(listQueries(spies).at(-1)).toEqual({ after_id: 105, page: 1, per_page: 100 });
+    expect(listQueries(spies).at(-1)).toEqual({ after_id: 104, page: 1, per_page: 100 });
     expect(spies.send).toHaveBeenCalledTimes(1);
   });
 

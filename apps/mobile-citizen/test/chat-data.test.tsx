@@ -305,6 +305,56 @@ describe('FR-025 catching up with after_id', () => {
     expect(result.current.chat.hasOlder).toBe(false);
   });
 
+  it('FR-025 S9-G4 GET 40, 41 missed, own POST 42: the next GET is after 40 and brings 41 and 42 once each', async () => {
+    listReturns(chatPage([chatMessage(40)]));
+    const { result } = await renderChat();
+    await waitFor(() => expect(result.current.report.canSend).toBe(true));
+    await waitFor(() => expect(result.current.chat.query.isSuccess).toBe(true));
+    const own = chatMessage(42, { is_mine: true, message: 'وصلت' });
+    sendSpy.mockResolvedValueOnce(own);
+    // The first read after the send fails: the cursor has not moved for the next one either.
+    listReturns(
+      apiError(400, 'malformed_request'),
+      chatPage([chatMessage(41, { is_mine: false }), own]),
+    );
+
+    await act(async () => result.current.send.send('وصلت'));
+    await waitFor(() => expect(result.current.chat.refreshFailed).toBe(true));
+    expect(ids(result.current.chat.messages)).toEqual([40, 42]);
+    await act(() => result.current.chat.refresh());
+
+    expect(
+      queries()
+        .slice(1)
+        .map((q) => q?.after_id),
+    ).toEqual([40, 40]);
+    await waitFor(() => expect(ids(result.current.chat.messages)).toEqual([40, 41, 42]));
+  });
+
+  it.each([403, 404])(
+    'FR-025 NFR-007 S9-G6 a %i on catch-up clears the messages from memory',
+    async (status) => {
+      listReturns(chatPage(thread), apiError(status, status === 403 ? 'forbidden' : 'not_found'));
+      const { result } = await renderChat();
+      await waitFor(() => expect(result.current.chat.messages).toHaveLength(4));
+
+      await act(() => result.current.chat.refresh());
+
+      await waitFor(() => expect(result.current.chat.accessLost).toBe(true));
+      expect(result.current.chat.messages).toEqual([]);
+      expect(result.current.client.getQueryData(chatKeys.thread(CHAT_REPORT_ID))).toBeUndefined();
+    },
+  );
+
+  it('FR-025 NFR-011 a 429 on a read is not retried on its own', async () => {
+    listReturns(chatPage(thread), apiError(429, 'rate_limited'));
+    const { result } = await renderChat();
+    await waitFor(() => expect(result.current.chat.query.isSuccess).toBe(true));
+    await act(() => result.current.chat.refresh());
+    await waitFor(() => expect(result.current.chat.refreshFailed).toBe(true));
+    expect(listSpy).toHaveBeenCalledTimes(2);
+  });
+
   it('FR-025 Q1 no timer: the thread query has no refetch interval', async () => {
     listReturns(chatPage(thread));
     const { result } = await renderChat();
@@ -340,7 +390,8 @@ describe('FR-025 sending a message', () => {
       expect(ids(result.current.chat.messages)).toEqual([101, 102, 103, 104, 105, 106]),
     );
     expect(sendSpy).toHaveBeenCalledWith(CHAT_REPORT_ID, { message: 'شكراً' });
-    expect(queries()[1]).toEqual({ after_id: 105, page: 1, per_page: 100 });
+    // S9-G4: the POST does not advance the cursor, so a message missed before it still arrives.
+    expect(queries()[1]).toEqual({ after_id: 104, page: 1, per_page: 100 });
     expect(result.current.send.failure).toBeNull();
   });
 

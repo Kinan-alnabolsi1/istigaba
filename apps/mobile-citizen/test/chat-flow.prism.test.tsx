@@ -7,11 +7,8 @@
 // What this proves: every request the chat flows send (GET report, GET chat page 1, `after_id`
 // catch-ups, POST `{ message }`) passes Prism's contract validation, and the documented answers
 // (200, 201, 404, 409, 422, 429, 500) drive the screen as designed. What it does not prove: anything
-// about Laravel (no chat backend yet, S9-G1) or real ordering/`after_id` paging (S9-G4). Prism's
-// bodies are schema placeholders (S9-G2): its chat messages carry a `report_id` other than the
-// route's, so the client's defensive filter drops them and the thread looks empty here; only
-// statuses, request order and screen states are asserted, never placeholder values. Its only 409
-// example is `invalid_state_transition`, so `report_closed` cannot be produced (S9-G3; Jest covers it).
+// about Laravel or real ordering/`after_id` paging: Prism is stateless and answers every read with
+// the `thread` example (ids 1 and 2, S9-G2). `report_closed` is the named 409 example (S9-G3).
 import type * as ApiClient from '@istigaba/api-client';
 import { resources } from '@istigaba/i18n';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
@@ -95,8 +92,9 @@ const input = () => screen.getByTestId('chat-input');
 const isSendDisabled = () =>
   screen.getByTestId('chat-send').props.accessibilityState?.disabled === true;
 
-function prefer(method: string, path: RegExp, code: number) {
-  mockPrism.rules.push({ method, path, prefer: `code=${code}` });
+function prefer(method: string, path: RegExp, code: number, example?: string) {
+  const named = example ? `, example=${example}` : '';
+  mockPrism.rules.push({ method, path, prefer: `code=${code}${named}` });
 }
 
 async function openFromTracking() {
@@ -196,7 +194,28 @@ describeIfPrism('Prism: chat flows (S9 P5)', () => {
     expect(mockPrism.log).toEqual([`${SEND} 429`]);
   });
 
-  it('FR-025 S9-G3 409 from the contract is `invalid_state_transition`, not `report_closed`: shown as an error, the composer stays', async () => {
+  it('FR-025 S9-G2 the `thread` example is shown: the citizen first, then the operations room', async () => {
+    // Opened by its own link: tracking would use the id of Prism's report example, and messages of
+    // another report are dropped.
+    startAt('/chat/[reportId]', { reportId: CHAT_REPORT_ID });
+    await renderApp(<ChatFlowScreens />);
+    expect(await screen.findByTestId('chat-message-1', {}, { timeout: 10000 })).toBeTruthy();
+    expect(screen.getByTestId('chat-message-2')).toBeTruthy();
+    expect(screen.getByText('هل المدخل مفتوح؟')).toBeTruthy();
+  });
+
+  it('FR-025 D-18 S9-G3 409 `report_closed`: the closed notice, the composer off, the text kept', async () => {
+    await openWritable();
+    prefer('POST', /chat-messages/, 409, 'reportClosed');
+
+    await write('نص');
+
+    expect(await screen.findByText(ar.mobile.chat.closed, {}, { timeout: 10000 })).toBeTruthy();
+    expect(input().props.editable).toBe(false);
+    expect(input().props.value).toBe('نص');
+  });
+
+  it('FR-025 a generic 409 is not a closed report: shown as an error, the composer stays', async () => {
     await openWritable();
     prefer('POST', /chat-messages/, 409);
     mockPrism.log = [];

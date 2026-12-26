@@ -5,7 +5,7 @@
 // each catch up with `after_id` = the newest known id; triggers at the same time send one request;
 // nothing is fetched in the background or after leaving the chat; failures keep the thread; a report
 // closed meanwhile turns the composer off; there is no interval anywhere. What it does not prove:
-// the real server's `after_id` behaviour (S9-G4) or live delivery (P4-RT, deferred to Track A).
+// the real server (docs/progress-mobile.md records that run); live delivery is chat-realtime.test.tsx.
 import { resources } from '@istigaba/i18n';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { ChatPage } from '../src/features/chat/api/chat.api';
@@ -122,7 +122,7 @@ describe('FR-025 Q1 the refresh triggers', () => {
     expect(screen.getByTestId('chat-message-105')).toBeTruthy();
   });
 
-  it('FR-025 5. after a successful send the chat catches up from the sent message', async () => {
+  it('FR-025 5. after a successful send the chat catches up from the last read, not from the sent message (S9-G4)', async () => {
     await openChat();
     await waitFor(() => expect(screen.getByTestId('chat-input').props.editable).toBe(true));
     spies.send.mockResolvedValueOnce(mine(105, 'شكراً'));
@@ -132,7 +132,7 @@ describe('FR-025 Q1 the refresh triggers', () => {
     await fireEvent.press(screen.getByTestId('chat-send'));
 
     await screen.findByTestId('chat-message-106');
-    expect(listQueries(spies)).toEqual([FIRST_PAGE, after(105)]);
+    expect(listQueries(spies)).toEqual([FIRST_PAGE, after(104)]);
   });
 
   it('FR-025 reopening the chat from tracking catches up from the cached thread, not from page 1', async () => {

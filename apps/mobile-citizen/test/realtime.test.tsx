@@ -36,7 +36,7 @@ const lastOptions = (): RealtimeClientOptions => {
 
 beforeEach(async () => {
   await resetAll();
-  startMock.mockReset().mockImplementation(() => ({ stop }));
+  startMock.mockReset().mockImplementation(() => ({ stop, joinReportChat: () => () => undefined }));
   stop.mockReset();
   process.env.EXPO_PUBLIC_REVERB_APP_KEY = 'local-key';
   process.env.EXPO_PUBLIC_REVERB_HOST = '10.0.2.2';
@@ -89,7 +89,7 @@ describe('citizen realtime', () => {
     expect(startMock).toHaveBeenCalledTimes(2);
   });
 
-  it('FR-011 it subscribes to private-user.{id} only and never to a chat channel', async () => {
+  it('FR-011 it starts with private-user.{id} only; a chat channel is joined only while that chat is open (S9)', async () => {
     await renderSignedIn();
     const options = lastOptions();
     expect(options.subscriptions.map((s) => s.channel)).toEqual([`user.${ME.id}`]);
@@ -117,6 +117,15 @@ describe('citizen realtime', () => {
     expect(invalidate).toHaveBeenCalledTimes(1);
   });
 
+  it('FR-012 geographic_alert.received refreshes the alerts list only (S10-G8)', async () => {
+    await renderSignedIn();
+    expect(lastOptions().subscriptions[0]?.events).toContain('geographic_alert.received');
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+    await act(async () => lastOptions().onEvent('geographic_alert.received'));
+    // The badge follows the notification.created that comes with the alert.
+    expect(invalidate.mock.calls).toEqual([[{ queryKey: ['area-alerts'] }]]);
+  });
+
   it('FR-010 report.status_changed refreshes the report detail and my reports lists', async () => {
     await renderSignedIn();
     const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
@@ -130,12 +139,13 @@ describe('citizen realtime', () => {
     ]);
   });
 
-  it('FR-011 reconnect refetches notifications and my reports', async () => {
+  it('FR-011 FR-012 reconnect refetches notifications, my reports and area alerts', async () => {
     await renderSignedIn();
     const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
     await act(async () => lastOptions().onConnected());
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notifications'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['my-reports'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['area-alerts'] });
   });
 
   it('NFR-013 event payload fields are never written to the cache or shown', async () => {

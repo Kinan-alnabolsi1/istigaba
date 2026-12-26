@@ -38,7 +38,7 @@ const lastOptions = (): RealtimeClientOptions => {
 
 beforeEach(async () => {
   await resetAll();
-  startMock.mockReset().mockImplementation(() => ({ stop }));
+  startMock.mockReset().mockImplementation(() => ({ stop, joinReportChat: () => () => undefined }));
   stop.mockReset();
   process.env.EXPO_PUBLIC_REVERB_APP_KEY = 'local-key';
   process.env.EXPO_PUBLIC_REVERB_HOST = '10.0.2.2';
