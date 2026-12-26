@@ -1,25 +1,20 @@
 // S10 P2-10: the app's area alerts layer (areaAlertsApi, the mark-read helper, the row guard, the
 // shared client) against Track A's real backend (no API mocks).
 //
-// **Run deferred (Blocked by Track A, S10-G1):** Laravel has no `/me/area-alerts`, no alert creation
-// and no notification routes yet. Skipped unless all three variables are set:
+// Opt-in: skipped unless all three variables are set:
 //   REAL_API_URL=http://127.0.0.1:8000/api/v1
 //   REAL_API_DISPATCHER_EMAIL=…  REAL_API_DISPATCHER_PASSWORD=…  (a seeded Dispatcher with alert.send)
 // then: pnpm --filter mobile-citizen exec jest test/real-api.area-alerts.test.ts
 //
-// Backend readiness (all needed before the first run):
-// - S10 backend: `createGeographicAlert` (POST /operations/alerts) with its fan-out job, and
-//   `listMyAreaAlerts` (GET /me/area-alerts);
-// - S6 notifications: `listMyNotifications` with the `type` and `is_read` filters, and
-//   `markNotificationRead`;
-// - `updateMyLocation` / `updateMyLocationConsent` (done in S1) and the seeds
-//   `location_freshness_minutes = 15`, `alert_max_radius_m = 50000`;
-// - a queue worker (`php artisan queue:work`) when the fan-out runs as a queued job.
+// The backend (S10, shipped by Track A) needs a queue worker for the fan-out:
+//   php artisan queue:work --queue=broadcasts,notifications,alerts,default
+// Use an isolated local database and fictional data only.
 //
 // Registers two new citizens per run (unique email/phone): one with consent and a fresh location inside
 // the circle, one with consent off. A Dispatcher creates three alerts (POST /operations/alerts is rate
 // limited); that call is test-only, the citizen app never makes it. Contract: openapi.yaml
 // listMyAreaAlerts, createGeographicAlert, listMyNotifications, markNotificationRead.
+import { createApiClient } from '@istigaba/api-client';
 import type * as Api from '../src/lib/api';
 import type * as AlertsApi from '../src/features/area-alerts/api/areaAlerts.api';
 import type * as Mark from '../src/features/area-alerts/hooks/useMarkAlertNotificationRead';
@@ -46,9 +41,17 @@ run('S10 citizen area alerts against the real backend', () => {
   let markAlertNotificationRead: typeof Mark.markAlertNotificationRead;
   let parseAreaAlert: typeof Schema.parseAreaAlert;
   let dispatcherToken: string | null = null;
+  // The Dispatcher's own session. The shared client sets Authorization from getAccessToken only (a
+  // header passed by hand is removed), and the citizen app's session refuses a Dispatcher.
+  const dispatcher = createApiClient({
+    baseURL: REAL_API_URL as string,
+    getAccessToken: () => dispatcherToken,
+    refresh: () => Promise.reject(new Error('not used')),
+    getLanguage: () => 'ar',
+  });
   const created: string[] = [];
 
-  /** Another account's client: an isolated module registry gives it its own session. */
+  /** Another citizen's client: an isolated module registry gives it its own session. */
   function isolatedClient(): typeof Api {
     let mod!: typeof Api;
     jest.isolateModules(() => {
@@ -58,22 +61,19 @@ run('S10 citizen area alerts against the real backend', () => {
   }
 
   async function createAlert(title: string): Promise<string> {
-    const dispatcher = isolatedClient();
     if (!dispatcherToken) {
-      // Raw login: the citizen app's role gate (allowedRole Citizen) would refuse a Dispatcher.
-      const tokens = await dispatcher.api.request('post', '/auth/login', {
+      const tokens = await dispatcher.request('post', '/auth/login', {
         body: { email: DISPATCHER_EMAIL as string, password: DISPATCHER_PASSWORD as string },
       });
       dispatcherToken = tokens.access_token;
     }
-    const result = await dispatcher.api.request('post', '/operations/alerts', {
+    const result = await dispatcher.request('post', '/operations/alerts', {
       body: {
         title,
         hazard_description: `S10 real API test ${stamp}`,
         center: DAMASCUS,
         radius_m: 2000,
       },
-      config: { headers: { Authorization: `Bearer ${dispatcherToken}` } },
     });
     expect(result.recipient_count).toBeGreaterThanOrEqual(1);
     created.push(result.alert.id);

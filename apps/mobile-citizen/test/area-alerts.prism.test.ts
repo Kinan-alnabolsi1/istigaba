@@ -8,11 +8,10 @@
 //
 // What this proves: the requests the area alerts API module builds (list with page / per_page, the
 // badge and mark-read scan on /me/notifications, mark read) are accepted by the contract, and the
-// responses have the contract's shape and documented status codes (200, 401, 403, 500); the app's
-// own row guard and page check accept Prism's rows. What it does not prove: anything about the real
-// Laravel API, which has no area alerts routes yet (S10-G1). `listMyAreaAlerts` has no examples
-// (S10-G7): Prism generates placeholders (`title: "string"`, `radius_m: 0`, `meta` zeros) and ignores
-// the notification filters, so only shapes and codes are asserted, never values.
+// responses have the contract's shape and documented status codes (200, 400, 401, 403, 429, 500); the
+// app's own row guard and page check accept Prism's rows; the named examples `areaAlerts` and
+// `geographicAlert` (S10-G7) are linked by `alert_id`. What it does not prove: anything about the real
+// Laravel API (see real-api.area-alerts.test.ts). Prism ignores the notification filters.
 import type * as ApiClient from '@istigaba/api-client';
 import { ApiError } from '@istigaba/api-client';
 import { areaAlertsApi } from '../src/features/area-alerts/api/areaAlerts.api';
@@ -85,9 +84,29 @@ describeIfPrism('Prism contract smoke: area alerts (S10)', () => {
     expect(isAlertsPage(await areaAlertsApi.list({ page: 1, per_page: 100 }))).toBe(true);
   });
 
+  it('FR-012 FR-005 S10-G7 the named examples: newest first, and the notification opens the first alert', async () => {
+    prism.prefer = 'example=areaAlerts';
+    const alerts = await areaAlertsApi.list({ page: 1, per_page: 25 });
+    const shown = mergeAlertPages([alerts]);
+    expect(shown).toHaveLength(2);
+    expect(shown.map((a) => a.id)).toEqual(alerts.data.map((a) => a.id));
+    expect(Date.parse(shown[0]!.created_at)).toBeGreaterThan(Date.parse(shown[1]!.created_at));
+
+    prism.prefer = 'example=geographicAlert';
+    const unread = await areaAlertsApi.unreadAlertNotifications(1);
+    expect(unread.meta.total).toBe(1);
+    expect(unread.data[0]).toMatchObject({
+      type: 'geographic_alert',
+      alert_id: shown[0]!.id,
+      is_read: false,
+    });
+  });
+
   it.each([
+    [400, 'malformed_request'],
     [401, 'unauthenticated'],
     [403, 'forbidden'],
+    [429, 'rate_limited'],
     [500, 'internal_error'],
   ])('FR-012 listMyAreaAlerts: %i is %s', async (status, code) => {
     prism.prefer = `code=${status}`;
