@@ -89,7 +89,7 @@ function s8AudioOutcome(object $test, ?UploadedFile $file = null, float $seconds
 
 function s8StagingLeftovers(): array
 {
-    return glob(rtrim(sys_get_temp_dir(), '/\\').DIRECTORY_SEPARATOR.'istigaba-media-*') ?: [];
+    return glob(config('report-media.staging').DIRECTORY_SEPARATOR.'*.probe') ?: [];
 }
 
 it('FR-018 NFR-014 drops the audio before text extraction begins', function () {

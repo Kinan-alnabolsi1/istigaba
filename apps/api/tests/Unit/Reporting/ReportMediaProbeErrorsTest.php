@@ -20,7 +20,7 @@ use Symfony\Component\Process\Process as SymfonyProcess;
 
 function s8ProbeLeftovers(): array
 {
-    return glob(rtrim(sys_get_temp_dir(), '/\\').DIRECTORY_SEPARATOR.'istigaba-media-*') ?: [];
+    return glob(config('report-media.staging').DIRECTORY_SEPARATOR.'*.probe') ?: [];
 }
 
 it('FR-014 VAL-1 a probe stopped by its timeout raises ReportMediaProbeTimedOut, still an InvalidReportMedia', function () {

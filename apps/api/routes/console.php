@@ -2,10 +2,24 @@
 
 use App\Modules\AiDrafts\Actions\CheckAiDraftPurgeHealthAction;
 use App\Modules\AiDrafts\Actions\PurgeExpiredAiDraftsAction;
+use App\Modules\Identity\Actions\PurgeRefreshTokensAction;
 use App\Modules\Notifications\Actions\PurgeReadNotificationsAction;
+use App\Modules\Reporting\Actions\PurgeUploadStagingAction;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
+
+Artisan::command('refresh-tokens:purge', function (PurgeRefreshTokensAction $action) {
+    $this->info('Purged '.$action->handle().' refresh tokens.');
+})->purpose('Remove refresh tokens expired or revoked for over 30 days');
+
+Schedule::command('refresh-tokens:purge')->dailyAt('03:05')->withoutOverlapping();
+
+Artisan::command('uploads:purge-staging', function (PurgeUploadStagingAction $action) {
+    $this->info('Purged '.$action->handle().' staged uploads.');
+})->purpose('Remove abandoned media probe inputs');
+
+Schedule::command('uploads:purge-staging')->everyFifteenMinutes()->withoutOverlapping();
 
 // Retention (CLAUDE.md §4, S6-D16): read notifications older than the configured days.
 Artisan::command('notifications:purge-read', function (PurgeReadNotificationsAction $action) {

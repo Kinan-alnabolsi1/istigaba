@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Process;
 
 function reportProbeStagingDirs(): array
 {
-    return glob(rtrim(sys_get_temp_dir(), '/\\').DIRECTORY_SEPARATOR.'istigaba-media-*') ?: [];
+    return glob(config('report-media.staging').DIRECTORY_SEPARATOR.'*.probe') ?: [];
 }
 
 it('FR-007 runs FFprobe on a staged local file only and removes the staging directory', function () {

@@ -42,22 +42,26 @@ class ReportMediaProbe
         if (! in_array($demuxer, ['mp3', 'wav', 'mov'], true)) {
             throw new RuntimeException('The report media demuxer is not permitted.');
         }
-        $directory = rtrim(sys_get_temp_dir(), '/\\').DIRECTORY_SEPARATOR.'istigaba-media-'.bin2hex(random_bytes(16));
-        if (! @mkdir($directory, 0700)) {
+        $directory = (string) config('report-media.staging');
+        if (is_link($directory) || (! is_dir($directory) && ! @mkdir($directory, 0700, true) && ! is_dir($directory))) {
             throw new RuntimeException('Private media staging is unavailable.');
         }
-        $input = $directory.DIRECTORY_SEPARATOR.'input';
+        $input = $directory.DIRECTORY_SEPARATOR.bin2hex(random_bytes(16)).'.probe';
+        $stream = @fopen($input, 'x+b');
+        if ($stream === false) {
+            throw new RuntimeException('Private media staging is unavailable.');
+        }
         try {
-            if (@file_put_contents($input, $bytes, LOCK_EX) !== strlen($bytes)) {
+            // Keep a shared lease while FFprobe reads. The recovery job requires an exclusive lock.
+            if (! flock($stream, LOCK_EX) || fwrite($stream, $bytes) !== strlen($bytes)
+                || ! fflush($stream) || ! flock($stream, LOCK_SH)) {
                 throw new RuntimeException('Private media staging failed.');
             }
 
             return $this->run($input, $demuxer, $video, $timeout);
         } finally {
-            if (is_file($input)) {
-                @unlink($input);
-            }
-            @rmdir($directory);
+            fclose($stream);
+            @unlink($input);
         }
     }
 
