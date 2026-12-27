@@ -3143,3 +3143,18 @@ Base `e5e8fc6`. The owner approved commit and push. Everything ran against the t
 - Not run: a physical phone, iOS, an alert with Web Ops as the sender (the dispatcher role was played over REST).
 
 **Remaining:** joint acceptance on a physical phone (S8 J1–J9, S9 chat, S10 alerts) with Track A.
+
+## 2026-12-27 — S9 chat: access denied on any request, one delayed retry per signal (FR-025, NFR-007, NFR-011) — Jest and Prism green; not run on a device or on real Laravel; joint phone acceptance pending
+
+Base `efbc394`. Track A's review of the push found two Citizen issues; S10 P2-10 is closed (Track A passed 4 of 4 independently). Decisions: `docs/plans/S9-mobile.md` §13.
+
+**Changed (Track B, `mobile-citizen` chat only):**
+- S9-G6: a 403/404 on an older page or a send now drops the thread as a denied forward read does (new `hooks/chatAccess.ts`). A read still running is cancelled first, so a late answer brings nothing back. The history and the composer go, the channel is left, nothing is resent. 409, transient errors and the cursor fix (41/42) are unchanged.
+- S9-G5: a signal gets at most one delayed read after `Retry-After`; signals during the wait share it, a later signal starts again. Leaving the channel (another screen, background, expired session, lost access) or closing the chat cancels the waiting read.
+- **Defect found and fixed on the way:** a chat refused by both REST and the channel was joined and read again in a loop, because the re-read hid the denial. Access now stays lost until a read succeeds.
+
+**Tests:** red first: 21 of the new tests failed before the fix, including the five checks of the review, which also pass as written. One published test changed on purpose: "a final error (403) … the text stays" now uses 400, and a denied send asserts that the composer is gone.
+
+**Gates:** Jest citizen with Prism 1023 passed / 32 skipped (real API); mobile-auth 93 / 16 skipped, with Prism 97 / 12 skipped; api-client 44; i18n 8; typecheck (mobile-citizen, mobile-auth, ui), ESLint, Prettier and traceability pass.
+
+**Remaining:** joint sign-off on a physical phone with Web Ops.
