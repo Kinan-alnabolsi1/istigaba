@@ -205,7 +205,18 @@ describe('FR-025 sending', () => {
     expect(screen.queryByText('الرسالة غير صالحة.')).toBeNull();
   });
 
-  it('FR-025 a final error (403) is shown and the text stays', async () => {
+  it('FR-025 a final error (400) is shown and the text stays', async () => {
+    await openChat();
+    spies.send.mockRejectedValueOnce(apiError(400, 'malformed_request'));
+    await type('نص');
+
+    await fireEvent.press(sendButton());
+
+    expect(await screen.findByText(ar.errors.malformed_request)).toBeTruthy();
+    expect(input().props.value).toBe('نص');
+  });
+
+  it('FR-025 NFR-007 S9-G6 a denied send (403) is shown in place of the history and the composer', async () => {
     await openChat();
     spies.send.mockRejectedValueOnce(apiError(403, 'forbidden'));
     await type('نص');
@@ -213,7 +224,9 @@ describe('FR-025 sending', () => {
     await fireEvent.press(sendButton());
 
     expect(await screen.findByText(ar.errors.forbidden)).toBeTruthy();
-    expect(input().props.value).toBe('نص');
+    expect(screen.queryByTestId('chat-list')).toBeNull();
+    expect(screen.queryByTestId('chat-input')).toBeNull();
+    expect(spies.send).toHaveBeenCalledTimes(1);
   });
 });
 

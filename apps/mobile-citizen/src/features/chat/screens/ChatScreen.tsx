@@ -145,8 +145,8 @@ function ChatBody({ reportId }: { reportId: string }) {
     [refetchReportQuery],
   );
   const refresh = useChatRefresh({ refreshThread: chat.refresh, refetchReport });
-  const { catchUp } = chat;
-  useChatRealtime(chat.accessLost ? null : reportId, () => void catchUp());
+  const { catchUp, cancelCatchUp } = chat;
+  useChatRealtime(chat.accessLost ? null : reportId, () => void catchUp(), cancelCatchUp);
 
   const header = <ChatHeader report={report.data} onBack={() => router.back()} />;
 

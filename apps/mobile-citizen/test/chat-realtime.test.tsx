@@ -248,6 +248,118 @@ describe('FR-025 S9-G6 joining and leaving', () => {
   });
 });
 
+describe('FR-025 NFR-007 S9-G6 access denied to an older page or a send', () => {
+  /** What the citizen sees and what the app holds once access is gone. */
+  function expectChatGone() {
+    expect(screen.queryByTestId('chat-message-104')).toBeNull();
+    expect(screen.queryByTestId('chat-list')).toBeNull();
+    expect(screen.queryByTestId('chat-input')).toBeNull();
+    expect(screen.queryByTestId('chat-send')).toBeNull();
+    expect(activeJoins()).toEqual([]);
+  }
+
+  it.each([
+    [403, 'forbidden', ar.mobile.chat.loadError],
+    [404, 'not_found', ar.mobile.chat.notFound],
+  ])(
+    'FR-025 a send answered %i takes the history and the composer away and leaves the channel',
+    async (status, code, text) => {
+      await openChat();
+      await waitFor(() => expect(screen.getByTestId('chat-input').props.editable).toBe(true));
+      spies.send.mockRejectedValueOnce(apiError(status, code));
+
+      await fireEvent.changeText(screen.getByTestId('chat-input'), 'هل من جديد؟');
+      await fireEvent.press(screen.getByTestId('chat-send'));
+
+      expect(await screen.findByText(text)).toBeTruthy();
+      expectChatGone();
+      expect(spies.send).toHaveBeenCalledTimes(1);
+      expect(listQueries(spies)).toEqual([FIRST_PAGE]);
+      expect(joins).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    [403, 'forbidden', ar.mobile.chat.loadError],
+    [404, 'not_found', ar.mobile.chat.notFound],
+  ])(
+    'FR-025 an older page answered %i takes the history and the composer away and leaves the channel',
+    async (status, code, text) => {
+      spies.list.mockReset();
+      spies.list.mockResolvedValueOnce(chatPage([], { total: 104 }));
+      spies.list.mockResolvedValueOnce(chatPage(todayThread(), { page: 2, total: 104 }));
+      await openChat();
+      spies.list.mockRejectedValueOnce(apiError(status, code));
+
+      await fireEvent(screen.getByTestId('chat-list'), 'endReached');
+
+      expect(await screen.findByText(text)).toBeTruthy();
+      expectChatGone();
+      expect(spies.list).toHaveBeenCalledTimes(3);
+    },
+  );
+
+  it('FR-025 a chat refused from the start is not joined and read over and over', async () => {
+    spies.list.mockReset().mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      throw apiError(404, 'not_found');
+    });
+    startAt('/chat/[reportId]', { reportId: CHAT_REPORT_ID });
+    await renderApp(<App />);
+    // The server refuses every subscription, as it does the reads.
+    for (let round = 0; round < 6; round += 1) {
+      await act(async () => {
+        for (const join of joins.filter((j) => j.active)) join.onDenied?.();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    }
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+
+    expect(await screen.findByText(ar.mobile.chat.notFound)).toBeTruthy();
+    expect(activeJoins()).toEqual([]);
+    expect(joins.length).toBeLessThanOrEqual(1);
+    expect(spies.list.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('FR-025 NFR-011 S9-G5 a waiting retry belongs to the open chat', () => {
+  const limited = () => Object.assign(apiError(429, 'rate_limited'), { retryAfterSeconds: 1 });
+  const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+
+  it.each([
+    ['another screen on top', async () => router.push('/notifications')],
+    ['the background', async () => emitAppState('background')],
+    [
+      'an expired session',
+      async () => auth.session.store.setState({ status: 'signedOut', reason: 'expired' }),
+    ],
+  ])('FR-025 %s cancels it', async (_name, leave) => {
+    await openChat();
+    spies.list.mockRejectedValue(limited());
+    await signal('onHint');
+    expect(spies.list).toHaveBeenCalledTimes(2);
+
+    await act(leave);
+    const requests = spies.list.mock.calls.length;
+    await wait(1_300);
+
+    expect(spies.list).toHaveBeenCalledTimes(requests);
+  });
+
+  it('FR-025 back on the chat, a new signal reads again', async () => {
+    await openChat();
+    spies.list.mockRejectedValueOnce(limited());
+    await signal('onHint');
+    await act(async () => router.push('/notifications'));
+    await act(async () => router.back());
+    spies.list.mockResolvedValueOnce(chatPage([reply(105)]));
+
+    await signal('onSubscribed');
+
+    await screen.findByTestId('chat-message-105');
+  });
+});
+
 describe('FR-025 D-18 closed while the chat is open', () => {
   it('FR-025 FR-010 the status event turns the composer off; the text and the history stay', async () => {
     await openChat();

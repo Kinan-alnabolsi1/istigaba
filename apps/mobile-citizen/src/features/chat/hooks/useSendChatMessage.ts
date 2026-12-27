@@ -7,6 +7,8 @@
 // - 409 `report_closed`: the report is fetched again, so `canSend` turns false (D-18).
 // - 429: a cooldown (local UI state, not server data) from `Retry-After` (NFR-011). It ends with one
 //   timeout at the time the server gave; nothing repeats on a timer.
+// - 403 / 404: the chat is not (or no longer) this citizen's, so the thread is dropped as after a denied
+//   read (./chatAccess, S9-G6). The screen then shows no history and no composer.
 // - No connection / 5xx (uncertain): before the send settles, the thread catches up with a fresh
 //   request made after the failure (Q3). If that catch-up brings a message of the citizen's, newer
 //   than everything known before the send and with exactly the text sent, the server did store it:
@@ -20,6 +22,7 @@ import { chatApi, type ChatMessage } from '../api/chat.api';
 import { toChatSendError } from '../errors';
 import { createChatMessageSchema } from '../schemas/message.schema';
 import { findStoredMessage, forReport, maxId, mergeMessages } from '../thread';
+import { dropThread, isDenied, threadQuery } from './chatAccess';
 import { chatKeys } from './chatKeys';
 import type { ChatThread } from './useChatMessages';
 
@@ -33,9 +36,11 @@ export function useSendChatMessage(reportId: string) {
     mutationFn: async (text) => {
       const { message } = createChatMessageSchema(translate).parse({ message: text });
       const knownBefore = maxId(client.getQueryData<ChatThread>(threadKey)?.messages ?? []);
+      const asked = threadQuery(client, reportId);
       try {
         return await chatApi.send(reportId, { message });
       } catch (error) {
+        if (isDenied(error)) dropThread(client, reportId, asked, error);
         if (toChatSendError(error).kind !== 'uncertain') throw error;
         // A new request (any running catch-up is replaced), so it starts after the failed send.
         await client.refetchQueries({ queryKey: threadKey }).catch(() => undefined);
@@ -48,6 +53,8 @@ export function useSendChatMessage(reportId: string) {
     retry: 0,
     onSuccess: (message) => {
       setCooldownUntil(null);
+      // Dropped while the send was on its way (access lost): the answer brings nothing back.
+      if (client.getQueryData(threadKey) === undefined) return;
       client.setQueryData<ChatThread>(threadKey, (thread) =>
         thread
           ? { ...thread, messages: mergeMessages(thread.messages, forReport([message], reportId)) }

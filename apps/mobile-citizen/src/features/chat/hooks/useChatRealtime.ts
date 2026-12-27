@@ -6,17 +6,26 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
 import { useRealtimeClient } from '../../../lib/realtime';
 
-/** Pass null to stay out of the channel (access lost). */
-export function useChatRealtime(reportId: string | null, onSignal: () => void): void {
+/**
+ * Pass null to stay out of the channel (access lost). `onLeave` runs whenever the channel is left, so
+ * a read still waiting for an earlier signal can be dropped; joining again signals a new one.
+ */
+export function useChatRealtime(
+  reportId: string | null,
+  onSignal: () => void,
+  onLeave: () => void,
+): void {
   const client = useRealtimeClient();
   const signal = useRef(onSignal);
   signal.current = onSignal;
+  const left = useRef(onLeave);
+  left.current = onLeave;
 
   useFocusEffect(
     useCallback(() => {
       if (!client || !reportId) return undefined;
       const read = () => signal.current();
-      return client.joinReportChat({
+      const leave = client.joinReportChat({
         reportId,
         onHint: read,
         // The first success and every reconnect: messages may have been missed before it.
@@ -24,6 +33,10 @@ export function useChatRealtime(reportId: string | null, onSignal: () => void): 
         // REST is the authority on access: the read clears the messages if it is refused too.
         onDenied: read,
       });
+      return () => {
+        leave();
+        left.current();
+      };
     }, [client, reportId]),
   );
 }

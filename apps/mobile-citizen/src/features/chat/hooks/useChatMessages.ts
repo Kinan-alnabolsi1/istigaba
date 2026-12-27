@@ -13,11 +13,13 @@
 //   moves it: the operations room's 41 may still be unread when the citizen's own 42 is stored.
 // - Messages are merged by `id` (no duplicates, ascending order) into whatever the cache holds at
 //   the end of the fetch, so a message written by a send or an older page loaded meanwhile is kept.
+// - A 403/404 on any chat request drops the thread (./chatAccess, S9-G6).
 import { toApiError } from '@istigaba/api-client';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { chatApi, type ChatMessage } from '../api/chat.api';
 import { forReport, lastPageFor, maxId, mergeMessages } from '../thread';
+import { dropThread, isDenied, threadQuery } from './chatAccess';
 import { chatKeys } from './chatKeys';
 
 /** The contract's largest page (`per_page` ≤ 100, D-27). */
@@ -37,14 +39,15 @@ export interface ChatThread {
 /** A list error that retrying will not change, and 429, whose wait belongs to the server (NFR-011). */
 const FINAL_STATUSES = new Set([400, 401, 403, 404, 429]);
 
-/** The report's chat is not (or no longer) this citizen's: nothing of it may stay in memory. */
-const isDenied = (error: unknown): boolean => {
-  const { status } = toApiError(error);
-  return status === 403 || status === 404;
-};
-
 export const isChatNotFound = (error: unknown): boolean =>
   error !== null && error !== undefined && toApiError(error).status === 404;
+
+/** The wait a 429 asks for (NFR-011), or 0 when there is none: nothing is guessed. */
+function retryAfterMs(error: unknown): number {
+  if (!error) return 0;
+  const { status, retryAfterSeconds } = toApiError(error);
+  return status === 429 ? Math.max(0, retryAfterSeconds ?? 0) * 1000 : 0;
+}
 
 async function loadInitial(reportId: string): Promise<ChatThread> {
   const first = await chatApi.list(reportId, { page: 1, per_page: CHAT_PAGE_SIZE });
@@ -59,6 +62,7 @@ async function loadInitial(reportId: string): Promise<ChatThread> {
 async function fetchNewer(
   reportId: string,
   afterId: number,
+  signal: AbortSignal,
 ): Promise<Pick<ChatThread, 'messages'> & { cursor: number }> {
   let collected: ChatMessage[] = [];
   let cursor = afterId;
@@ -73,12 +77,18 @@ async function fetchNewer(
     const next = maxId(fresh);
     if (next === undefined || next <= cursor) break;
     cursor = next;
+    // Cancelled (access lost, session ended): the result is ignored, so ask for no more of it.
+    if (signal.aborted) break;
     if (page.data.length < CHAT_PAGE_SIZE) break;
   }
   return { messages: collected, cursor };
 }
 
-async function readThread(client: QueryClient, reportId: string): Promise<ChatThread> {
+async function readThread(
+  client: QueryClient,
+  reportId: string,
+  signal: AbortSignal,
+): Promise<ChatThread> {
   const key = chatKeys.thread(reportId);
   const cached = client.getQueryData<ChatThread>(key);
 
@@ -92,7 +102,7 @@ async function readThread(client: QueryClient, reportId: string): Promise<ChatTh
     };
   }
 
-  const newer = await fetchNewer(reportId, cached.cursor);
+  const newer = await fetchNewer(reportId, cached.cursor, signal);
   const latest = client.getQueryData<ChatThread>(key) ?? cached;
   return {
     ...latest,
@@ -101,16 +111,18 @@ async function readThread(client: QueryClient, reportId: string): Promise<ChatTh
   };
 }
 
-async function fetchThread(client: QueryClient, reportId: string): Promise<ChatThread> {
+async function fetchThread(
+  client: QueryClient,
+  reportId: string,
+  signal: AbortSignal,
+): Promise<ChatThread> {
   try {
-    return await readThread(client, reportId);
+    return await readThread(client, reportId, signal);
   } catch (error) {
-    if (isDenied(error)) {
-      // TanStack keeps the old data on an error; after a denial it must go (S9-G6).
-      client
-        .getQueryCache()
-        .find({ queryKey: chatKeys.thread(reportId), exact: true })
-        ?.setState({ data: undefined });
+    // TanStack keeps the old data on an error; after a denial it must go (S9-G6). The error itself is
+    // stored by TanStack. A cancelled read no longer speaks for the thread.
+    if (isDenied(error) && !signal.aborted) {
+      threadQuery(client, reportId)?.setState({ data: undefined });
     }
     throw error;
   }
@@ -120,11 +132,20 @@ export function useChatMessages(reportId: string | undefined) {
   const client = useQueryClient();
   const query = useQuery({
     queryKey: chatKeys.thread(reportId ?? ''),
-    queryFn: () => fetchThread(client, reportId ?? ''),
+    queryFn: ({ signal }) => fetchThread(client, reportId ?? '', signal),
     enabled: Boolean(reportId),
     // 400/401/403/404 stay as they are ("not found" included); anything else is tried once more.
     retry: (count, error) => !FINAL_STATUSES.has(toApiError(error).status) && count < 1,
   });
+
+  // Lost access stays lost until a read succeeds. While a denied thread is read again its query is
+  // pending, without the error: the channel must not be joined on that, only to be refused again.
+  const denied = query.isError && isDenied(query.error);
+  const [lostReportId, setLostReportId] = useState<string | undefined>(undefined);
+  if (denied && lostReportId !== reportId) setLostReportId(reportId);
+  else if (query.isSuccess && lostReportId !== undefined) setLostReportId(undefined);
+  const accessLost =
+    denied || (!query.isSuccess && lostReportId !== undefined && lostReportId === reportId);
 
   const [older, setOlder] = useState<{ loading: boolean; error: unknown }>({
     loading: false,
@@ -142,6 +163,7 @@ export function useChatMessages(reportId: string | undefined) {
     loadingOlder.current = true;
     setOlder({ loading: true, error: null });
     const page = current.oldestPage - 1;
+    const asked = threadQuery(client, reportId);
     try {
       const result = await chatApi.list(reportId, { page, per_page: CHAT_PAGE_SIZE });
       client.setQueryData<ChatThread>(key, (latest) =>
@@ -155,7 +177,10 @@ export function useChatMessages(reportId: string | undefined) {
       );
       setOlder({ loading: false, error: null });
     } catch (error) {
-      setOlder({ loading: false, error });
+      const refused = isDenied(error);
+      if (refused) dropThread(client, reportId, asked, error);
+      // After a denial the thread itself carries the error; there is no older page left to retry.
+      setOlder({ loading: false, error: refused ? null : error });
     } finally {
       loadingOlder.current = false;
     }
@@ -172,47 +197,72 @@ export function useChatMessages(reportId: string | undefined) {
     await refetch({ cancelRefetch: false });
   }, [refetch, reportId]);
 
-  const mounted = useRef(true);
-  const waiting = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      if (waiting.current) clearTimeout(waiting.current);
-    };
-  }, []);
-
   /**
    * Catch up for a realtime signal. Unlike `refresh`, a read already running does not count: it may
    * have started before the message was stored. One more read follows it, shared by every signal that
-   * arrives before that read starts. After a 429 the read waits once for `Retry-After` (NFR-011).
+   * arrives before that read starts.
+   *
+   * After a 429 the next read waits for `Retry-After` (NFR-011, S9-G5). The signals behind it get that
+   * one delayed read and no other: if it is refused too, the catch-up ends until the next signal.
    */
   const signalled = useRef(false);
+  const running = useRef<{ stopWaiting?: () => void } | null>(null);
+
+  /** Ends the catch-up and its waiting read. The chat calls it when it leaves the channel. */
+  const cancelCatchUp = useCallback(() => {
+    const current = running.current;
+    running.current = null;
+    signalled.current = false;
+    current?.stopWaiting?.();
+  }, []);
+  // Also on unmount, on another report and once access is lost.
+  useEffect(() => cancelCatchUp, [cancelCatchUp, reportId, accessLost]);
+
   const catchUp = useCallback(async () => {
-    if (!reportId || signalled.current) return;
+    if (!reportId) return;
     signalled.current = true;
-    if (client.isFetching({ queryKey: chatKeys.thread(reportId), exact: true }) > 0) {
-      await refetch({ cancelRefetch: false });
-    }
-    while (mounted.current) {
-      signalled.current = false;
+    if (running.current) return;
+    const run: { stopWaiting?: () => void } = {};
+    running.current = run;
+    let delayed = false;
+
+    while (signalled.current || delayed) {
+      // Joining a read that is already running does not answer the signal.
+      if (client.isFetching({ queryKey: chatKeys.thread(reportId), exact: true }) === 0) {
+        signalled.current = false;
+      }
       const { error } = await refetch({ cancelRefetch: false });
-      const failure = error ? toApiError(error) : undefined;
-      const seconds = failure?.status === 429 ? (failure.retryAfterSeconds ?? 0) : 0;
-      if (seconds <= 0 || signalled.current) return;
-      signalled.current = true;
+      if (running.current !== run) return;
+      if (error && isDenied(error)) break;
+
+      const wait = retryAfterMs(error);
+      if (wait === 0) {
+        delayed = false;
+        continue;
+      }
+      // The delayed read was refused as well and nothing new was signalled: stop.
+      if (delayed && !signalled.current) break;
+      delayed = true;
       await new Promise<void>((resolve) => {
-        waiting.current = setTimeout(resolve, seconds * 1000);
+        const timer = setTimeout(resolve, wait);
+        run.stopWaiting = () => {
+          clearTimeout(timer);
+          resolve();
+        };
       });
+      if (running.current !== run) return;
     }
+    running.current = null;
+    signalled.current = false;
   }, [client, refetch, reportId]);
 
   return {
     query,
     refresh,
     catchUp,
+    cancelCatchUp,
     /** 403/404: the messages were dropped from memory and the realtime channel must be left. */
-    accessLost: query.isError && isDenied(query.error),
+    accessLost,
     /** A catch-up failed while messages are shown: a non-blocking notice, the list stays. */
     refreshFailed: query.isError && query.data !== undefined,
     messages: query.data?.messages ?? [],
