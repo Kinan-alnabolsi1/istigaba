@@ -1,7 +1,7 @@
 import { useLang } from '@istigaba/ui';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatDay, formatTime, isSameDay } from '../../../lib/dates';
+import { formatDay, formatTime, isSameDay } from './dates';
 
 /** "Today 22:52" or "12 Nov 14:20" in the UI language, Latin digits (design 10). */
 export function useDayTime(): (iso: string) => string {

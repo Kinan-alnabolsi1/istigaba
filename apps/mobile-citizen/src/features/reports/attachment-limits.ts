@@ -74,3 +74,9 @@ export const tooManyMessage = (): Message => ({
   key: 'mobile:reports.limits.tooMany',
   params: { max: ATTACHMENT_LIMITS.maxCount },
 });
+
+/** The picker could not open or answered with nothing usable (services/media `failed`). */
+export const pickFailedMessage = (): Message => ({ key: 'mobile:reports.limits.pickFailed' });
+
+/** A chosen file is empty or could not be read. */
+export const unreadableMessage = (): Message => ({ key: 'mobile:reports.limits.unreadable' });

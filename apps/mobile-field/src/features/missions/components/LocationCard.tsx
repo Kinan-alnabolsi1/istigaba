@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { openDirections } from '../../../services/external-links';
-import { textDirection } from '../../notifications';
+import { textDirection } from '../../../lib/textDirection';
 import type { MissionDetail } from '../api/missions.api';
 import { formatCoordinates, presentText } from '../format';
 

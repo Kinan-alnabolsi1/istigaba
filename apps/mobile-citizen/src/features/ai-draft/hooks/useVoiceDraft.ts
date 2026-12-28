@@ -180,7 +180,7 @@ export function useVoiceDraft({
     };
   }, []);
 
-  const elapsedMs = recorder.phase === 'recording' ? recorder.elapsedMs : durationMs;
+  const elapsedMs = recorder.phase === 'idle' ? durationMs : recorder.elapsedMs;
 
   return {
     step,

@@ -8,8 +8,8 @@ import { Text, useLang, useTokens } from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import type { Notification } from '../api/notifications.api';
-import { useDayTime } from '../hooks/useDayTime';
-import { textDirection } from '../textDirection';
+import { useDayTime } from '../../../lib/useDayTime';
+import { textDirection } from '../../../lib/textDirection';
 import { NotificationIcon } from './NotificationIcon';
 
 export function NotificationRow({

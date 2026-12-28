@@ -147,6 +147,19 @@ describe('FR-014 voice message screen (design 10)', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it('FR-014 H7 the timer keeps its last value while the recording is stopping', async () => {
+    const stopped = deferred<void>();
+    recorder.stop.mockReturnValue(stopped.promise);
+    await openRecording();
+
+    void stop();
+
+    await waitFor(() => expect(screen.getByText('00:14', HIDDEN)).toBeTruthy());
+    expect(create).not.toHaveBeenCalled();
+    await act(async () => stopped.resolve());
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+  });
+
   it('FR-014 shows the upload progress, then the processing state, without the trash button', async () => {
     const pending = deferred<ReturnType<typeof draft>>();
     let progress: ((percent: number) => void) | undefined;

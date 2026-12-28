@@ -275,7 +275,13 @@ describeIfPrism('Prism full flows: AI assistant (S8 P5)', () => {
     await waitFor(() => expect(logged('PATCH')).toEqual(['PATCH /me/ai-drafts/{id} 422']), {
       timeout: 10_000,
     });
-    expect(await screen.findByText(errorsAr.validation_failed)).toBeTruthy();
+    // The contract example names the description: its message is under the field, its name above Confirm.
+    expect(
+      await screen.findByText('The description must not be longer than 4000 characters.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(ai.review.needsFix.replace('{{fields}}', ai.review.description)),
+    ).toBeTruthy();
     expect(logged('POST /me/ai-drafts/{id}/confirm')).toEqual([]);
     expect(screen.getByLabelText(ai.review.description).props.value).toBe('وصف معدّل');
     expect(currentRoute()?.pathname).toBe('/ai-draft/[draftId]');

@@ -3,7 +3,7 @@ import type { Schema } from '@istigaba/api-types';
 import { resources } from '@istigaba/i18n';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { NewReportScreen } from '../src/features/reports';
 import { api } from '../src/lib/api';
 import { apiError, renderApp, resetAll, signInAs } from './fixtures';
@@ -229,5 +229,157 @@ describe('FR-007 photo and video attachments', () => {
     expect(await screen.findByText('الملف تالف.')).toBeTruthy();
     expect(screen.getByTestId('attachment-error-1')).toHaveTextContent('الملف تالف.');
     expect(screen.queryByTestId('attachment-error-0')).toBeNull();
+  });
+});
+
+// Huawei follow-up H4, H5 (docs/plans/huawei-followup-mobile.md). What this proves: which picker is
+// asked for, and what the form does with every kind of answer. That the phone's files app opens and
+// returns a readable file is only shown by a device.
+describe('FR-007 H4 which picker opens', () => {
+  const launch = jest.mocked(ImagePicker.launchImageLibraryAsync);
+  const count = (n: number) =>
+    screen.findByText(fill(ar.form.attachmentsCount, { count: n, max: 5 }));
+  function on(os: 'android' | 'ios', version: number | string) {
+    jest.replaceProperty(Platform, 'OS', os);
+    jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version as never);
+  }
+
+  it.each([
+    ['android', 26, true],
+    ['android', 28, true],
+    ['android', 29, true],
+    ['android', 30, false],
+    ['android', 33, false],
+    ['android', 37, false],
+    ['ios', '15.1', false],
+    ['ios', '26.0', false],
+  ] as const)(
+    'FR-007 %s %s: files app instead of the photo picker = %s',
+    async (os, version, legacy) => {
+      await openStepTwo();
+      on(os, version);
+      await addPhoto();
+      await addVideo();
+      expect(launch).toHaveBeenCalledTimes(2);
+      for (const [options] of launch.mock.calls) {
+        expect(options?.legacy ?? false).toBe(legacy);
+        expect(options).toMatchObject({ exif: false, allowsMultipleSelection: true });
+      }
+      expect(launch.mock.calls.map(([options]) => options?.mediaTypes)).toEqual([
+        ['images'],
+        ['videos'],
+      ]);
+    },
+  );
+
+  it('FR-007 D-24 the files app has no limit of its own: extra files are refused aloud, not dropped', async () => {
+    await openStepTwo();
+    on('android', 28);
+    pickReturns(photo(1), photo(2), photo(3), photo(4));
+    await addPhoto();
+    await count(4);
+    pickReturns(photo(5), photo(6));
+
+    await addPhoto();
+
+    // One more than the room is asked for, so the form can tell that there were too many.
+    expect(launch.mock.calls[1]?.[0]?.selectionLimit).toBe(2);
+    await count(5);
+    expect(screen.getByText(fill(ar.limits.tooMany, { max: 5 }))).toBeTruthy();
+  });
+});
+
+describe('FR-007 H5 every answer of the picker', () => {
+  const launch = jest.mocked(ImagePicker.launchImageLibraryAsync);
+  const count = (n: number) =>
+    screen.findByText(fill(ar.form.attachmentsCount, { count: n, max: 5 }));
+  const description = () => screen.getByLabelText(ar.form.incidentDescription);
+
+  it('FR-007 cancelling keeps everything, says nothing and opens nothing else', async () => {
+    pickReturns(photo(1));
+    await openStepTwo();
+    await addPhoto();
+    await count(1);
+
+    await addVideo();
+
+    await count(1);
+    expect(launch).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(ar.limits.pickFailed)).toBeNull();
+    expect(description().props.value).toBe('حريق في المطبخ');
+  });
+
+  it('FR-007 a picker that fails says so, keeps the form and the files, and is not opened again by itself', async () => {
+    pickReturns(photo(1));
+    await openStepTwo();
+    await addPhoto();
+    await count(1);
+    launch.mockRejectedValueOnce(new Error('no provider'));
+
+    await addVideo();
+
+    expect(await screen.findByText(ar.limits.pickFailed)).toBeTruthy();
+    await count(1);
+    expect(launch).toHaveBeenCalledTimes(2);
+    expect(description().props.value).toBe('حريق في المطبخ');
+
+    // The citizen tries again: the message goes and the video is added.
+    pickReturns(video());
+    await addVideo();
+    await count(2);
+    expect(screen.queryByText(ar.limits.pickFailed)).toBeNull();
+  });
+
+  it.each([
+    ['no files', { canceled: false, assets: [] }],
+    ['no list', { canceled: false, assets: null }],
+    ['a file without a location', { canceled: false, assets: [{ ...photo(1), uri: undefined }] }],
+    ['nothing at all', undefined],
+  ])('FR-007 an answer with %s is a failure, not a success', async (_name, answer) => {
+    await openStepTwo();
+    launch.mockResolvedValueOnce(answer as never);
+    await addPhoto();
+    expect(await screen.findByText(ar.limits.pickFailed)).toBeTruthy();
+    await count(0);
+  });
+
+  it('FR-007 an empty file is refused; the good one beside it is added', async () => {
+    pickReturns(photo(1, { fileSize: 0 }), photo(2));
+    await openStepTwo();
+    await addPhoto();
+    expect(await screen.findByText(ar.limits.unreadable)).toBeTruthy();
+    await count(1);
+  });
+
+  it('FR-007 D-24 a file the picker could not type (a document) is refused', async () => {
+    pickReturns({ uri: 'content://docs/7', type: null, fileSize: 900 } as unknown as Asset);
+    await openStepTwo();
+    await addPhoto();
+    expect(await screen.findByText(ar.limits.imageType)).toBeTruthy();
+    await count(0);
+  });
+
+  it('FR-007 D-24 an oversize video is refused, a short one is added', async () => {
+    pickReturns(video({ fileSize: 51 * MB }));
+    pickReturns(video());
+    await openStepTwo();
+    await addVideo();
+    expect(await screen.findByText(fill(ar.limits.videoSize, { max: 50 }))).toBeTruthy();
+    await addVideo();
+    await count(1);
+  });
+
+  it('FR-007 a second press while the picker is open opens no second one', async () => {
+    let answer: (value: never) => void = () => {};
+    launch.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await openStepTwo();
+    await addPhoto();
+    await addVideo();
+    expect(launch).toHaveBeenCalledTimes(1);
+
+    await act(async () => answer({ canceled: false, assets: [photo(1)] } as never));
+    await count(1);
+    await addVideo();
+    expect(launch).toHaveBeenCalledTimes(2);
   });
 });

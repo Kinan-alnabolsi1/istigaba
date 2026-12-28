@@ -21,9 +21,16 @@ import {
   X,
 } from '@istigaba/ui';
 import { toFormErrors } from '@istigaba/mobile-auth';
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Modal, Pressable, ScrollView, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isolateLtr } from '../../../lib/format';
 import { useMessageText } from '../../../lib/messages';
@@ -165,11 +172,14 @@ export function TypeSelect({
   onChange,
   error,
   disabled,
+  controlRef,
 }: {
   value: ReviewType | null;
   onChange: (type: ReviewType) => void;
   error: string | undefined;
   disabled: boolean;
+  /** The picker button, which gets the accessibility focus when Confirm needs a type. */
+  controlRef: Ref<View>;
 }) {
   const { t } = useTranslation();
   const tokens = useTokens();
@@ -182,6 +192,7 @@ export function TypeSelect({
     <View className="gap-1.5">
       <FieldLabel>{t('mobile:aiDraft.review.type')}</FieldLabel>
       <Pressable
+        ref={controlRef}
         testID="review-type-select"
         accessibilityRole="button"
         accessibilityLabel={`${t('mobile:aiDraft.review.type')}: ${shown}`}
@@ -218,26 +229,33 @@ export function TypeSelect({
   );
 }
 
+/** From this text size four labels no longer fit beside each other: the chips go two by two. */
+const LARGE_FONT_SCALE = 1.3;
+
 export function SeverityChips({
   value,
   onChange,
   error,
   disabled,
+  controlRef,
 }: {
   value: SeverityLevel | null;
   onChange: (level: SeverityLevel) => void;
   error: string | undefined;
   disabled: boolean;
+  /** The selected chip, or the first one: it gets the accessibility focus. */
+  controlRef: Ref<View>;
 }) {
   const { t } = useTranslation();
   const tokens = useTokens();
+  const chipWidth = useWindowDimensions().fontScale >= LARGE_FONT_SCALE ? 'w-[48%]' : 'flex-1';
   return (
     <View className="gap-1.5">
       <FieldLabel>{t('mobile:aiDraft.review.severity')}</FieldLabel>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={t('mobile:aiDraft.review.severity')}
-        className="flex-row gap-2"
+        className="flex-row flex-wrap gap-2"
       >
         {SEVERITY_LEVELS.map((level) => {
           const selected = level === value;
@@ -251,12 +269,14 @@ export function SeverityChips({
           return (
             <Pressable
               key={level}
+              {...(level === (value ?? SEVERITY_LEVELS[0]) ? { ref: controlRef } : {})}
+              testID={`review-severity-${level}`}
               accessibilityRole="radio"
               accessibilityLabel={t(`mobile:reports.severity.${level}`)}
               accessibilityState={{ selected, checked: selected, disabled }}
               disabled={disabled}
               onPress={() => onChange(level)}
-              className={`min-h-12 flex-1 flex-row items-center justify-center gap-1 rounded-input-m border px-1 ${
+              className={`min-h-12 ${chipWidth} flex-row items-center justify-center gap-1 rounded-input-m border px-1 ${
                 selected ? filled : 'border-input bg-card'
               }`}
             >
@@ -344,24 +364,36 @@ export function DeviceLocationLine({
 export function HideIdentityField({
   value,
   onChange,
+  error,
+  controlRef,
 }: {
   value: boolean;
   onChange: (value: boolean) => void;
+  error: string | undefined;
+  /** The error line: the switch itself comes from the shared row, which has no ref. */
+  controlRef: Ref<View>;
 }) {
   const { t } = useTranslation();
   const tokens = useTokens();
   return (
-    <View className="flex-row items-center gap-3 rounded-lg border border-border bg-card p-4">
-      <EyeOff size={22} color={tokens['text-secondary']} strokeWidth={2} />
-      <View className="flex-1">
-        <SwitchRow
-          label={t('mobile:aiDraft.review.anonymous')}
-          description={t('mobile:aiDraft.review.anonymousBody')}
-          value={value}
-          onValueChange={onChange}
-          testID="review-anonymous-switch"
-        />
+    <View className="gap-1.5">
+      <View className="flex-row items-center gap-3 rounded-lg border border-border bg-card p-4">
+        <EyeOff size={22} color={tokens['text-secondary']} strokeWidth={2} />
+        <View className="flex-1">
+          <SwitchRow
+            label={t('mobile:aiDraft.review.anonymous')}
+            description={t('mobile:aiDraft.review.anonymousBody')}
+            value={value}
+            onValueChange={onChange}
+            testID="review-anonymous-switch"
+          />
+        </View>
       </View>
+      {error ? (
+        <View ref={controlRef} accessible testID="review-anonymous-error">
+          <FieldError message={error} />
+        </View>
+      ) : null}
     </View>
   );
 }

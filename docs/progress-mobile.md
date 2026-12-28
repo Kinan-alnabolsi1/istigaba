@@ -3158,3 +3158,30 @@ Base `efbc394`. Track A's review of the push found two Citizen issues; S10 P2-10
 **Gates:** Jest citizen with Prism 1023 passed / 32 skipped (real API); mobile-auth 93 / 16 skipped, with Prism 97 / 12 skipped; api-client 44; i18n 8; typecheck (mobile-citizen, mobile-auth, ui), ESLint, Prettier and traceability pass.
 
 **Remaining:** joint sign-off on a physical phone with Web Ops.
+
+## 2026-12-29 — Huawei follow-up: AI review guidance, attachments on older Android, chat denial, recording counter (FR-007, FR-014, FR-015, FR-016, FR-017, FR-025, FR-031, FR-033, NFR-007, NFR-018, NFR-022) — Jest, Prism and emulator green; Android 9 and the physical phone pending; not committed
+
+Base `2f2e7b8`. Plan, causes and corrections H1–H8: `docs/plans/huawei-followup-mobile.md`. Track B files only; new `mobile.*` keys only; no contract, dependency, permission or backend change.
+
+**Changed:**
+- `mobile-citizen` AI review: a refused Confirm leads to the first field that needs attention and names the fields above the button; a missing or changed type asks for a look at severity and description without blocking; voice drafts show the original transcript next to the editable text.
+- Both apps: photo and video picking uses the phone's files app on Android below API 30, where the system picker needs a Google Play download. A failed or unreadable choice gets a message (citizen).
+- `mobile-citizen` chat: a refused-subscription signal no longer re-reads a thread whose last read was denied. The six list calls were reproduced, then fixed; the bound in the test is unchanged.
+- `mobile-citizen` recorder: the counter keeps the last time while stopping and after the native limit.
+- `mobile-field`: the require cycle missions ↔ notifications is gone (`textDirection`, `useDayTime` in `src/lib`).
+
+**Tests:** red first for each correction. One published Prism assertion changed on purpose (`ai-flow.prism`, scenario 5): when the server names a field, its own message and its name above Confirm replace the general text.
+
+**Gates:** Jest with Prism: citizen 1075 passed / 32 skipped, field 349 / 4 skipped, mobile-auth 97 / 12 skipped (all skipped tests need the real API); i18n 8; typecheck (citizen, field, mobile-auth, ui, i18n), ESLint, Prettier, traceability and both Android bundles pass.
+
+**Real local API (development database):** `real-api.ai-drafts` and `real-api.reports` 12 of 12. Not run: `real-api.sos`, `real-api.area-alerts`, `real-api.ui` (nothing changed there).
+
+**Emulator (Pixel_8, API 37, real API, local AI model on CPU):**
+- Review: Confirm without a type, keyboard closed and open; Arabic dark, English light, 360×640 dp with 1.5× text; type and severity chosen, anonymous report stored.
+- Voice draft from a synthetic clip (no person recorded): the original stayed as heard while the description was edited; Ops received only the edited description; no audio file remained.
+- Manual report: picker cancelled, then photo and video sent anonymously. The Dispatcher account downloaded both over REST; the reporter was "Anonymous Reporter".
+- The files-app path was forced for one run, because this image is not Android 9: a photo came back with its size. The code was restored afterwards.
+- Field: mission detail with the action bar free of the development warning. No mission action was taken.
+- Left in the local development database: a few fictional test citizens, drafts and reports.
+
+**Remaining (joint, physical phone with Track A):** photo and video on Android 9 up to Web Ops; new anonymous voice review with a real recording; GPS in a manual report; interrupted chat and foreground recovery; missed Field assignment and attachment; SOS cancellation and denied GPS; S10 alerts inside, outside and with consent off. Deletion of the private recording needs a device build, not Expo Go.

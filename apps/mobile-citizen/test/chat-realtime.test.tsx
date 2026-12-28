@@ -322,6 +322,60 @@ describe('FR-025 NFR-007 S9-G6 access denied to an older page or a send', () => 
   });
 });
 
+describe('FR-025 NFR-007 S9-G6 a denial that is not on the screen yet', () => {
+  // Under load, refused subscriptions can arrive between the answer 403/404 and the render that leaves
+  // the channel. Inside one `act` nothing is rendered, which holds that moment open for certain.
+  it.each([
+    [403, 'forbidden'],
+    [404, 'not_found'],
+  ])(
+    'FR-025 %i: more refused subscriptions before the render start no more reads',
+    async (status, code) => {
+      const first = deferred<ChatPage>();
+      spies.list.mockReset().mockImplementationOnce(() => first.promise);
+      spies.list.mockRejectedValue(apiError(status, code));
+      startAt('/chat/[reportId]', { reportId: CHAT_REPORT_ID });
+      await renderApp(<App />);
+      await waitFor(() => expect(activeJoins()).toEqual([CHAT_REPORT_ID]));
+      const join = chat();
+
+      await act(async () => {
+        join.onDenied?.();
+        first.reject(apiError(status, code));
+        for (let round = 0; round < 5; round += 1) {
+          // Lets the refused read settle; React still has not rendered it.
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          join.onDenied?.();
+        }
+      });
+
+      expect(spies.list.mock.calls.length).toBeLessThanOrEqual(2);
+      expect(joins).toHaveLength(1);
+      expect(activeJoins()).toEqual([]);
+      expect(screen.queryByTestId('chat-input')).toBeNull();
+    },
+  );
+
+  it('FR-025 a thread lost while it is shown is read once, however many signals follow', async () => {
+    await openChat();
+    const before = spies.list.mock.calls.length;
+    spies.list.mockRejectedValue(apiError(403, 'forbidden'));
+    const join = chat();
+
+    await act(async () => {
+      for (let round = 0; round < 6; round += 1) {
+        join.onHint();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    });
+
+    expect(spies.list.mock.calls.length).toBe(before + 1);
+    expect(screen.queryByTestId('chat-message-104')).toBeNull();
+    expect(screen.queryByTestId('chat-input')).toBeNull();
+    expect(activeJoins()).toEqual([]);
+  });
+});
+
 describe('FR-025 NFR-011 S9-G5 a waiting retry belongs to the open chat', () => {
   const limited = () => Object.assign(apiError(429, 'rate_limited'), { retryAfterSeconds: 1 });
   const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));

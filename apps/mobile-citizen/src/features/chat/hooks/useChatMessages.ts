@@ -204,6 +204,11 @@ export function useChatMessages(reportId: string | undefined) {
    *
    * After a 429 the next read waits for `Retry-After` (NFR-011, S9-G5). The signals behind it get that
    * one delayed read and no other: if it is refused too, the catch-up ends until the next signal.
+   *
+   * A signal for a thread whose last read was denied reads nothing (S9-G6). Refused subscriptions can
+   * arrive before React has rendered the denial and left the channel; reading again would clear the
+   * denial from the query, so the channel would be kept and every further signal would read once more.
+   * Access is looked at again by `refresh` or by opening the chat.
    */
   const signalled = useRef(false);
   const running = useRef<{ stopWaiting?: () => void } | null>(null);
@@ -220,6 +225,8 @@ export function useChatMessages(reportId: string | undefined) {
 
   const catchUp = useCallback(async () => {
     if (!reportId) return;
+    const lastError = threadQuery(client, reportId)?.state.error;
+    if (lastError && isDenied(lastError)) return;
     signalled.current = true;
     if (running.current) return;
     const run: { stopWaiting?: () => void } = {};

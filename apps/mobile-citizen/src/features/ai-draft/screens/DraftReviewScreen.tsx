@@ -13,6 +13,9 @@
 // - A confirmed or cancelled draft is read-only (409 on PATCH/confirm/cancel reloads it).
 // - PC-1 (P1): next to Confirm, before sending, a note says the confirmed description is shared with
 //   the operations room and the assigned field unit (Contract Notes §S8). The text is never rewritten.
+// - Huawei follow-up: a refused Confirm (local check or server 422) leads to the first field that needs
+//   attention and names the fields above the button (H1); a type that was missing or changed asks for
+//   a look at the severity, without blocking (H2); a voice draft shows its original text (H3).
 // Loading, error, saving, read-only states, the type sheet and the dialog have no design (needs review).
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toApiError } from '@istigaba/api-client';
@@ -30,6 +33,7 @@ import { useMessageText, useTranslate } from '../../../lib/messages';
 import { myReportsKeys } from '../../my-reports';
 import { aiDraftsApi, type AiDraft } from '../api/aiDrafts.api';
 import { PrivacyNote } from '../components/PrivacyNote';
+import { ReviewCheck, VoiceOriginal } from '../components/ReviewGuidance';
 import {
   DeviceLocationLine,
   DiscardButton,
@@ -40,6 +44,7 @@ import {
 } from '../components/ReviewFields';
 import { aiDraftKeys, useAiDraft } from '../hooks/useAiDraft';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
+import { useRevealField } from '../hooks/useRevealField';
 import {
   changedFields,
   createReviewSchema,
@@ -47,12 +52,22 @@ import {
   isDraftId,
   isEditable,
   SERVER_FIELD,
+  type ReviewFormField,
   type ReviewFormInput,
   type ReviewFormValues,
 } from '../schemas/review.schema';
 
 /** Server codes that belong under the type field (confirm 422, update 422 for the SOS type). */
 const TYPE_CODES = new Set(['report_type_required', 'sos_type_not_allowed']);
+
+/** The fields as they stand on the screen, with the label that names each one above Confirm. */
+const FIELD_LABELS: readonly (readonly [ReviewFormField, string])[] = [
+  ['type', 'mobile:aiDraft.review.type'],
+  ['severity', 'mobile:aiDraft.review.severity'],
+  ['location_text', 'mobile:aiDraft.review.locationText'],
+  ['description', 'mobile:aiDraft.review.description'],
+  ['is_anonymous', 'mobile:aiDraft.review.anonymous'],
+];
 
 type Phase = 'idle' | 'confirming' | 'cancelling';
 
@@ -116,18 +131,44 @@ function ReviewForm({ draft }: { draft: AiDraft }) {
   }, [draft]);
 
   const schema = useMemo(() => createReviewSchema(translate), [translate, i18n.language]);
-  const { control, handleSubmit, setError, clearErrors } = useForm<
+  const { control, handleSubmit, setError, clearErrors, formState, watch } = useForm<
     ReviewFormInput,
     unknown,
     ReviewFormValues
-  >({ resolver: zodResolver(schema), defaultValues: draftToForm(draft) });
+  >({ resolver: zodResolver(schema), defaultValues: draftToForm(draft), shouldFocusError: false });
+
+  // H1: `submitCount` moves once per press of Confirm, after the check and the requests, together with
+  // the errors they left. So one place covers the local check and the server's 422, also when the same
+  // error comes back.
+  const { errors, submitCount } = formState;
+  const invalid = FIELD_LABELS.filter(([name]) => errors[name] !== undefined);
+  const firstInvalid = invalid[0]?.[0];
+  const { scrollRef, contentRef, onScrollLayout, reveal, fieldRef, inputRef, controlRef } =
+    useRevealField();
+  const answered = useRef(0);
+  useEffect(() => {
+    if (submitCount === answered.current) return;
+    answered.current = submitCount;
+    if (firstInvalid) reveal(firstInvalid);
+  }, [submitCount, firstInvalid, reveal]);
+
+  // H2: against the draft as it was opened; a saved edit replaces `draft` but not what was proposed.
+  const [opened] = useState(draft);
+  const type = watch('type');
+  const severity = watch('severity');
+  const typeNeedsCheck = !opened.extracted_type || type?.id !== opened.extracted_type.id;
+  // An `edited` draft may hold the citizen's own severity: only an untouched one is "suggested".
+  const severityIsSuggested =
+    opened.status === 'pending_review' && severity === (opened.extracted_severity ?? null);
+  const original = opened.input_mode === 'voice' ? (opened.input_text?.trim() ?? '') : '';
 
   /** Field messages where the server names a field; 409/404 reload the draft (it changed or is gone). */
   const showError = useCallback(
     (error: unknown) => {
       const { status, code } = toApiError(error);
       const result = toFormErrors(error, 'other');
-      for (const [serverKey, message] of Object.entries(result.fields)) {
+      const named = Object.entries(result.fields);
+      for (const [serverKey, message] of named) {
         const field = SERVER_FIELD[serverKey];
         if (field) setError(field, { message: text(message) });
       }
@@ -136,7 +177,10 @@ function ReviewForm({ draft }: { draft: AiDraft }) {
         setFormError(null);
         return;
       }
-      setFormError(result.form);
+      // Fields with an error are named above the button, so the general text would only repeat it. It
+      // stays when the server also names something this form does not show.
+      const allShown = named.length > 0 && named.every(([serverKey]) => SERVER_FIELD[serverKey]);
+      setFormError(allShown ? null : result.form);
       if (status === 409 || status === 404) void queryClient.invalidateQueries({ queryKey: key });
     },
     [key, queryClient, setError, text],
@@ -246,100 +290,152 @@ function ReviewForm({ draft }: { draft: AiDraft }) {
           if (!busy.current) requestDiscard();
         }}
       />
-      <Screen header>
-        <DraftInfoBanner mode={draft.input_mode} />
-        <View className="gap-4">
-          <Controller
-            control={control}
-            name="type"
-            render={({ field, fieldState }) => (
-              <TypeSelect
-                value={field.value}
-                onChange={field.onChange}
-                error={fieldState.error?.message}
-                disabled={working}
+      <Screen header scroll={{ ref: scrollRef, onLayout: onScrollLayout, testID: 'review-scroll' }}>
+        <View ref={contentRef} collapsable={false} className="grow gap-6">
+          <DraftInfoBanner mode={draft.input_mode} />
+          <View className="gap-4">
+            <View ref={fieldRef('type')} collapsable={false} testID="review-field-type">
+              <Controller
+                control={control}
+                name="type"
+                render={({ field, fieldState }) => (
+                  <TypeSelect
+                    controlRef={controlRef('type')}
+                    value={field.value}
+                    onChange={field.onChange}
+                    error={fieldState.error?.message}
+                    disabled={working}
+                  />
+                )}
               />
-            )}
-          />
-          <Controller
-            control={control}
-            name="severity"
-            render={({ field, fieldState }) => (
-              <SeverityChips
-                value={field.value}
-                onChange={field.onChange}
-                error={fieldState.error?.message}
-                disabled={working}
+            </View>
+            <View ref={fieldRef('severity')} collapsable={false} testID="review-field-severity">
+              <Controller
+                control={control}
+                name="severity"
+                render={({ field, fieldState }) => (
+                  <SeverityChips
+                    controlRef={controlRef('severity')}
+                    value={field.value}
+                    onChange={field.onChange}
+                    error={fieldState.error?.message}
+                    disabled={working}
+                  />
+                )}
               />
-            )}
-          />
-          <Controller
-            control={control}
-            name="location_text"
-            render={({ field, fieldState }) => (
-              <TextField
-                label={t('mobile:aiDraft.review.locationText')}
-                placeholder={t('mobile:aiDraft.review.notDetermined')}
-                value={field.value}
-                onChangeText={field.onChange}
-                onBlur={field.onBlur}
-                error={fieldState.error?.message}
-                editable={!working}
+            </View>
+            <View
+              ref={fieldRef('location_text')}
+              collapsable={false}
+              testID="review-field-location_text"
+            >
+              <Controller
+                control={control}
+                name="location_text"
+                render={({ field, fieldState }) => (
+                  <TextField
+                    ref={inputRef('location_text')}
+                    label={t('mobile:aiDraft.review.locationText')}
+                    placeholder={t('mobile:aiDraft.review.notDetermined')}
+                    value={field.value}
+                    onChangeText={field.onChange}
+                    onBlur={field.onBlur}
+                    error={fieldState.error?.message}
+                    editable={!working}
+                  />
+                )}
               />
-            )}
-          />
-          <Controller
-            control={control}
-            name="description"
-            render={({ field, fieldState }) => (
-              <TextField
-                label={t('mobile:aiDraft.review.description')}
-                placeholder={t('mobile:aiDraft.review.notDetermined')}
-                value={field.value}
-                onChangeText={field.onChange}
-                onBlur={field.onBlur}
-                error={fieldState.error?.message}
-                multiline
-                numberOfLines={4}
-                textAlignVertical="top"
-                editable={!working}
+            </View>
+            {original ? <VoiceOriginal text={original} /> : null}
+            <View
+              ref={fieldRef('description')}
+              collapsable={false}
+              testID="review-field-description"
+            >
+              <Controller
+                control={control}
+                name="description"
+                render={({ field, fieldState }) => (
+                  <TextField
+                    ref={inputRef('description')}
+                    label={t('mobile:aiDraft.review.description')}
+                    placeholder={t('mobile:aiDraft.review.notDetermined')}
+                    value={field.value}
+                    onChangeText={field.onChange}
+                    onBlur={field.onBlur}
+                    error={fieldState.error?.message}
+                    multiline
+                    numberOfLines={4}
+                    textAlignVertical="top"
+                    editable={!working}
+                  />
+                )}
               />
-            )}
-          />
-          <DeviceLocationLine
-            location={location.state}
-            onAttach={() => void location.attach()}
-            disabled={working}
-          />
-          <Controller
-            control={control}
-            name="is_anonymous"
-            render={({ field }) => (
-              <HideIdentityField value={field.value} onChange={field.onChange} />
-            )}
-          />
-        </View>
-        <View className="flex-1" />
-        {formError ? <FormMessage tone="danger" message={text(formError)} /> : null}
-        <View className="gap-2">
-          {/* PC-1 (P1): visible next to Confirm before anything is sent. */}
-          <PrivacyNote
-            text={t('mobile:aiDraft.review.sharedNotice')}
-            testID="ai-review-shared-notice"
-          />
-          <Button
-            icon={Check}
-            label={t('mobile:aiDraft.review.confirm')}
-            onPress={() => void onConfirm()}
-            loading={phase === 'confirming'}
-            disabled={phase === 'cancelling'}
-          />
-          <DiscardButton
-            label={t('mobile:aiDraft.review.discard')}
-            onPress={requestDiscard}
-            busy={phase === 'cancelling'}
-            disabled={phase === 'confirming'}
-          />
+            </View>
+            <DeviceLocationLine
+              location={location.state}
+              onAttach={() => void location.attach()}
+              disabled={working}
+            />
+            <View
+              ref={fieldRef('is_anonymous')}
+              collapsable={false}
+              testID="review-field-is_anonymous"
+            >
+              <Controller
+                control={control}
+                name="is_anonymous"
+                render={({ field, fieldState }) => (
+                  <HideIdentityField
+                    value={field.value}
+                    onChange={field.onChange}
+                    error={fieldState.error?.message}
+                    controlRef={controlRef('is_anonymous')}
+                  />
+                )}
+              />
+            </View>
+          </View>
+          <View className="flex-1" />
+          {typeNeedsCheck ? (
+            <ReviewCheck
+              typeMissing={type === null}
+              severity={severity}
+              suggested={severityIsSuggested}
+              onSeverity={() => reveal('severity')}
+              onDescription={() => reveal('description')}
+              disabled={working}
+            />
+          ) : null}
+          {invalid.length > 0 ? (
+            <FormMessage
+              tone="danger"
+              message={t('mobile:aiDraft.review.needsFix', {
+                fields: invalid.map(([, label]) => t(label)).join(' · '),
+              })}
+            />
+          ) : null}
+          {formError ? <FormMessage tone="danger" message={text(formError)} /> : null}
+          <View className="gap-2">
+            {/* PC-1 (P1): visible next to Confirm before anything is sent. */}
+            <PrivacyNote
+              text={t('mobile:aiDraft.review.sharedNotice')}
+              testID="ai-review-shared-notice"
+            />
+            <Button
+              icon={Check}
+              label={t('mobile:aiDraft.review.confirm')}
+              onPress={() => void onConfirm()}
+              loading={phase === 'confirming'}
+              disabled={phase === 'cancelling'}
+            />
+            <DiscardButton
+              label={t('mobile:aiDraft.review.discard')}
+              onPress={requestDiscard}
+              busy={phase === 'cancelling'}
+              disabled={phase === 'confirming'}
+            />
+          </View>
         </View>
       </Screen>
     </View>

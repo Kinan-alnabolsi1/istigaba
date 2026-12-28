@@ -18,7 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useMessageText, useTranslate } from '../../../lib/messages';
 import { pickImage } from '../../../services/image-picker';
-import { textDirection } from '../../notifications';
+import { textDirection } from '../../../lib/textDirection';
 import type { MissionDetail } from '../api/missions.api';
 import { checkActionImage } from '../actionAttachment';
 import { presentText, reportReference } from '../format';

@@ -9,7 +9,7 @@ import { FormMessage, MapPin, Text, useLang, useTokens } from '@istigaba/ui';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { formatDay, formatTime, isSameDay } from '../../../lib/dates';
-import { textDirection } from '../../notifications';
+import { textDirection } from '../../../lib/textDirection';
 import type { MissionSummary } from '../api/missions.api';
 import { isTerminal, presentText, reportReference } from '../format';
 import { MissionStatusBadge } from './MissionStatusBadge';

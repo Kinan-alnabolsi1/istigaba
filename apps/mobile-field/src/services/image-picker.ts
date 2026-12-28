@@ -3,8 +3,10 @@
 // `cameraPermission: false` in app.json), EXIF is never returned to JS (D-23; the server still strips
 // it), no editing or compression. The system photo picker needs no runtime permission on Android 13+
 // and iOS 14+; when the picker cannot open (e.g. photo access refused) the caller gets `failed`.
+// Android 8–10 open the phone's files app instead (`needsFilesApp`), which needs no permission either.
 // A picked photo is only a local file: it is uploaded with the report, never before.
 import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 
 export interface PickedImage {
   uri: string;
@@ -17,6 +19,15 @@ export interface PickedImage {
 
 export type PickImageResult =
   { status: 'picked'; image: PickedImage } | { status: 'canceled' } | { status: 'failed' };
+
+/**
+ * Android 8–10 never have the system photo picker (it needs API 30 or later). There expo-image-picker
+ * falls back to a Google Play services module that some phones cannot download (Huawei INE-LX1, API
+ * 28). `legacy` opens the phone's own files app instead. Same rule as the citizen app.
+ */
+const FIRST_API_WITH_PHOTO_PICKER = 30;
+const needsFilesApp = () =>
+  Platform.OS === 'android' && Number(Platform.Version) < FIRST_API_WITH_PHOTO_PICKER;
 
 const EXTENSION_MIME: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -35,7 +46,7 @@ export function mimeFromName(name: string): string | null {
 }
 
 export async function pickImage(): Promise<PickImageResult> {
-  let result: ImagePicker.ImagePickerResult;
+  let result: ImagePicker.ImagePickerResult | undefined;
   try {
     result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
@@ -46,12 +57,15 @@ export async function pickImage(): Promise<PickImageResult> {
       preferredAssetRepresentationMode:
         ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
       quality: 1,
+      ...(needsFilesApp() ? { legacy: true } : {}),
     });
   } catch {
     return { status: 'failed' };
   }
-  const asset = result.canceled ? undefined : result.assets[0];
-  if (!asset) return { status: 'canceled' };
+  if (result?.canceled) return { status: 'canceled' };
+  const asset = result?.assets?.[0];
+  // Not cancelled, but nothing usable came back.
+  if (!asset?.uri) return { status: 'failed' };
   const name = asset.fileName ?? asset.uri.split('/').pop() ?? 'photo';
   return {
     status: 'picked',

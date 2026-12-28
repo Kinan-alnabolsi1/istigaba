@@ -12,6 +12,7 @@ import { resources } from '@istigaba/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import type * as ReactModule from 'react';
 import FieldActionRoute from '../app/missions/[assignmentId]/action';
@@ -702,6 +703,37 @@ describe('FR-033 photo attachment (design 06, owner Q11)', () => {
     await fireEvent.press(submit());
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
     expect(partsOf()).toEqual([{ fieldName: 'action_taken', string: ACTION_TEXT }]);
+  });
+
+  it.each([
+    ['android', 28, true],
+    ['android', 29, true],
+    ['android', 30, false],
+    ['android', 37, false],
+    ['ios', '15.1', false],
+  ] as const)(
+    'FR-033 H4 %s %s: files app instead of the photo picker = %s',
+    async (os, version, legacy) => {
+      await openForm();
+      jest.replaceProperty(Platform, 'OS', os);
+      jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version as never);
+      await pick();
+      expect(launch.mock.calls[0]?.[0]?.legacy ?? false).toBe(legacy);
+      expect(await screen.findByTestId('field-action-attachment')).toBeTruthy();
+    },
+  );
+
+  it.each([
+    ['no list', { canceled: false, assets: null }],
+    ['a file without a location', picked({ uri: undefined })],
+    ['nothing at all', undefined],
+  ])('FR-033 H5 an answer with %s says so and attaches nothing', async (_name, answer) => {
+    await openForm();
+    launch.mockResolvedValueOnce(answer);
+    await fireEvent.press(addPhoto());
+    expect(await screen.findByText(a.pickFailed)).toBeTruthy();
+    expect(screen.queryByTestId('field-action-attachment')).toBeNull();
+    expect(launch).toHaveBeenCalledTimes(1);
   });
 
   it('FR-033 an empty picker answer (no asset) attaches nothing', async () => {

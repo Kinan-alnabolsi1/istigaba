@@ -478,3 +478,90 @@ describe('FR-018 H2 checked deletions inside the recorder (S8 P3)', () => {
     expect(getUndeletedRecordings()).toEqual([URI]);
   });
 });
+
+// Huawei follow-up H7: the counter restarted during a recording. What the native recorder does here is
+// taken from expo-audio 57 (its duration falls to 0 as soon as it has stopped).
+describe('FR-007 FR-014 H7 the counter never runs backwards during a recording', () => {
+  const polled = (durationMillis: number) =>
+    jest
+      .mocked(Audio.useAudioRecorderState)
+      .mockReturnValue({ isRecording: true, durationMillis, canRecord: true } as never);
+  const finished = { id: 'recorder-1', isFinished: true, hasError: false, error: null, url: URI };
+
+  afterEach(() => polled(0));
+
+  it('FR-014 it stays while the note is being stopped and its file is read', async () => {
+    player.isLoaded = false;
+    const { result, rerender, onRecorded } = await setup(59_000);
+    await act(() => result.current.start());
+    polled(17_800);
+    await rerender(undefined);
+    expect(result.current.elapsedMs).toBe(17_800);
+
+    let stopping: Promise<void> = Promise.resolve();
+    await act(async () => {
+      stopping = result.current.stop();
+    });
+    polled(0);
+    await rerender(undefined);
+
+    expect(result.current.phase).toBe('stopping');
+    expect(result.current.elapsedMs).toBe(18_000);
+    await act(async () => {
+      audioMock.__playbackListener.current?.({ isLoaded: true, duration: 18 });
+      await stopping;
+    });
+    expect(onRecorded).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-014 the native cap resets the recorder before its event arrives: the last seconds stay', async () => {
+    const { result, rerender, onRecorded } = await setup(59_000);
+    await act(() => result.current.start());
+    polled(58_900);
+    await rerender(undefined);
+    polled(0);
+    await rerender(undefined);
+    expect(result.current.phase).toBe('recording');
+    expect(result.current.elapsedMs).toBe(58_900);
+
+    await act(async () => audioMock.__statusListener.current?.(finished));
+    expect(onRecorded).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-014 a new recording starts from zero again', async () => {
+    const { result, rerender } = await setup(59_000);
+    await act(() => result.current.start());
+    polled(20_000);
+    await rerender(undefined);
+    await act(() => result.current.stop());
+    polled(0);
+    await act(() => result.current.start());
+    expect(result.current.phase).toBe('recording');
+    expect(result.current.elapsedMs).toBe(0);
+  });
+
+  it('FR-007 a double tap on start prepares and records once', async () => {
+    const { result } = await setup(59_000);
+    await act(async () => {
+      await Promise.all([result.current.start(), result.current.start()]);
+    });
+    expect(recorder.prepareToRecordAsync).toHaveBeenCalledTimes(1);
+    expect(recorder.record).toHaveBeenCalledTimes(1);
+  });
+
+  it('FR-007 stop, the cap and leaving the app at the same moment hand over one note', async () => {
+    const { result, onRecorded, onFailed } = await setup(59_000);
+    await act(() => result.current.start());
+    await act(async () => {
+      const stopping = result.current.stop();
+      void result.current.stop();
+      audioMock.__statusListener.current?.(finished);
+      appStateListeners.forEach((listener) => listener('background'));
+      await stopping;
+    });
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(onRecorded).toHaveBeenCalledTimes(1);
+    expect(onRecorded).toHaveBeenCalledWith(expect.anything(), 'user');
+    expect(onFailed).not.toHaveBeenCalled();
+  });
+});

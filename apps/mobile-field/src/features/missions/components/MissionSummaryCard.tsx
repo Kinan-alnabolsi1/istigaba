@@ -3,7 +3,7 @@
 // and cancelled missions (design 07): the location line replaces description and reporter.
 import { MapPin, Text, useTokens } from '@istigaba/ui';
 import { View } from 'react-native';
-import { textDirection } from '../../notifications';
+import { textDirection } from '../../../lib/textDirection';
 import type { MissionDetail } from '../api/missions.api';
 import { isTerminal, presentText, reportReference } from '../format';
 import { ReporterRow } from './ReporterRow';

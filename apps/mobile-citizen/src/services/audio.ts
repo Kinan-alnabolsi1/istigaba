@@ -216,6 +216,8 @@ export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderO
   const phaseRef = useRef<RecorderPhase>('idle');
   const uriRef = useRef<string | null>(null);
   const startedAt = useRef(0);
+  /** The longest time measured in this recording: what the counter shows until it is handed over. */
+  const longestMs = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
 
@@ -273,6 +275,7 @@ export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderO
       clearTimer();
       setPhase('stopping');
       const measuredMs = measure();
+      longestMs.current = Math.max(longestMs.current, measuredMs);
       await stopNative();
       const uri = recorder.uri ?? uriRef.current;
       if (uri) uriRef.current = uri;
@@ -311,6 +314,7 @@ export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderO
 
   const start = useCallback(async () => {
     if (phaseRef.current !== 'idle') return;
+    longestMs.current = 0;
     setPhase('starting');
     // A file from an earlier session of this recorder was handed over: never delete that one.
     const previousUri = recorder.uri;
@@ -397,10 +401,16 @@ export function useVoiceRecorder({ maxMs, onRecorded, onFailed }: VoiceRecorderO
     };
   }, [recorder]);
 
+  // The native recorder reports 0 as soon as it has stopped, which can be before its event arrives and
+  // while the finished file is still read. The counter keeps the last time instead of starting over.
+  if (phase === 'recording') {
+    longestMs.current = Math.max(longestMs.current, state.durationMillis);
+  }
+
   return {
     phase,
-    /** Elapsed time while recording (polled from the native recorder). */
-    elapsedMs: phase === 'recording' ? state.durationMillis : 0,
+    /** Elapsed time while recording (polled from the native recorder) and while stopping. */
+    elapsedMs: phase === 'recording' || phase === 'stopping' ? longestMs.current : 0,
     start,
     stop,
     cancel,

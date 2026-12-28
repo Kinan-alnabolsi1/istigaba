@@ -15,8 +15,10 @@ import { pickMedia, type MediaKind } from '../../../services/media';
 import {
   ATTACHMENT_LIMITS,
   checkAttachment,
+  pickFailedMessage,
   tooManyMessage,
   type LocalAttachment,
+  unreadableMessage,
 } from '../attachment-limits';
 
 const deleteVoiceNotes = (items: readonly LocalAttachment[]) => {
@@ -29,6 +31,8 @@ export function useAttachments() {
   const counter = useRef(0);
   const voiceCounter = useRef(0);
   const itemsRef = useRef<LocalAttachment[]>([]);
+  /** Blocks opening a second picker before the first one has answered. */
+  const picking = useRef(false);
 
   const update = useCallback((next: LocalAttachment[]) => {
     itemsRef.current = next;
@@ -40,16 +44,25 @@ export function useAttachments() {
 
   const add = useCallback(
     async (kind: MediaKind) => {
+      if (picking.current) return;
       setError(null);
       const room = ATTACHMENT_LIMITS.maxCount - itemsRef.current.length;
       if (room <= 0) {
         setError(tooManyMessage());
         return;
       }
-      const picked = await pickMedia(kind, room);
+      picking.current = true;
+      const picked = await pickMedia(kind, room).finally(() => {
+        picking.current = false;
+      });
+      if (picked.status === 'canceled') return;
+      if (picked.status === 'failed') {
+        setError(pickFailedMessage());
+        return;
+      }
       const accepted: LocalAttachment[] = [];
-      let refused: Message | null = null;
-      for (const file of picked) {
+      let refused: Message | null = picked.unreadable > 0 ? unreadableMessage() : null;
+      for (const file of picked.files) {
         counter.current += 1;
         const candidate: LocalAttachment = {
           id: `att-${counter.current}`,
