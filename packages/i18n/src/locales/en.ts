@@ -276,6 +276,8 @@ export const en = {
         audioType: 'Voice notes must be M4A, MP3 or WAV.',
         audioSize: 'Each voice note must be {{max}} MB or less.',
         audioDuration: 'Voice notes must be {{max}} seconds or less.',
+        pickFailed: 'The files could not be opened. Nothing was added. Try again.',
+        unreadable: 'This file could not be read and was not added. Choose another file.',
       },
       voice: {
         title: 'Voice note',
@@ -714,6 +716,21 @@ export const en = {
         expired:
           'This draft has expired or is no longer available. Start again with the assistant.',
         backToAssistant: 'Back to the assistant',
+        // Huawei follow-up: guidance around Confirm and the voice original (no design, needs review).
+        needsFix: 'The report was not sent. Check: {{fields}}.',
+        checkTitle: 'Check before sending',
+        checkTypeMissing:
+          'The assistant could not determine the incident type. Choose it, then check the severity and the description.',
+        checkTypeChanged:
+          'You chose the incident type yourself. The severity and the description did not change with it.',
+        checkSeveritySuggested: 'Severity suggested by the assistant: {{severity}}',
+        checkSeverity: 'Severity: {{severity}}',
+        checkSeverityNone: 'Severity: not determined. You can send without it.',
+        goToSeverity: 'Check the severity',
+        goToDescription: 'Check the description',
+        originalTitle: 'Original text of your voice message',
+        originalNote:
+          'Only you can see this original. The description starts as a copy of it, and the suggested location may be spelled differently. Correct each one yourself: editing the location does not change the description.',
       },
       // S8 P5: hand-off to the manual report when the assistant is unavailable (the manual-form
       // banner has no design, needs review).

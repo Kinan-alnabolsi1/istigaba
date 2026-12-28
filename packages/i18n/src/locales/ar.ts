@@ -270,6 +270,8 @@ export const ar = {
         audioType: 'يجب أن يكون التسجيل الصوتي بصيغة M4A أو MP3 أو WAV.',
         audioSize: 'يجب ألا يتجاوز حجم التسجيل الصوتي {{max}} ميغابايت.',
         audioDuration: 'يجب ألا تتجاوز مدة التسجيل الصوتي {{max}} ثانية.',
+        pickFailed: 'تعذّر فتح الملفات. لم يُضف شيء. حاول مرة أخرى.',
+        unreadable: 'تعذّرت قراءة هذا الملف ولم يُضف. اختر ملفاً آخر.',
       },
       voice: {
         title: 'تسجيل صوتي',
@@ -690,6 +692,19 @@ export const ar = {
         // S8-G8: a draft that expired or is gone (404) leads back to the start of the assistant.
         expired: 'انتهت صلاحية هذه المسودة أو لم تعد متاحة. ابدأ من جديد مع المساعد.',
         backToAssistant: 'العودة إلى المساعد',
+        // Huawei follow-up: guidance around Confirm and the voice original (no design, needs review).
+        needsFix: 'لم يُرسل البلاغ. راجع: {{fields}}.',
+        checkTitle: 'تحقق قبل الإرسال',
+        checkTypeMissing: 'لم يتمكن المساعد من تحديد نوع الحادثة. اختره، ثم راجع الخطورة والوصف.',
+        checkTypeChanged: 'اخترت نوع الحادثة بنفسك. لم تتغير الخطورة ولا الوصف معه.',
+        checkSeveritySuggested: 'الخطورة التي اقترحها المساعد: {{severity}}',
+        checkSeverity: 'الخطورة: {{severity}}',
+        checkSeverityNone: 'الخطورة: غير محددة. يمكنك الإرسال من دونها.',
+        goToSeverity: 'مراجعة الخطورة',
+        goToDescription: 'مراجعة الوصف',
+        originalTitle: 'النص الأصلي لرسالتك الصوتية',
+        originalNote:
+          'هذا النص الأصلي يظهر لك وحدك. يبدأ الوصف نسخةً منه، وقد يُكتب الموقع المقترح بشكل مختلف. صحّح كلاً منهما بنفسك: تعديل الموقع لا يغيّر الوصف.',
       },
       // S8 P5: الانتقال إلى البلاغ اليدوي عند تعذّر المساعد (لافتة النموذج اليدوي بلا تصميم، تحتاج مراجعة).
       fallback: {
