@@ -3,6 +3,7 @@
 namespace App\Modules\Assignments\Actions;
 
 use App\Modules\Assignments\DTOs\FieldActionData;
+use App\Modules\Assignments\Events\FieldActionCreated;
 use App\Modules\Assignments\Exceptions\AssignmentNotActive;
 use App\Modules\Assignments\Queries\AssignmentWorkflowQuery;
 use App\Modules\Assignments\Queries\FieldActionQuery;
@@ -46,7 +47,7 @@ final readonly class SubmitFieldActionAction
         $path = null;
 
         try {
-            return DB::transaction(function () use ($userId, $assignmentId, $actionTaken, $prepared, $unitId, &$path): FieldActionData {
+            $action = DB::transaction(function () use ($userId, $assignmentId, $actionTaken, $prepared, $unitId, &$path): FieldActionData {
                 $seen = $this->workflow->find($assignmentId);
                 if ($seen === null || $seen->fieldUnitId !== $unitId) {
                     throw new ModelNotFoundException;
@@ -75,6 +76,15 @@ final readonly class SubmitFieldActionAction
             }
             throw $e;
         }
+
+        // A queue outage must not delete a committed attachment or prompt a duplicate submission.
+        try {
+            event(new FieldActionCreated($action->reportId));
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return $action;
     }
 
     private function prepare(UploadedFile $file): PreparedAttachmentData

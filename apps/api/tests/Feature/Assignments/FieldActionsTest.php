@@ -1,9 +1,12 @@
 <?php
 
+use App\Modules\Assignments\Events\FieldActionCreated;
 use App\Modules\Identity\Models\Role;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -44,6 +47,23 @@ function s7Submit(object $test, string $assignmentId, array $form, ?object $as =
     return $test->post("/api/v1/field/assignments/{$assignmentId}/actions", $form, bearer($as ?? $test->rep) + ['Accept' => 'application/json']);
 }
 
+it('FR-033 broadcasts only the report ID to operations after saving an action', function (string $status) {
+    Event::fake([FieldActionCreated::class]);
+    [$reportId, $a] = s7Mission($this, $status);
+    s7Submit($this, $a, ['action_taken' => 'Private field notes'])->assertCreated()->assertMatchesContract();
+
+    Event::assertDispatchedTimes(FieldActionCreated::class, 1);
+    Event::assertDispatched(FieldActionCreated::class, function ($event) use ($reportId) {
+        expect($event)->toBeInstanceOf(ShouldDispatchAfterCommit::class)
+            ->and($event->broadcastAs())->toBe('field_action.created')
+            ->and($event->broadcastQueue())->toBe('broadcasts')
+            ->and(array_column($event->broadcastOn(), 'name'))->toBe(['private-operations'])
+            ->and($event->broadcastWith()['data'])->toBe(['report_id' => $reportId]);
+
+        return true;
+    });
+})->with(['on_site', 'mission_completed'])->group('FR-033', 'NFR-013');
+
 it('FR-033 D-04 stores a text field action while on site or after completion', function (string $status) {
     [, $a] = s7Mission($this, $status);
 
@@ -57,6 +77,21 @@ it('FR-033 D-04 stores a text field action while on site or after completion', f
         ->and(DB::table('notifications')->count())->toBe(0)
         ->and(DB::table('audit_logs')->count())->toBe(0);
 })->with(['on_site', 'mission_completed'])->group('FR-033', 'D-04');
+
+it('FR-033 preserves a saved action and its attachment when event delivery fails', function () {
+    [, $a] = s7Mission($this);
+    Event::listen(FieldActionCreated::class, static function () {
+        throw new RuntimeException('Field update unavailable');
+    });
+
+    s7Submit($this, $a, [
+        'action_taken' => 'Site secured',
+        'attachment' => UploadedFile::fake()->createWithContent('site.jpg', s7JpegWithExif()),
+    ])->assertCreated()->assertMatchesContract();
+
+    expect(DB::table('field_actions')->count())->toBe(1);
+    Storage::disk('local')->assertExists((string) DB::table('field_actions')->value('attachment_url'));
+})->group('FR-033');
 
 it('FR-033 D-23 D-24 stores one image with EXIF stripped and serves it to the unit and the dispatcher', function () {
     [$reportId, $a] = s7Mission($this);
@@ -94,9 +129,11 @@ it('FR-033 S7-G7 the text is required, at most 4000 characters, and the attachme
 ])->group('FR-033', 'D-24');
 
 it('FR-033 state rules: too early 409 invalid_state_transition, cancelled 409 assignment_not_active, closed report 409 report_closed', function (string $mission, string $report, string $code) {
+    Event::fake([FieldActionCreated::class]);
     [, $a] = s7Mission($this, $mission, $report);
 
     s7Submit($this, $a, ['action_taken' => 'Done'])->assertStatus(409)->assertMatchesContract()->assertJsonPath('code', $code);
+    Event::assertNotDispatched(FieldActionCreated::class);
 })->with([
     ['assigned', 'assigned', 'invalid_state_transition'],
     ['en_route', 'en_route', 'invalid_state_transition'],

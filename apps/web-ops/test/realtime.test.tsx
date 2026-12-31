@@ -153,6 +153,27 @@ describe('NFR-002 NFR-004 FR-011 live subscriptions', () => {
     expect(echoState.disconnected).toBe(1);
   });
 
+  it('FR-033 refreshes just the affected report actions once per event without a status change', () => {
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const view = render(<Probe userId="u-1" />, { wrapper: wrapper(client) });
+    const receive = echoState.listeners.get('operations')!.get('.field_action.created')!;
+    const event = { event: 'field_action.created', event_id: '1', data: { report_id: 'r1' } };
+    act(() => {
+      receive({ ...event, data: {} });
+      receive(event);
+      receive(event);
+    });
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['operations', 'dispatch', 'r1', 'field-actions'],
+      exact: true,
+    });
+    view.unmount();
+    receive({ ...event, event_id: '2' });
+    expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+
   it('NFR-002 subscribes to operations and the own user channel and refreshes queries on events', async () => {
     const client = new QueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
@@ -172,6 +193,7 @@ describe('NFR-002 NFR-004 FR-011 live subscriptions', () => {
       '.assignment.created',
       '.assignment.reassigned',
       '.assignment.status_changed',
+      '.field_action.created',
       '.field_unit.updated',
     ]);
 

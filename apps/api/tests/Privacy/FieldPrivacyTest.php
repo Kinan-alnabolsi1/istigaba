@@ -120,7 +120,7 @@ it('P13 H1 S7-D18 no S7 WebSocket payload carries a reporter or staff identity, 
 
     $events = array_values(array_map(fn (array $entry) => $entry['job']->event, Queue::pushedJobs()[BroadcastEvent::class] ?? []));
     $names = array_unique(array_map(fn ($e) => $e->broadcastAs(), $events));
-    expect($names)->toContain('assignment.created', 'assignment.reassigned', 'assignment.status_changed', 'report.status_changed', 'notification.created');
+    expect($names)->toContain('assignment.created', 'assignment.reassigned', 'assignment.status_changed', 'field_action.created', 'report.status_changed', 'notification.created');
     $allowedChannels = ['private-operations', "private-field-unit.{$this->unitA}", "private-field-unit.{$this->unitB}",
         "private-user.{$this->reporter->id}", "private-user.{$this->repA->id}", "private-user.{$this->repB->id}"];
     foreach ($events as $event) {

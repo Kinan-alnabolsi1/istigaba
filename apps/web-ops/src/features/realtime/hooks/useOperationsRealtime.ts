@@ -3,6 +3,7 @@
 // REST stays the source of truth, so a missed event is repaired by the refetch after reconnecting.
 import {
   type ChatMessageCreatedEvent,
+  type FieldActionCreatedEvent,
   REALTIME_CHANNELS,
   REALTIME_EVENTS,
 } from '@istigaba/api-client';
@@ -10,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
 import { startRealtime, type RealtimeEcho } from '../../../lib/realtime';
 import { useRealtimeStore } from '../../../stores/realtime.store';
+import { fieldActionsKey } from '../../dispatch';
 import { NOTIFICATIONS_KEY } from '../../notifications';
 
 /** Query keys the events refresh (kept in sync with the reports and map features). */
@@ -83,6 +85,24 @@ export function useOperationsRealtime(userId: string | undefined): void {
     const { echo } = realtime;
     publish(echo);
     const touch = () => useRealtimeStore.getState().touch();
+    const seenActions = new Set<string>();
+    let live = true;
+    const refreshFieldActions = (event: FieldActionCreatedEvent) => {
+      const id = event?.data?.report_id;
+      if (
+        !live ||
+        typeof id !== 'string' ||
+        !id ||
+        event.event !== REALTIME_EVENTS.fieldActionCreated ||
+        !event.event_id ||
+        seenActions.has(event.event_id)
+      )
+        return;
+      if (seenActions.size >= 256) seenActions.clear();
+      seenActions.add(event.event_id);
+      touch();
+      void queryClient.invalidateQueries({ queryKey: fieldActionsKey(id), exact: true });
+    };
     const refreshReports = () => {
       touch();
       for (const key of LIVE_REPORT_KEYS) void queryClient.invalidateQueries({ queryKey: key });
@@ -103,6 +123,7 @@ export function useOperationsRealtime(userId: string | undefined): void {
       .listen(`.${REALTIME_EVENTS.assignmentCreated}`, refreshReports)
       .listen(`.${REALTIME_EVENTS.assignmentReassigned}`, refreshReports)
       .listen(`.${REALTIME_EVENTS.assignmentStatusChanged}`, refreshReports)
+      .listen(`.${REALTIME_EVENTS.fieldActionCreated}`, refreshFieldActions)
       .listen(`.${REALTIME_EVENTS.fieldUnitUpdated}`, refreshReports);
     echo
       .private(REALTIME_CHANNELS.user(userId))
@@ -118,6 +139,7 @@ export function useOperationsRealtime(userId: string | undefined): void {
     });
 
     return () => {
+      live = false;
       publish(null);
       offStatus();
       echo.leave(REALTIME_CHANNELS.operations);

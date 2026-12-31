@@ -14,6 +14,8 @@ export type MissionStatus = Schema<'MissionStatus'>;
 
 /** Every dispatch query lives under this key (realtime invalidates it). */
 export const DISPATCH_KEY = ['operations', 'dispatch'] as const;
+export const fieldActionsKey = (reportId: string) =>
+  [...DISPATCH_KEY, reportId, 'field-actions'] as const;
 /** Field unit lists (this feature and the live map share the prefix). */
 export const FIELD_UNITS_KEY = ['field-units'] as const;
 
@@ -40,7 +42,7 @@ export function useReportAssignments(reportId: string, enabled = true) {
 
 export function useReportFieldActions(reportId: string, enabled = true) {
   return useQuery({
-    queryKey: [...DISPATCH_KEY, reportId, 'field-actions'],
+    queryKey: fieldActionsKey(reportId),
     enabled,
     queryFn: async () =>
       (
