@@ -78,13 +78,14 @@ export function usersPage(data: unknown[], total = data.length, page = 1) {
 }
 
 /** Restores a signed-in administrator at `path` and renders the app; returns the HTTP mock. */
-export function renderSignedIn(path: string): MockAdapter {
+export function renderSignedIn(path: string, configure?: (mock: MockAdapter) => void): MockAdapter {
   const mock = resetApp(path);
   sessionStorage.setItem(REFRESH_TOKEN_KEY, 'refresh-0');
   mock.onPost('/auth/refresh').reply(200, pair(1));
   mock.onGet('/me').reply(200, me());
   mock.onGet('/admin/roles').reply(200, { data: ROLES });
   mock.onGet('/field-units').reply(200, { data: UNITS });
+  configure?.(mock);
   render(<App />);
   return mock;
 }

@@ -25,15 +25,25 @@ const PERMISSIONS = [
 ];
 
 describe('FR-004 roles & permissions', () => {
-  beforeEach(() => {
-    mock = renderSignedIn('/roles');
-    mock.onGet('/admin/permissions').reply(200, { data: PERMISSIONS });
+  beforeEach(async () => {
+    mock = renderSignedIn('/roles', (http) => {
+      http.onGet('/admin/permissions').reply(200, { data: PERMISSIONS });
+    });
+    // Session restore and both role queries must finish before the editor is interactive.
+    await screen.findByRole('region', { name: ar.roles.official }, { timeout: 4000 });
   });
 
-  it('FR-004 shows the four roles and the selected role’s permissions from the API only', async () => {
-    expect(
-      await screen.findByRole('button', { name: new RegExp(ar.roleNames.citizen) }),
-    ).toBeInTheDocument();
+  it('FR-004 shows the four roles and the selected role’s permissions from the API only', () => {
+    const roles = within(screen.getByRole('region', { name: ar.roles.official }));
+    expect(roles.getAllByRole('button')).toHaveLength(4);
+    for (const role of ['admin', 'dispatcher', 'field', 'citizen'] as const) {
+      expect(
+        roles.getByRole('button', {
+          name: new RegExp(ar.roleNames[role]),
+          pressed: role === 'admin',
+        }),
+      ).toBeInTheDocument();
+    }
     expect(
       screen.getByRole('heading', {
         name: ar.roles.editorTitle.replace('{{role}}', ar.roleNames.admin),
