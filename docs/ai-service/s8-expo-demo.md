@@ -2,6 +2,10 @@
 
 **Windows, Android development build, local services only.** Use fictional incidents. The demonstration writes to the local development database. Never use production credentials, actual incidents, restricted data, SYRA recordings or personal details. No environment file changes are needed.
 
+The Windows launcher sets `max_execution_time=75` for the local PHP server. For an existing CPU installation or a separately started API, follow the [START-HERE update](START-HERE.md).
+
+For both mobile clients, Admin, Web Ops and all four queues, use the [joint walkthrough](../verification/joint-acceptance.md) instead of starting a separate S8 server.
+
 ## Optional audio check
 
 For S8-14 compare one change at a time. Keep the server filter off when comparing mobile microphone settings. The baseline command below needs no extra variables. For the separate server trial, stop the previous launcher and run this command from the root in Git Bash.
@@ -22,7 +26,7 @@ From the repository root in PowerShell run
 node scripts/s8-demo.mjs --serve
 ```
 
-Wait for the line about stopping all five services. Leave this terminal open. The launcher starts the pinned local inference environment on 8001, Laravel on 8000, Reverb on 8080, Web Ops on 5173 and the database worker for the local `broadcasts` queue. It uses an ephemeral internal key, checks the frozen candidate manifest and probes extraction and speech. All services bind to loopback. No separate API, AI, worker or Vite terminal is needed. For a readiness check without a worker, use `--check` instead. It shuts down automatically.
+Wait for the worker queues line. Leave this terminal open. The launcher starts the pinned local inference environment on 8001, Laravel on 8000, Reverb on 8080, Web Ops on 5173 and the database worker for the local `broadcasts` queue. It uses an ephemeral internal key, checks the frozen candidate manifest and probes extraction and speech. All services bind to loopback. No separate API, AI, worker or Vite terminal is needed. For a readiness check without a worker, use `--check` instead. It shuts down automatically.
 
 1. Open [Web Ops](http://127.0.0.1:5173) and sign in as `dispatcher@demo.istigaba.test`. Use the local demo password from the API development configuration. Keep credentials off screen.
 2. Open Reports. Clear old filters or select the AI source. Check the live indicator. Leave the queue visible beside the emulator.

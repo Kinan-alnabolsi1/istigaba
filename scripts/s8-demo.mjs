@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseEnv } from 'node:util';
@@ -47,6 +47,70 @@ export function checkTargets(backend, web) {
   }
 }
 
+export function demoServices(mode, admin) {
+  if (mode !== '--joint') return { dashboards: { ops: 5173 }, queues: 'broadcasts' };
+  if (admin?.VITE_API_BASE_URL !== 'http://127.0.0.1:8000/api/v1') {
+    throw new Error('Check Admin local API settings');
+  }
+  return {
+    dashboards: { ops: 5173, admin: 5174 },
+    queues: 'broadcasts,notifications,alerts,default',
+  };
+}
+
+// Both devices use adb reverse. Share only the public Web Ops connection settings.
+export function mobileTarget(web) {
+  if (
+    web.VITE_API_BASE_URL !== 'http://127.0.0.1:8000/api/v1' ||
+    web.VITE_REVERB_HOST !== host ||
+    web.VITE_REVERB_PORT !== '8080' ||
+    web.VITE_REVERB_SCHEME !== 'http' ||
+    !web.VITE_REVERB_APP_KEY?.trim()
+  ) {
+    throw new Error('Expected loopback Web Ops and Reverb settings');
+  }
+  return {
+    EXPO_PUBLIC_API_TARGET: 'api',
+    EXPO_PUBLIC_API_BASE_URL: web.VITE_API_BASE_URL,
+    EXPO_PUBLIC_REVERB_APP_KEY: web.VITE_REVERB_APP_KEY,
+    EXPO_PUBLIC_REVERB_HOST: host,
+    EXPO_PUBLIC_REVERB_PORT: web.VITE_REVERB_PORT,
+    EXPO_PUBLIC_REVERB_SCHEME: web.VITE_REVERB_SCHEME,
+  };
+}
+
+async function mobile(mode) {
+  const field = mode === '--field';
+  const port = field ? 8082 : 8081;
+  const cwd = join(root, field ? 'apps/mobile-field' : 'apps/mobile-citizen');
+  const target = mobileTarget(parseEnv(readFileSync(join(ops, '.env'), 'utf8')));
+  await requireFree(port);
+  const metro = launch(
+    process.execPath,
+    [
+      join(cwd, 'node_modules/expo/bin/cli'),
+      'start',
+      mode === '--citizen-go' ? '--go' : '--dev-client',
+      '--localhost',
+      '--port',
+      String(port),
+      '--max-workers',
+      '2',
+    ],
+    cwd,
+    {
+      ...target,
+      // Direct Node launch keeps Metro stoppable. Match pnpm's Expo shim for shared JSX.
+      NODE_PATH: [join(root, 'node_modules/.pnpm/node_modules'), process.env.NODE_PATH]
+        .filter(Boolean)
+        .join(delimiter),
+    },
+    'inherit',
+  );
+  await new Promise((done) => metro.once('close', done));
+  if (metro.exitCode) process.exitCode = metro.exitCode;
+}
+
 export function settings() {
   const key = randomBytes(32).toString('hex');
   return {
@@ -60,6 +124,9 @@ export function settings() {
       'memory_limit=256M',
       '-d',
       'max_file_uploads=6',
+      // S8 §3.6: on Windows, allow Laravel's 60 s audio deadline and cleanup to run first.
+      '-d',
+      'max_execution_time=75',
       '-d',
       'display_errors=0',
     ],
@@ -115,7 +182,8 @@ function launch(exe, args, cwd, extra, stdio = 'ignore') {
   return child;
 }
 
-async function ready(child, port, path = '/health') {
+async function ready(child, port, app) {
+  const path = app ? '/' : '/health';
   for (let i = 0; i < 180; i++) {
     if (!child.pid || child.exitCode !== null || child.signalCode) break;
     try {
@@ -127,7 +195,7 @@ async function ready(child, port, path = '/health') {
       if (response.ok) {
         if (
           path === '/'
-            ? (await response.text()).includes('data-app="ops"')
+            ? (await response.text()).includes('data-app="' + app + '"')
             : (await response.json()).status === 'ok'
         )
           return;
@@ -193,8 +261,11 @@ async function checkVoice(key) {
 }
 
 async function main(mode) {
-  if (!['--check', '--serve', '--rehearse'].includes(mode))
-    throw new Error('Choose --check or --serve');
+  if (['--citizen', '--citizen-go', '--field'].includes(mode)) return mobile(mode);
+  if (!['--check', '--serve', '--joint', '--rehearse'].includes(mode))
+    throw new Error(
+      'Choose --check, --serve, --joint, --citizen, --citizen-go, --field or --rehearse',
+    );
   const env = parseEnv(readFileSync(join(api, '.env'), 'utf8'));
   if (
     !localOnly(env) ||
@@ -210,13 +281,19 @@ async function main(mode) {
   if (!existsSync(python)) throw new Error('Missing inference environment');
   if (mode === '--rehearse' && !process.env.S8_VOICE_COPY)
     throw new Error('Missing disposable rehearsal audio');
+  const { dashboards, queues } = demoServices(
+    mode,
+    mode === '--joint'
+      ? { ...parseEnv(readFileSync(join(root, 'apps/web-admin/.env'), 'utf8')), ...process.env }
+      : undefined,
+  );
   await requireFree(8001);
   if (mode !== '--rehearse') {
     checkTargets(
       { ...env, ...process.env },
       { ...parseEnv(readFileSync(join(ops, '.env'), 'utf8')), ...process.env },
     );
-    for (const port of [8000, 8080, 5173]) await requireFree(port);
+    for (const port of [8000, 8080, ...Object.values(dashboards)]) await requireFree(port);
   }
   const { ai, php, phpFlags } = settings();
   const inference = launch(
@@ -277,21 +354,34 @@ async function main(mode) {
     api,
     { APP_DEBUG: 'false' },
   );
-  const dashboard = launch(
-    process.execPath,
-    [join(ops, 'node_modules/vite/bin/vite.js'), '--host', host, '--port', '5173', '--strictPort'],
-    ops,
-    {},
-  );
   await ready(laravel, 8000);
   await socketReady(reverb, env.REVERB_APP_KEY);
-  await ready(dashboard, 5173, '/');
+  const webServers = [];
+  for (const [app, port] of Object.entries(dashboards)) {
+    const cwd = join(root, 'apps/web-' + app);
+    const dashboard = launch(
+      process.execPath,
+      [
+        join(cwd, 'node_modules/vite/bin/vite.js'),
+        '--host',
+        host,
+        '--port',
+        String(port),
+        '--strictPort',
+      ],
+      cwd,
+      {},
+    );
+    await ready(dashboard, port, app);
+    webServers.push(dashboard);
+  }
   console.log('Laravel ready at http://127.0.0.1:8000/api/v1');
   console.log('Whisper, Reverb and Web Ops ready at http://127.0.0.1:5173');
-  if (mode === '--serve') {
+  if (mode === '--joint') console.log('Admin ready at http://127.0.0.1:5174');
+  if (mode === '--serve' || mode === '--joint') {
     const worker = launch(
       executable,
-      ['artisan', 'queue:work', '--queue=broadcasts', '--sleep=1'],
+      ['artisan', 'queue:work', '--queue=' + queues, '--sleep=1'],
       api,
       { APP_DEBUG: 'false' },
     );
@@ -299,9 +389,10 @@ async function main(mode) {
     input.on('line', (line) => {
       if (line.trim() === 'stop') stop();
     });
-    console.log('Type stop and press Enter, or use Ctrl+C to stop all five local services.');
+    console.log('Worker queues: ' + queues);
+    console.log('Type stop and press Enter, or use Ctrl+C to stop all local services.');
     await Promise.race(
-      [inference, laravel, reverb, dashboard, worker].map(
+      [inference, laravel, reverb, ...webServers, worker].map(
         (child) =>
           new Promise((done) => {
             if (!child.pid || child.exitCode !== null || child.signalCode) done();

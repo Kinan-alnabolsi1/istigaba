@@ -1,7 +1,44 @@
 import { expect, it } from 'vitest';
-import { localOnly, settings, checkTargets } from './s8-demo.mjs';
+import { localOnly, settings, checkTargets, demoServices, mobileTarget } from './s8-demo.mjs';
 
-it('FR-014 leaves the voice size decision to Laravel even with a 2 MiB PHP default', () => {
+it('NFR-004 NFR-014 configures both USB clients with only public loopback settings', () => {
+  const web = {
+    VITE_API_BASE_URL: 'http://127.0.0.1:8000/api/v1',
+    VITE_REVERB_HOST: '127.0.0.1',
+    VITE_REVERB_PORT: '8080',
+    VITE_REVERB_SCHEME: 'http',
+    VITE_REVERB_APP_KEY: 'fixture',
+    OTHER_FIELD: 'excluded',
+  };
+  expect(mobileTarget(web)).toEqual({
+    EXPO_PUBLIC_API_TARGET: 'api',
+    EXPO_PUBLIC_API_BASE_URL: web.VITE_API_BASE_URL,
+    EXPO_PUBLIC_REVERB_APP_KEY: 'fixture',
+    EXPO_PUBLIC_REVERB_HOST: '127.0.0.1',
+    EXPO_PUBLIC_REVERB_PORT: '8080',
+    EXPO_PUBLIC_REVERB_SCHEME: 'http',
+  });
+  for (const name of Object.keys(web).filter((k) => k.startsWith('VITE_')))
+    expect(() => mobileTarget({ ...web, [name]: '' })).toThrow(/loopback/);
+  expect(() => mobileTarget({ ...web, VITE_REVERB_HOST: 'remote' })).toThrow(/loopback/);
+});
+
+it('FR-011 FR-027 FR-039 runs all delivery queues and Admin only in joint mode', () => {
+  const admin = { VITE_API_BASE_URL: 'http://127.0.0.1:8000/api/v1' };
+  expect(demoServices('--serve')).toEqual({ dashboards: { ops: 5173 }, queues: 'broadcasts' });
+  expect(demoServices('--joint', admin)).toEqual({
+    dashboards: { ops: 5173, admin: 5174 },
+    queues: 'broadcasts,notifications,alerts,default',
+  });
+});
+
+it('NFR-014 refuses a missing, mock or remote Admin API before joint startup', () => {
+  for (const url of [undefined, 'http://127.0.0.1:4010', 'https://example.test/api/v1']) {
+    expect(() => demoServices('--joint', { VITE_API_BASE_URL: url })).toThrow(/Admin/);
+  }
+});
+
+it('FR-014 gives Laravel room to enforce its voice size and 60 s deadline before PHP stops the request', () => {
   expect(settings().phpFlags).toEqual([
     '-d',
     'upload_max_filesize=51M',
@@ -11,6 +48,8 @@ it('FR-014 leaves the voice size decision to Laravel even with a 2 MiB PHP defau
     'memory_limit=256M',
     '-d',
     'max_file_uploads=6',
+    '-d',
+    'max_execution_time=75',
     '-d',
     'display_errors=0',
   ]);
