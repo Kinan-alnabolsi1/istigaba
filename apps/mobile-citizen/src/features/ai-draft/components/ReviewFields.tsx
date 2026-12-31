@@ -306,14 +306,20 @@ export function SeverityChips({
 export function DeviceLocationLine({
   location,
   onAttach,
+  onRemove,
   disabled,
 }: {
   location: DeviceLocation;
   onAttach: () => void;
+  onRemove: () => void;
   disabled: boolean;
 }) {
   const { t } = useTranslation();
   const tokens = useTokens();
+  const hasPoint = location.kind === 'found';
+  const actionLabel = hasPoint
+    ? t('mobile:reports.form.removeLocation')
+    : t('mobile:aiDraft.review.attachLocation');
   let line: string;
   if (location.kind === 'found') {
     const coords = isolateLtr(
@@ -342,18 +348,18 @@ export function DeviceLocationLine({
           {line}
         </Text>
       </View>
-      {location.kind === 'off' ? (
+      {location.kind === 'off' || hasPoint ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('mobile:aiDraft.review.attachLocation')}
+          accessibilityLabel={actionLabel}
           accessibilityState={{ disabled }}
           disabled={disabled}
-          onPress={onAttach}
+          onPress={hasPoint ? onRemove : onAttach}
           hitSlop={8}
           className="min-h-11 justify-center self-start ps-7"
         >
           <Text variant="label" weight={600} style={{ color: tokens.primary }}>
-            {t('mobile:aiDraft.review.attachLocation')}
+            {actionLabel}
           </Text>
         </Pressable>
       ) : null}

@@ -529,6 +529,33 @@ describe('FR-016 FR-017 confirm: PATCH the edits, then confirm (Q9)', () => {
     });
   });
 
+  it.each([false, true])(
+    'FR-017 can remove the auto-attached point before confirming (reattach: %s)',
+    async (reattach) => {
+      jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue({
+        status: 'granted',
+        granted: true,
+        canAskAgain: true,
+      } as never);
+      await renderReview();
+      const remove = { name: resources.ar.mobile.reports.form.removeLocation };
+      await fireEvent.press(await screen.findByRole('button', remove));
+      expect(screen.getByText(ar.deviceLocationOff)).toBeTruthy();
+      if (reattach) {
+        await fireEvent.press(screen.getByRole('button', { name: ar.attachLocation }));
+        expect(await screen.findByRole('button', remove)).toBeTruthy();
+      }
+      await fireEvent.press(confirmButton());
+      await waitFor(() =>
+        expect(confirm).toHaveBeenCalledWith(
+          DRAFT_ID,
+          reattach ? { location: { latitude: 33.5138, longitude: 36.2765 } } : {},
+        ),
+      );
+      expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    },
+  );
+
   it('FR-017 without location permission the line says so and confirm sends {}', async () => {
     await renderReview();
     expect(screen.getByText(ar.deviceLocationOff)).toBeTruthy();

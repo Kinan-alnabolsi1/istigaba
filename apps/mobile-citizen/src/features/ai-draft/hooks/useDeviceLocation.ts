@@ -66,5 +66,8 @@ export function useDeviceLocation() {
     return undefined;
   }, [locate, set, t]);
 
-  return { state, point: state.kind === 'found' ? state.point : null, attach };
+  // Drop only this draft's point. Reattaching requires a tap and a fresh fix.
+  const remove = useCallback(() => set({ kind: 'off' }), [set]);
+
+  return { state, point: state.kind === 'found' ? state.point : null, attach, remove };
 }

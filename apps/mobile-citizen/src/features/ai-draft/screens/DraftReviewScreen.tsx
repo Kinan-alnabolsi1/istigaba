@@ -375,6 +375,7 @@ function ReviewForm({ draft }: { draft: AiDraft }) {
             <DeviceLocationLine
               location={location.state}
               onAttach={() => void location.attach()}
+              onRemove={location.remove}
               disabled={working}
             />
             <View
