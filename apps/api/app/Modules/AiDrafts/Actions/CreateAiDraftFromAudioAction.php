@@ -13,6 +13,7 @@ use App\Modules\AiDrafts\Queries\AiDraftWriteQuery;
 use App\Modules\AiDrafts\Quota\AiDraftQuota;
 use App\Modules\AiDrafts\Services\AiTypeSlugMap;
 use App\Modules\AiDrafts\Services\SourceText;
+use App\Modules\AiDrafts\Services\VoiceAnalysisText;
 use App\Modules\Reporting\Actions\PrepareMediaUploadAction;
 use App\Modules\Reporting\Exceptions\InvalidReportMedia;
 use App\Modules\Reporting\Exceptions\ReportMediaProbeTimedOut;
@@ -72,7 +73,8 @@ final readonly class CreateAiDraftFromAudioAction
                 if ($text === '') {
                     throw new AiComponentUnavailable(inferenceAttempted: true, reason: 'no_speech');
                 }
-                $extraction = $this->gateway->extract($text, $deadline, ExtractSource::Transcript);
+                $analysis = app()->environment('local') ? VoiceAnalysisText::fromTranscript($text) : $text;
+                $extraction = $this->gateway->extract($analysis, $deadline, ExtractSource::Transcript);
                 $draft = new NewAiDraftData(
                     id: (string) Str::uuid(),
                     userId: $userId,

@@ -58,6 +58,13 @@ function s8Try(Closure $call): ?Throwable
     return null;
 }
 
+it('FR-013 leaves typed dialect spelling unchanged even in a local demo', function () {
+    app()->detectEnvironment(fn () => 'local');
+    $text = 'في حريب بمستودع خلف السوق الأديم والدخان طالع';
+    s8CreateText($this, $text);
+    expect($this->gateway->calls)->toBe([['extract:text', $text]]);
+})->group('FR-013');
+
 it('FR-013 creates a text draft without creating a report', function () {
     $draft = s8CreateText($this);
 

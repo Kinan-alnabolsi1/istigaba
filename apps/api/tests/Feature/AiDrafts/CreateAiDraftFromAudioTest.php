@@ -2,6 +2,7 @@
 
 use App\Modules\AiDrafts\Actions\CreateAiDraftFromAudioAction;
 use App\Modules\AiDrafts\DTOs\AiDraftData;
+use App\Modules\AiDrafts\DTOs\ExtractionData;
 use App\Modules\AiDrafts\DTOs\TranscriptData;
 use App\Modules\AiDrafts\Exceptions\AiComponentUnavailable;
 use App\Modules\AiDrafts\Gateways\AiServiceGateway;
@@ -116,6 +117,26 @@ it('FR-014 creates a voice draft whose source text is the safely cleaned transcr
         ->and($this->gateway->audioSeen[0])->toBe(s8Wav())
         ->and(DB::table('reports')->count())->toBe(0);
 })->group('FR-014', 'FR-015');
+
+it('FR-014 FR-015 uses a transient voice analysis copy only locally and keeps the review source', function (string $environment) {
+    app()->detectEnvironment(fn () => $environment);
+    $source = 'في حريب بمستودع خلف السوق الأديم والدخان طالع';
+    $analysis = $environment === 'local' ? 'في حريق بمستودع خلف السوق القديم والدخان طالع' : $source;
+    $location = $environment === 'local' ? 'خلف السوق القديم' : 'خلف السوق الأديم';
+    $this->gateway->transcript = new TranscriptData($source, 'large-v3@test');
+    $this->gateway->extraction = new ExtractionData(null, 'low', $location, 'frozen@test');
+
+    $draft = s8Audio($this);
+    $row = DB::table('ai_extractions')->where('id', $draft->id)->first();
+    expect($this->gateway->calls)->toHaveCount(2)
+        ->and($this->gateway->calls[1])->toBe(['extract:transcript', $analysis])
+        ->and($row->input_text)->toBe($source)
+        ->and($row->extracted_description)->toBe($source)
+        ->and($row->extracted_location_text)->toBe($location)
+        ->and($row->extracted_type_id)->toBeNull()
+        ->and($row->extracted_severity)->toBe('low')
+        ->and(DB::table('reports')->count())->toBe(0);
+})->with(['local', 'staging', 'production'])->group('FR-014', 'FR-015');
 
 it('FR-014 VAL-1 V-a the AI path probes with min(4 s, remaining − 3 s), never the 8 s default', function () {
     s8Audio($this);
