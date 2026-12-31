@@ -157,6 +157,17 @@ There is no public channel. Administrators subscribe to no operational channel (
 | Related REST | `listMyNotifications`, `markNotificationRead` |
 | FR | FR-011, FR-038 |
 
+### 3.10 `field_action.created`
+
+| Detail | Value |
+|---|---|
+| Trigger | Successful commit of `submitFieldAction` while on site or after mission completion, before report closure |
+| Recipient | `private-operations` only |
+| Payload | `data: { report_id: string }` in the standard envelope |
+| Consumer | Invalidate only that report's field-action list. Read the authorized projection through REST. Refresh on reconnect as for other dispatch data. |
+| Privacy | No notes, attachment metadata, operator identity, unit or reporter information. No notification, status mutation or timeline entry. |
+| FR | FR-033, NFR-013 |
+
 ## 4. Event matrix
 
 | Event | operations | field unit | reporter | other users |
@@ -166,6 +177,7 @@ There is no public channel. Administrators subscribe to no operational channel (
 | `assignment.created` | x | x (new unit) | x | |
 | `assignment.reassigned` | x | x (old and new) | x | |
 | `assignment.status_changed` | x | x (same unit) | | |
+| `field_action.created` | x | | | |
 | `field_unit.updated` | x | | | |
 | `geographic_alert.received` | | | | x (eligible only) |
 | `alert.created` | x | | | |

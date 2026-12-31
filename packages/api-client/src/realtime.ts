@@ -57,6 +57,7 @@ export const REALTIME_EVENTS = {
   assignmentCreated: 'assignment.created',
   assignmentReassigned: 'assignment.reassigned',
   assignmentStatusChanged: 'assignment.status_changed',
+  fieldActionCreated: 'field_action.created',
   fieldUnitUpdated: 'field_unit.updated',
 } as const;
 
@@ -195,6 +196,12 @@ export type FieldReportStatusChangedEvent = RealtimeEnvelope<
     previous_status: ReportStatus;
     changed_at: string;
   }
+>;
+
+/** Operations only (§3.10). Reload the authorized list without pushing field notes. */
+export type FieldActionCreatedEvent = RealtimeEnvelope<
+  'field_action.created',
+  { report_id: string }
 >;
 
 /** `field_unit.updated` on `private-operations` (§3.6): the contract `FieldUnit`. */

@@ -28,6 +28,7 @@ export {
 } from './realtime';
 export type {
   AssignmentStatusChangedEvent,
+  FieldActionCreatedEvent,
   ChannelAuthorization,
   FieldAssignmentCancelledEvent,
   FieldAssignmentCreatedEvent,
