@@ -33,6 +33,7 @@ import {
   type AdminUser,
   type UserFilters,
 } from '../api/users.api';
+import { DocumentReview } from '../components/DocumentReview';
 import { DeactivateUserDialog } from '../components/DeactivateUserDialog';
 import { UserFormDialog } from '../components/UserFormDialog';
 
@@ -44,6 +45,7 @@ export function UsersPage() {
   const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useState<UserFilters>(EMPTY_FILTERS);
   const [searchText, setSearchText] = useState('');
+  const [viewing, setViewing] = useState<AdminUser | null>(null);
   const [editing, setEditing] = useState<AdminUser | null>(null);
   const [deactivating, setDeactivating] = useState<AdminUser | null>(null);
   const me = useCurrentUser();
@@ -214,7 +216,12 @@ export function UsersPage() {
                         <span className="num">{formatDate(user.created_at)}</span>
                       </TableCell>
                       <TableCell mobileLabel={t('web:admin.users.colActions')}>
-                        <div className="flex justify-end gap-2">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {user.role.name === 'Citizen' ? (
+                            <Button variant="outline" size="sm" onClick={() => setViewing(user)}>
+                              {t('common:identity.review')}
+                            </Button>
+                          ) : null}
                           {isSelf ? null : user.is_active ? (
                             <Button
                               variant="outline"
@@ -280,6 +287,14 @@ export function UsersPage() {
         selfId={me.data?.id}
         onOpenChange={(open) => (open ? undefined : setEditing(null))}
       />
+      {viewing ? (
+        <DocumentReview
+          key={viewing.id}
+          userId={viewing.id}
+          name={viewing.full_name}
+          close={() => setViewing(null)}
+        />
+      ) : null}
       <DeactivateUserDialog user={deactivating} onClose={() => setDeactivating(null)} />
     </div>
   );

@@ -49,6 +49,31 @@ async function rowOf(name: string) {
 }
 
 describe('FR-034 users list', () => {
+  it('FR-034 reviews the displayed revision of a citizen only after explicit approval', async () => {
+    const t = resources.ar.common.identity;
+    const citizen = adminUser({ role: { id: 1, name: 'Citizen' } });
+    openUsers([citizen]);
+    const url = '/admin/users/' + citizen.id + '/identity';
+    mock.onGet(url).reply(200, {
+      status: 'pending',
+      revision: 4,
+      id_front: 'YQ==',
+      id_back: 'Yg==',
+      portrait: null,
+    });
+    mock.onPost(url).reply(204);
+    const row = await rowOf(citizen.full_name);
+    expect(mock.history.get.some((x) => x.url === url)).toBe(false);
+    await userEvent.click(within(row).getByRole('button', { name: t.review }));
+    expect(await screen.findByAltText(t.front)).toBeInTheDocument();
+    expect(screen.getByAltText(t.back)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: t.approve }));
+    await waitFor(() => expect(mock.history.post.some((x) => x.url === url)).toBe(true));
+    expect(JSON.parse(mock.history.post.find((x) => x.url === url)!.data)).toEqual({
+      decision: 'approved',
+      revision: 4,
+    });
+  });
   it('FR-034 lists users with role pills, status with icon and text, and a summary', async () => {
     openUsers();
 

@@ -1,6 +1,7 @@
 // Report details (design p04 identified, p05 anonymous; FR-009, FR-023). Opening it is a safe GET: no
 // review starts and nothing is written. S6 adds the header actions (start review, edit, close), S7 assign /
 // reassign and the assignment card; S9 adds report chat.
+import { CitizenProfile } from '../components/CitizenProfile';
 import { isApiError } from '@istigaba/api-client';
 import { LoadingSkeleton, Alert, Card, CardHeader, CardTitle } from '@istigaba/web-ui';
 import {
@@ -186,6 +187,7 @@ export function ReportDetailPage() {
                         <bdi dir="ltr">{r.reporter.phone}</bdi>
                       </span>
                     ) : null}
+                    <CitizenProfile key={r.id} reportId={r.id} />
                   </div>
                 </div>
               )}

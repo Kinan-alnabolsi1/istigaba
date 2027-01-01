@@ -293,6 +293,27 @@ describe('FR-023 report details', () => {
     expect(document.body).not.toHaveTextContent('hidden-');
   });
 
+  it('FR-023 FR-009 opens the status and identified history only on request', async () => {
+    signedInAt(`/reports/${ID_A}`);
+    const url = `/operations/reports/${ID_A}`;
+    mock.onGet(url).reply(200, detail({}));
+    mock.onGet(url + '/citizen').reply(200, {
+      full_name: 'Sara Ahmad',
+      phone: null,
+      status: 'approved',
+      portrait: null,
+      revision: 1,
+      has_more: false,
+      reports: [],
+    });
+    render(<App />);
+    const open = await screen.findByRole('button', { name: ar.common.identity.profile });
+    expect(mock.history.get.some((x) => x.url === url + '/citizen')).toBe(false);
+    await userEvent.click(open);
+    expect(await screen.findByText(ar.common.identity.approved)).toBeInTheDocument();
+    expect(screen.getByText(ar.common.identity.history)).toBeInTheDocument();
+  });
+
   it('FR-023 handles a sparse text extraction without repeating unchanged descriptions', async () => {
     useLanguageStore.getState().setLanguage('en');
     signedInAt(`/reports/${ID_A}`);
