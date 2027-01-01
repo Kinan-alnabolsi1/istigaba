@@ -9,5 +9,9 @@ final readonly class RegisterCitizenData
         public string $email,
         public string $phone,
         public string $password,
+        public string $otp,
+        public string $front,
+        public string $back,
+        public ?string $portrait,
     ) {}
 }

@@ -1,13 +1,17 @@
 <?php
 
+use App\Modules\AiDrafts\Quota\AiDraftQuota;
 use App\Modules\Identity\Models\Role;
 use App\Modules\Reporting\Enums\SeededReportType;
 use App\Modules\Reporting\Events\ReportCreated;
 use App\Modules\Reporting\Models\ReportTimeline;
+use Database\Seeders\ReportTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use MatanYadaev\EloquentSpatial\Enums\Srid;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 
@@ -171,10 +175,29 @@ it('FR-007 rolls back the inserted report and emits no event when the timeline w
     Event::assertNotDispatched(ReportCreated::class);
 })->group('FR-007', 'NFR-010');
 
+it('NFR-011 shares one account limit across manual, AI and SOS, and exempts SOS replays', function () {
+    $this->seed(ReportTypeSeeder::class);
+    config(['rate-limits.report.per_hour' => 3]);
+    $headers = bearer($this->citizen);
+    $sos = $headers + ['Idempotency-Key' => (string) Str::uuid()];
+    $this->postJson(MANUAL_REPORT_URL, $this->body, $headers)->assertCreated();
+    $quota = app(AiDraftQuota::class);
+    $quota->run($this->citizen->id, fn () => 'processed');
+    $this->postJson('/api/v1/me/reports/sos', ['location' => null], $sos)->assertCreated();
+    $this->postJson('/api/v1/me/reports/sos', ['location' => null], $sos)->assertOk();
+    $this->postJson(MANUAL_REPORT_URL, $this->body, $headers)->assertTooManyRequests();
+    $this->postJson('/api/v1/me/reports/sos', ['location' => null], $headers + [
+        'Idempotency-Key' => (string) Str::uuid(),
+    ])->assertTooManyRequests();
+    expect(fn () => $quota->run($this->citizen->id, fn () => 'blocked'))
+        ->toThrow(ThrottleRequestsException::class);
+    expect($quota->used($this->citizen->id))->toBe(3);
+})->group('FR-006', 'FR-007', 'FR-013', 'NFR-011');
+
 it('NFR-011 enforces independent configurable hourly and daily limits per Citizen', function () {
-    expect(config('rate-limits.manual_report.per_hour'))->toBe(10)
-        ->and(config('rate-limits.manual_report.per_day'))->toBe(30);
-    config(['rate-limits.manual_report.per_hour' => 1, 'rate-limits.manual_report.per_day' => 2]);
+    expect(config('rate-limits.report.per_hour'))->toBe(15)
+        ->and(config('rate-limits.report.per_day'))->toBe(45);
+    config(['rate-limits.report.per_hour' => 1, 'rate-limits.report.per_day' => 2]);
     $this->freezeSecond();
 
     $this->postJson(MANUAL_REPORT_URL, $this->body, bearer($this->citizen))->assertCreated()->assertMatchesContract();

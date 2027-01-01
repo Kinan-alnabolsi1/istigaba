@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\AiDrafts\Quota\AiDraftQuota;
 use App\Modules\Identity\Models\Role;
 use App\Modules\Reporting\Events\ReportCreated;
 use App\Support\Priority\PriorityMatrix;
@@ -164,18 +165,15 @@ it('FR-017 confirm twice in a row creates one report (the second is a replay)', 
     expect($codes)->toBe([201, 200])->and(DB::table('reports')->count())->toBe(1);
 })->group('FR-017');
 
-it('NFR-011 Q7 confirm shares the manual-report quota; a replay of a confirmed draft is not counted', function () {
-    config(['rate-limits.manual_report.per_hour' => 2]);
-    $first = s8cfDraft($this->citizen->id, ['extracted_type_id' => $this->fire]);
-    $second = s8cfDraft($this->citizen->id, ['extracted_type_id' => $this->fire]);
-    $third = s8cfDraft($this->citizen->id, ['extracted_type_id' => $this->fire]);
+it('NFR-011 confirming a draft already counted and replaying it require no second slot', function () {
+    config(['rate-limits.report.per_hour' => 1]);
+    $quota = app(AiDraftQuota::class);
+    $id = $quota->run($this->citizen->id, fn () => s8cfDraft($this->citizen->id, ['extracted_type_id' => $this->fire]));
 
-    s8cfConfirm($this, $first, [])->assertCreated();
-    s8cfConfirm($this, $second, [])->assertCreated();
-    s8cfConfirm($this, $third, [])->assertStatus(429)->assertMatchesContract()->assertHeader('Retry-After');
-    s8cfConfirm($this, $first, [])->assertOk();
-
-    expect(DB::table('reports')->count())->toBe(2);
+    s8cfConfirm($this, $id, [])->assertCreated();
+    s8cfConfirm($this, $id, [])->assertOk();
+    expect($quota->used($this->citizen->id))->toBe(1)
+        ->and(DB::table('reports')->count())->toBe(1);
 })->group('NFR-011');
 
 it('NFR-007 only the citizen role may confirm', function () {

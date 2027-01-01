@@ -6,12 +6,14 @@ use App\Modules\Identity\Actions\LoginAction;
 use App\Modules\Identity\Actions\LogoutAction;
 use App\Modules\Identity\Actions\RefreshTokenAction;
 use App\Modules\Identity\Actions\RegisterCitizenAction;
+use App\Modules\Identity\Actions\RegistrationChallengeAction;
 use App\Modules\Identity\DTOs\RegisterCitizenData;
 use App\Modules\Identity\Enums\LoginApplication;
 use App\Modules\Identity\Http\Requests\LoginRequest;
 use App\Modules\Identity\Http\Requests\LogoutRequest;
 use App\Modules\Identity\Http\Requests\RefreshTokenRequest;
 use App\Modules\Identity\Http\Requests\RegisterCitizenRequest;
+use App\Modules\Identity\Http\Requests\RegistrationCodeRequest;
 use App\Modules\Identity\Http\Resources\PublicCurrentUserResource;
 use App\Modules\Identity\Http\Resources\PublicTokenPairResource;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +24,13 @@ final class AuthController
 {
     use ResolvesCaller;
 
+    public function code(RegistrationCodeRequest $request, RegistrationChallengeAction $challenge): Response
+    {
+        $challenge->send($request->string('email')->toString());
+
+        return response()->noContent();
+    }
+
     public function register(RegisterCitizenRequest $request, RegisterCitizenAction $action): JsonResponse
     {
         $user = $action->handle(new RegisterCitizenData(
@@ -29,6 +38,10 @@ final class AuthController
             email: $request->string('email')->toString(),
             phone: $request->string('phone')->toString(),
             password: $request->string('password')->toString(),
+            otp: $request->string('otp')->toString(),
+            front: $request->string('id_front')->toString(),
+            back: $request->string('id_back')->toString(),
+            portrait: $request->filled('portrait') ? $request->string('portrait')->toString() : null,
         ));
 
         return (new PublicCurrentUserResource($user))->response()->setStatusCode(201);

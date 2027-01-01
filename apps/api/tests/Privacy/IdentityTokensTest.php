@@ -16,7 +16,7 @@ it('NFR-012 identity flows never log passwords, tokens, emails or phone numbers 
         $logged[] = $e->message.' '.json_encode($e->context);
     });
 
-    $this->postJson('/api/v1/auth/register', [
+    $this->postJson('/api/v1/auth/register', verifiedRegistration('sara@example.com') + [
         'full_name' => 'Sara', 'email' => 'sara@example.com', 'phone' => '+963933123456', 'password' => 'secret-pass-1',
     ])->assertCreated();
     $pair = $this->postJson('/api/v1/auth/login', ['email' => 'sara@example.com', 'password' => 'secret-pass-1'])->json();

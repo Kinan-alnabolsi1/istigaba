@@ -56,12 +56,6 @@ final readonly class AiDraftQuery
         ]);
     }
 
-    public function isConfirmedForAuthor(string $id, string $userId): bool
-    {
-        return Str::isUuid($id)
-            && AiDraft::query()->whereKey($id)->where('user_id', $userId)->where('status', 'confirmed')->exists();
-    }
-
     /** The confirmed draft behind a report (one-to-one, `report_id` unique), projected for operators (Q9). */
     public function operationsExtraction(string $reportId): ?OperationsAiExtractionData
     {

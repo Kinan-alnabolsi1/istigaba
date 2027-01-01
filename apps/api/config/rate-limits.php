@@ -11,26 +11,22 @@ return [
 
     'login' => ['per_minute' => (int) env('RATE_LOGIN_PER_MINUTE', 10)],
 
-    'register' => ['per_hour' => (int) env('RATE_REGISTER_PER_HOUR', 5)],
-
     'refresh' => ['per_minute' => (int) env('RATE_REFRESH_PER_MINUTE', 30)],
 
     'location' => ['per_minute' => (int) env('RATE_LOCATION_PER_MINUTE', 10)],
 
-    // FR-006: SOS create, per user. Idempotent replays are not counted (D-10, S5).
-    'sos' => [
-        'per_minute' => (int) env('RATE_SOS_PER_MINUTE', 3),
-        'per_hour' => (int) env('RATE_SOS_PER_HOUR', 10),
+    // FR-001. Registration is public, so the key is the network address, never a citizen's allowance.
+    'register' => [
+        'per_hour' => (int) env('RATE_REGISTER_PER_HOUR', 15),
+        'per_day' => (int) env('RATE_REGISTER_PER_DAY', 45),
     ],
 
-    'manual_report' => [
-        'per_hour' => (int) env('RATE_MANUAL_REPORT_PER_HOUR', 10),
-        'per_day' => (int) env('RATE_MANUAL_REPORT_PER_DAY', 30),
+    // FR-006/007/013/014. One citizen allowance. SOS also has a short burst limit.
+    'report' => [
+        'per_hour' => (int) env('RATE_REPORT_PER_HOUR', 15),
+        'per_day' => (int) env('RATE_REPORT_PER_DAY', 45),
     ],
-
-    // FR-013/FR-014 AI drafts (text + voice share it), per user. Only requests whose AI call ran or may
-    // have run are counted (S8 §3.7, A-6).
-    'ai_draft' => ['per_hour' => (int) env('RATE_AI_DRAFT_PER_HOUR', 10)],
+    'sos' => ['per_minute' => (int) env('RATE_SOS_PER_MINUTE', 5)],
 
     // FR-037: identity reveal, per administrator (failed attempts count too).
     'identity_reveal' => ['per_hour' => (int) env('RATE_IDENTITY_REVEAL_PER_HOUR', 10)],

@@ -18,6 +18,8 @@ beforeEach(fn () => seedIdentity());
 
 it('NFR-010 audit action values are stable', function () {
     expect(array_map(fn (AuditAction $a) => $a->value, AuditAction::cases()))->toBe([
+        'citizen.documents_view',
+        'citizen.documents_review',
         'auth.lockout',
         'user.create',
         'user.update',

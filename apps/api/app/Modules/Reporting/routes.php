@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Reporting\Http\Controllers\CitizenProfileController;
 use App\Modules\Reporting\Http\Controllers\ManualReportController;
 use App\Modules\Reporting\Http\Controllers\MyReportAttachmentController;
 use App\Modules\Reporting\Http\Controllers\MyReportsController;
@@ -7,6 +8,7 @@ use App\Modules\Reporting\Http\Controllers\ReporterIdentityController;
 use App\Modules\Reporting\Http\Controllers\ReportTypeController;
 use App\Modules\Reporting\Http\Controllers\SosReportController;
 use App\Support\Http\AttachmentDownload;
+use App\Support\RateLimiting\ConsumeReportQuota;
 use Illuminate\Support\Facades\Route;
 
 // Reporting module routes, loaded under /api/v1 with the api middleware group by ReportingServiceProvider.
@@ -14,11 +16,14 @@ use Illuminate\Support\Facades\Route;
 // (tests/Feature/Security/RouteAuthorizationTest.php).
 
 Route::post('/me/reports', [ManualReportController::class, 'store'])
-    ->middleware(['auth:api', 'role:Citizen', 'throttle:manual-report']);
+    ->middleware(['auth:api', 'role:Citizen', 'throttle:authenticated', ConsumeReportQuota::class]);
 
 // FR-006: SOS after the client-side countdown (D-09). `throttle:sos` does not count replays (D-10).
 Route::post('/me/reports/sos', [SosReportController::class, 'store'])
-    ->middleware(['auth:api', 'role:Citizen', 'throttle:sos']);
+    ->middleware(['auth:api', 'role:Citizen', 'throttle:sos', ConsumeReportQuota::class]);
+
+Route::get('/operations/reports/{reportId}/citizen', [CitizenProfileController::class, 'show'])
+    ->whereUuid('reportId')->middleware(['auth:api', 'role:Dispatcher', 'permission:report.view', 'throttle:authenticated']);
 
 // FR-010: own reports only (owner scope inside the query).
 Route::middleware(['auth:api', 'role:Citizen', 'throttle:authenticated'])->group(function (): void {

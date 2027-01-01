@@ -1,10 +1,14 @@
 <?php
 
+use App\Modules\Identity\Actions\RegistrationChallengeAction;
+use App\Modules\Identity\Mail\RegistrationCode;
 use App\Modules\Identity\Models\User;
 use Database\Factories\UserFactory;
 use Database\Seeders\IdentitySeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 use Tests\TestCase;
@@ -37,6 +41,25 @@ function accessTokenFor(User $user): string
 function bearer(User $user): array
 {
     return ['Authorization' => 'Bearer '.accessTokenFor($user)];
+}
+
+/** @return array{id_front:string,id_back:string} */
+function identitySamples(): array
+{
+    return [
+        'id_front' => base64_encode((string) UploadedFile::fake()->image('front.jpg', 12, 10)->get()),
+        'id_back' => base64_encode((string) UploadedFile::fake()->image('back.jpg', 10, 12)->get()),
+    ];
+}
+
+/** @return array{otp:string,id_front:string,id_back:string} */
+function verifiedRegistration(string $email): array
+{
+    Mail::fake();
+    app(RegistrationChallengeAction::class)->send($email);
+    $sent = Mail::sent(RegistrationCode::class)->sole();
+
+    return identitySamples() + ['otp' => $sent->code];
 }
 
 /** Seeded role id by name (S2 admin tests). */

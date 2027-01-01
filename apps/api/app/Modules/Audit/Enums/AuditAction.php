@@ -8,6 +8,8 @@ namespace App\Modules\Audit\Enums;
  */
 enum AuditAction: string
 {
+    case CitizenDocumentsView = 'citizen.documents_view';
+    case CitizenDocumentsReview = 'citizen.documents_review';
     case AuthLockout = 'auth.lockout';
     case UserCreate = 'user.create';
     case UserUpdate = 'user.update';

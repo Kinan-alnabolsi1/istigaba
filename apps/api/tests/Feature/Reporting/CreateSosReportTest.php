@@ -212,27 +212,27 @@ it('FR-006 NFR-007 only a Citizen can send an SOS', function (string $role) {
     expect(DB::table('reports')->count())->toBe(0);
 })->with([Role::DISPATCHER, Role::FIELD_UNIT_REPRESENTATIVE, Role::SYSTEM_ADMINISTRATOR])->group('FR-006', 'NFR-007');
 
-it('FR-006 NFR-011 the 4th new SOS in a minute and the 11th in an hour are 429 with Retry-After', function () {
-    foreach (range(1, 3) as $_) {
+it('FR-006 NFR-011 the 6th new SOS in a minute and the 16th in an hour are 429 with Retry-After', function () {
+    foreach (range(1, 5) as $_) {
         postSos($this, [], sosHeaders($this->citizen, (string) Str::uuid()))->assertCreated();
     }
     postSos($this, [], sosHeaders($this->citizen, (string) Str::uuid()))
         ->assertStatus(429)->assertMatchesContract()->assertJsonPath('code', 'rate_limited')->assertHeader('Retry-After');
 
-    foreach (range(1, 3) as $minute) {
+    foreach (range(1, 2) as $minute) {
         $this->travel(61)->seconds();
-        foreach (range(1, $minute === 3 ? 1 : 3) as $_) {
+        foreach (range(1, 5) as $_) {
             postSos($this, [], sosHeaders($this->citizen, (string) Str::uuid()))->assertCreated();
         }
     }
-    expect(DB::table('reports')->count())->toBe(10);
+    expect(DB::table('reports')->count())->toBe(15);
     $this->travel(61)->seconds();
     postSos($this, [], sosHeaders($this->citizen, (string) Str::uuid()))
         ->assertStatus(429)->assertJsonPath('code', 'rate_limited')->assertHeader('Retry-After');
 })->group('FR-006', 'NFR-011');
 
 it('FR-006 NFR-011 D-10 replays do not consume the SOS quota', function () {
-    $keys = [(string) Str::uuid(), (string) Str::uuid(), (string) Str::uuid()];
+    $keys = array_map(fn () => (string) Str::uuid(), range(1, 5));
     foreach ($keys as $key) {
         postSos($this, [], sosHeaders($this->citizen, $key))->assertCreated();
     }
@@ -241,7 +241,7 @@ it('FR-006 NFR-011 D-10 replays do not consume the SOS quota', function () {
     }
 
     postSos($this, [], sosHeaders($this->citizen, (string) Str::uuid()))->assertStatus(429);
-    expect(DB::table('reports')->count())->toBe(3);
+    expect(DB::table('reports')->count())->toBe(5);
 })->group('FR-006', 'NFR-011', 'D-10');
 
 it('FR-006 a hand-renamed SOS type is a server error, never another type', function () {

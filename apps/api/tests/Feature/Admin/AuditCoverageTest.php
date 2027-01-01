@@ -27,6 +27,7 @@ const ADMIN_WRITES_OF_LATER_SLICES = []; // S4 implemented revealAnonymousReport
 function admin_write_scenarios(): array
 {
     return [
+        'reviewCitizenDocuments' => ['post', '/admin/users/{citizenId}/identity', ['decision' => 'approved', 'revision' => 1], 'citizen.documents_review'],
         'createUser' => ['post', '/admin/users', ['role_id' => '{dispatcherRoleId}', 'full_name' => 'New User', 'email' => 'new.user@example.com', 'password' => 'initial-pass'], 'user.create'],
         'updateUser' => ['patch', '/admin/users/{userId}', ['full_name' => 'Renamed'], 'user.update'],
         'deactivateUser' => ['post', '/admin/users/{userId}/deactivate', [], 'user.disable'],
@@ -80,6 +81,14 @@ beforeEach(function () {
 
 it('NFR-010 H4 every admin write operation writes exactly one audit row with its action', function (string $operationId) {
     [$method, $path, $body, $action] = admin_write_scenarios()[$operationId];
+    if ($operationId === 'reviewCitizenDocuments') {
+        $citizenId = userWithRole(Role::CITIZEN)->id;
+        $this->fixtures['citizenId'] = $citizenId;
+        DB::table('citizen_identities')->insert([
+            'user_id' => $citizenId, 'email_verified_at' => now(),
+            'id_front' => encrypt('test front'), 'id_back' => encrypt('test back'),
+        ]);
+    }
     $before = AuditLog::query()->count();
 
     $response = $this->json(strtoupper($method), '/api/v1'.fill_placeholders($path, $this->fixtures), fill_placeholders($body, $this->fixtures), bearer($this->admin));

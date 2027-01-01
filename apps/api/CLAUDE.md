@@ -51,11 +51,10 @@ Keyed per user when authenticated, per IP otherwise. Exceeding → HTTP 429 with
 | Endpoint group | Limit | Key |
 |---|---|---|
 | Login | 10 / min; lockout after 5 failures / 15 min (account + IP) | IP (+ account) |
-| Registration | 5 / hour | IP |
+| Registration | 15 / hour, 45 / day | IP |
 | Token refresh | 30 / min | IP |
-| SOS create | 3 / min, 10 / hour | user |
-| Manual report create | 10 / hour, 30 / day | user |
-| AI draft (transcribe + extract) | 10 / hour | user |
+| Manual report, new SOS and AI draft processing (one shared allowance) | 15 / hour, 45 / day | user |
+| New SOS burst (additional) | 5 / min | user |
 | Location updates | 10 / min | user |
 | Field action report (`submitFieldAction`, S7-G7) | 30 / hour | user |
 | Chat send | 30 / min | user + report |
@@ -64,4 +63,4 @@ Keyed per user when authenticated, per IP otherwise. Exceeding → HTTP 429 with
 | Other authenticated | 120 / min | user |
 | Other unauthenticated | 60 / min | IP |
 
-Idempotent SOS replays do not consume quota. Limits are configurable via `config/rate-limits.php` (env-overridable).
+AI confirmation consumes no extra slot. Idempotent SOS replays do not consume quota. Limits are configurable via `config/rate-limits.php` (env-overridable).

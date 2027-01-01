@@ -22,6 +22,7 @@ const REPORT_PRIVACY_CASES = [
     // Dispatcher projections (ReporterAnonymous).
     'listOperationsReports' => 'ReportSurfacesPrivacyTest P1 and RevealAndReportPrivacyTest P3',
     'getOperationsMapReports' => 'ReportSurfacesPrivacyTest P1',
+    'getOperationsCitizenProfile' => 'CitizenVerificationTest named profile excludes anonymous reports',
     'getOperationsReport' => 'ReportSurfacesPrivacyTest P1 and RevealAndReportPrivacyTest P3',
     'downloadOperationsReportAttachment' => 'ReportSurfacesPrivacyTest P1 and RevealAndReportPrivacyTest P3',
     // S6 dispatcher workflow: responses, notifications and audit rows (P12); WebSocket payloads (P11).

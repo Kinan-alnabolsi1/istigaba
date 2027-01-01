@@ -10,7 +10,12 @@ beforeEach(fn () => seedIdentity());
 /** @return array<string, mixed> */
 function registration(array $overrides = []): array
 {
-    return array_merge([
+    $email = $overrides['email'] ?? 'Sara@Example.com';
+    $proof = filter_var($email, FILTER_VALIDATE_EMAIL) && ! DB::table('users')->where('email', strtolower($email))->exists()
+        ? verifiedRegistration($email)
+        : identitySamples() + ['otp' => '123456'];
+
+    return array_merge($proof, [
         'full_name' => 'سارة أحمد',
         'email' => 'Sara@Example.com',
         'phone' => '+963933123456',
@@ -96,17 +101,37 @@ it('FR-001 validation messages are localized (Arabic default, English on request
         ->and($en)->not->toMatch('/\p{Arabic}/u');
 })->group('FR-001');
 
-it('NFR-011 limits registration to 5 per hour per IP', function () {
-    foreach (range(1, 5) as $i) {
+it('FR-001 NFR-011 allows a sixth citizen on a shared IP and still detects duplicates', function () {
+    foreach (range(1, 6) as $i) {
         $this->postJson('/api/v1/auth/register', registration([
             'email' => "user{$i}@example.com",
             'phone' => "+96393300000{$i}",
         ]))->assertCreated();
     }
 
-    $this->postJson('/api/v1/auth/register', registration(['email' => 'six@example.com', 'phone' => '+963933000006']))
+    $this->postJson('/api/v1/auth/register', registration(['email' => 'user6@example.com']))
+        ->assertStatus(409)
+        ->assertJson(['code' => 'email_taken'])
+        ->assertMatchesContract();
+})->group('FR-001', 'NFR-011');
+
+it('NFR-011 limits shared-IP signups at 15 per hour and 45 per day', function () {
+    expect(config('rate-limits.register.per_hour'))->toBe(15)
+        ->and(config('rate-limits.register.per_day'))->toBe(45);
+    config(['rate-limits.register.per_hour' => 2, 'rate-limits.register.per_day' => 3]);
+    $invalid = registration(['email' => 'bad']);
+    $this->postJson('/api/v1/auth/register', $invalid)->assertUnprocessable();
+    $this->postJson('/api/v1/auth/register', $invalid)->assertUnprocessable();
+
+    $this->postJson('/api/v1/auth/register', $invalid)
         ->assertStatus(429)
         ->assertHeader('Retry-After')
         ->assertJson(['code' => 'rate_limited'])
         ->assertMatchesContract();
+
+    $this->travel(3601)->seconds();
+    $this->postJson('/api/v1/auth/register', $invalid)->assertUnprocessable();
+    $this->postJson('/api/v1/auth/register', $invalid)->assertStatus(429)->assertHeader('Retry-After');
+    $this->travel(86401)->seconds();
+    $this->postJson('/api/v1/auth/register', registration())->assertCreated();
 })->group('NFR-011');

@@ -4,18 +4,19 @@ use App\Modules\AiDrafts\Exceptions\AiComponentUnavailable;
 use App\Modules\AiDrafts\Exceptions\AiInputTooLong;
 use App\Modules\AiDrafts\Quota\AiDraftQuota;
 use App\Support\Exceptions\ErrorRenderer;
+use App\Support\RateLimiting\ReportQuota;
 use App\Support\RequestId\RequestId;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\RateLimiter;
 
 /*
-| S8 A4 quota accounting (plan §3.7, A-6, R-RL): text and voice drafts share 10 per hour per user. Only
+| S8 A4 quota accounting (plan §3.7, A-6, R-RL): draft processing draws on the citizen report allowance. Only
 | requests in which inference ran or may have run are counted: a hit is reserved just before the AI
 | call and released when the call ends without inference.
 */
 
 beforeEach(function () {
-    config(['rate-limits.ai_draft.per_hour' => 3]);
+    config(['rate-limits.report.per_hour' => 3]);
     $this->user = 'user-'.bin2hex(random_bytes(6));
     $this->quota = app(AiDraftQuota::class);
 });
@@ -75,7 +76,7 @@ it('NFR-011 a reservation over the limit (concurrent requests) is released and a
     foreach (range(1, 2) as $_) {
         s8Spend($this->quota, $this->user, fn () => 'ok');
     }
-    RateLimiter::increment('ai-draft:'.$this->user, 3600); // a parallel reservation landed first
+    RateLimiter::increment(ReportQuota::key('hour', $this->user), 3600); // a parallel reservation landed first
 
     $e = s8Spend($this->quota, $this->user, fn () => 'ok');
 

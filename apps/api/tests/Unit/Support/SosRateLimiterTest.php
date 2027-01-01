@@ -24,14 +24,12 @@ function sosLimitRequest(?string $key): Request
 
 beforeEach(fn () => Cache::flush());
 
-it('FR-006 NFR-011 a new SOS is limited to 3 per minute and 10 per hour per user', function () {
+it('FR-006 NFR-011 a new SOS is limited to 5 per minute plus the shared report allowance per user', function () {
     $limits = RateLimiter::limiter('sos')(sosLimitRequest(LIMITER_KEY));
 
-    expect($limits)->toBeArray()->toHaveCount(2)
-        ->and($limits[0]->maxAttempts)->toBe(3)->and($limits[0]->decaySeconds)->toBe(60)
-        ->and($limits[0]->key)->toBe('min:user:user-a')
-        ->and($limits[1]->maxAttempts)->toBe(10)->and($limits[1]->decaySeconds)->toBe(3600)
-        ->and($limits[1]->key)->toBe('hour:user:user-a');
+    expect($limits)->toBeArray()->toHaveCount(1)
+        ->and($limits[0]->maxAttempts)->toBe(5)->and($limits[0]->decaySeconds)->toBe(60)
+        ->and($limits[0]->key)->toBe('min:user:user-a');
 })->group('FR-006', 'NFR-011');
 
 it('FR-006 NFR-011 D-10 a replay of a stored key is not counted', function () {

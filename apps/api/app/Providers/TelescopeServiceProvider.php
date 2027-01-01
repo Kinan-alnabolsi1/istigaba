@@ -17,6 +17,11 @@ final class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
         config(['telescope.ignore_paths' => [
             ...config('telescope.ignore_paths', []),
             'api/v1/*/reports/*/chat-messages*',
+            'api/v1/auth/register*',
+            'api/v1/auth/registration-code',
+            'api/v1/admin/users/*/identity*',
+            'api/v1/me/identity*',
+            'api/v1/operations/reports/*/citizen*',
             'api/v1/operations/alerts*',
             'api/v1/operations/statistics/*',
             'api/v1/operations/exports*',
@@ -28,6 +33,7 @@ final class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
         ]);
 
         Telescope::hideRequestParameters([
+            'otp', 'id_front', 'id_back', 'portrait',
             'password', 'password_confirmation', 'current_password', 'new_password',
             'refresh_token', 'access_token', 'token', 'phone', 'email', 'reason',
             'location', 'latitude', 'longitude',

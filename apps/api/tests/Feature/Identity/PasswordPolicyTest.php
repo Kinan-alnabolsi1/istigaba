@@ -20,7 +20,7 @@ beforeEach(fn () => seedIdentity());
 
 function registrationWith(string $password): array
 {
-    return [
+    return verifiedRegistration('sara@example.com') + [
         'full_name' => 'Sara Ahmad',
         'email' => 'sara@example.com',
         'phone' => '+963933123456',
