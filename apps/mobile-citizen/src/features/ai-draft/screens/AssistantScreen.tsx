@@ -28,6 +28,7 @@ import { useReportDates } from '../../my-reports';
 import type { AiDraft } from '../api/aiDrafts.api';
 import { ChatBubble, ErrorBubble, PendingBubble, UserBubble } from '../components/ChatBubble';
 import { Composer } from '../components/Composer';
+import { isLongTranscript } from '../components/ReviewGuidance';
 import { ExtractedDraftCard } from '../components/ExtractedDraftCard';
 import { PrivacyNote } from '../components/PrivacyNote';
 import {
@@ -53,7 +54,7 @@ const reviewHref = (draftId: string) => ({
   params: { draftId },
 });
 
-function ResultBubble({ draft, onReview }: { draft: AiDraft; onReview: () => void }) {
+function ResultBubble({ draft, onReview }: { draft: AiDraft; onReview: (() => void) | undefined }) {
   const { t } = useTranslation();
   return (
     <ChatBubble testID="ai-bubble-result">
@@ -153,6 +154,12 @@ export function AssistantScreen() {
   const shownFailure = failure ?? loadFailure;
   /** `input_too_long` is shown under the composer, every other failure as a chat bubble. */
   const composerFailure = shownFailure?.tooLong && !pending ? shownFailure : null;
+  // Long transcripts can push the sole review button several screens below the fold.
+  const pinReview =
+    !pending && draft?.input_mode === 'voice' && isLongTranscript(draft.input_text ?? '');
+  const openReview = () => {
+    if (draft) router.push(reviewHref(draft.id));
+  };
   const openManual = () => router.push(manualLinkHref(value));
 
   return (
@@ -173,7 +180,7 @@ export function AssistantScreen() {
           {userMessage ? <UserBubble text={userMessage.text} time={time(userMessage.at)} /> : null}
           {pending ? <PendingBubble label={t('mobile:aiDraft.assistant.working')} /> : null}
           {draft && !pending ? (
-            <ResultBubble draft={draft} onReview={() => router.push(reviewHref(draft.id))} />
+            <ResultBubble draft={draft} onReview={pinReview ? undefined : openReview} />
           ) : null}
           {shownFailure && !pending && !composerFailure ? (
             <ErrorBubble
@@ -188,18 +195,24 @@ export function AssistantScreen() {
         </ScrollView>
         <SafeAreaView edges={['bottom']} className="border-t border-border bg-card">
           <PrivacyNote text={t('mobile:aiDraft.assistant.privacy')} />
-          <Composer
-            value={value}
-            onChangeText={(next) => {
-              setValue(next);
-              if (failure) setFailure(null);
-            }}
-            onSend={() => void send()}
-            onVoice={() => router.push('/ai-draft/voice')}
-            editable={!pending && !hasDraft}
-            canSend={canSend}
-            canRecord={!pending && !hasDraft}
-          />
+          {pinReview ? (
+            <View testID="ai-voice-review-footer" className="px-4 pb-3">
+              <Button label={t('mobile:aiDraft.card.review')} onPress={openReview} />
+            </View>
+          ) : (
+            <Composer
+              value={value}
+              onChangeText={(next) => {
+                setValue(next);
+                if (failure) setFailure(null);
+              }}
+              onSend={() => void send()}
+              onVoice={() => router.push('/ai-draft/voice')}
+              editable={!pending && !hasDraft}
+              canSend={canSend}
+              canRecord={!pending && !hasDraft}
+            />
+          )}
           {composerFailure ? (
             <View
               testID="ai-composer-error"

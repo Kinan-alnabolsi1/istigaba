@@ -2,6 +2,7 @@ import { ApiError } from '@istigaba/api-client';
 import { resources } from '@istigaba/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import * as ImagePicker from 'expo-image-picker';
 import * as SecureStore from 'expo-secure-store';
 import { LoginScreen, RegisterScreen } from '../src/features/auth';
 import { i18next } from '../src/i18n/init';
@@ -145,8 +146,94 @@ describe('mobile-citizen register', () => {
     for (const [field, value] of Object.entries(values)) {
       await fireEvent.changeText(screen.getByLabelText(labels[field] as string), value);
     }
-    await fireEvent.press(screen.getByRole('button', { name: ar.auth.registerButton }));
+    expect(screen.queryByLabelText(resources.ar.common.identity.otp)).toBeNull();
+    expect(screen.queryByRole('button', { name: ar.auth.registerButton })).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', { name: resources.ar.common.identity.continueDetails }),
+    );
+    if (values.email === 'sara@example.com') {
+      const t = resources.ar.common.identity;
+      jest.spyOn(auth.api, 'request').mockResolvedValueOnce(undefined);
+      expect(await screen.findByRole('button', { name: t.send })).toBeDisabled();
+      for (const label of [t.front, t.back]) {
+        jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
+          canceled: false,
+          assets: [{ uri: 'file:///demo.jpg', base64: 'YWJj', width: 1, height: 1 }],
+        });
+        await fireEvent.press(screen.getByRole('button', { name: label }));
+      }
+      await fireEvent.press(screen.getByRole('button', { name: t.send }));
+      expect(await screen.findByLabelText(t.otp)).toBeTruthy();
+      expect(screen.queryByLabelText(ar.auth.password)).toBeNull();
+      expect(screen.getByRole('button', { name: ar.auth.registerButton })).toBeDisabled();
+      await fireEvent.changeText(screen.getByLabelText(t.otp), '١٢٣٤٥٦');
+      await fireEvent.press(screen.getByRole('button', { name: ar.auth.registerButton }));
+    }
   }
+
+  it('FR-001 keeps the documents and details on invalid OTP, then requires a code for the new email', async () => {
+    const submit = jest.spyOn(auth.authApi, 'register').mockRejectedValueOnce(
+      new ApiError({
+        status: 422,
+        code: 'validation_failed',
+        message: 'invalid',
+        request_id: 'test',
+        errors: { otp: ['expired'] },
+      }),
+    );
+    await renderApp(<RegisterScreen />);
+    await fillRegister({
+      full_name: 'Sara Ahmad',
+      email: 'sara@example.com',
+      phone: '+963900000000',
+      password: 'secret-123',
+      password_confirmation: 'secret-123',
+    });
+    const labels = resources.ar.common.identity;
+    expect(await screen.findByText(labels.invalidCode)).toBeTruthy();
+    expect(screen.getByRole('button', { name: ar.auth.registerButton })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: labels.editEmail }));
+    expect(await screen.findByDisplayValue('Sara Ahmad')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(ar.auth.email), 'second@example.com');
+    await fireEvent.press(screen.getByRole('button', { name: labels.continueDetails }));
+    expect(await screen.findByText('second@example.com')).toBeTruthy();
+    expect(screen.getByRole('button', { name: labels.send })).toBeEnabled();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(auth.api.request).toHaveBeenCalledTimes(1);
+  });
+  it('FR-001 can go back with both ID photos without triggering an extra message', async () => {
+    const labels = resources.ar.common.identity;
+    const send = jest.spyOn(auth.api, 'request').mockResolvedValueOnce(undefined);
+    const submit = jest.spyOn(auth.authApi, 'register');
+    await renderApp(<RegisterScreen />);
+    for (const [label, value] of [
+      [ar.auth.fullName, 'Sara Ahmad'],
+      [ar.auth.email, 'demo@example.com'],
+      [ar.auth.phone, '+963900000000'],
+      [ar.auth.password, 'secret-123'],
+      [ar.auth.passwordConfirmation, 'secret-123'],
+    ] as const) {
+      await fireEvent.changeText(screen.getByLabelText(label), value);
+    }
+    const press = async (name: string) =>
+      fireEvent.press(await screen.findByRole('button', { name }));
+    await press(labels.continueDetails);
+    for (const label of [labels.front, labels.back]) {
+      jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
+        canceled: false,
+        assets: [{ uri: 'file:///demo.jpg', base64: 'YWJj', width: 1, height: 1 }],
+      });
+      await press(label);
+    }
+    await press(labels.send);
+    expect(await screen.findByLabelText(labels.otp)).toBeTruthy();
+    await press(labels.backStep);
+    expect(screen.getByRole('button', { name: labels.haveCode })).toBeEnabled();
+    await press(labels.haveCode);
+    expect(await screen.findByLabelText(labels.otp)).toBeTruthy();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(submit).not.toHaveBeenCalled();
+  });
 
   it('FR-001 register shows validation messages and does not call the API', async () => {
     const register = jest.spyOn(auth.authApi, 'register');
@@ -184,6 +271,9 @@ describe('mobile-citizen register', () => {
 
     await waitFor(() => expect(auth.session.store.getState().status).toBe('signedIn'));
     expect(register).toHaveBeenCalledWith({
+      otp: '123456',
+      id_front: 'YWJj',
+      id_back: 'YWJj',
       full_name: 'Sara Ahmad',
       email: 'sara@example.com',
       phone: '+963900000000',

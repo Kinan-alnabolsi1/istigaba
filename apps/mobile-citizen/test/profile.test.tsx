@@ -10,7 +10,7 @@ import { useThemeStore } from '../src/stores/theme.store';
 import { apiError, renderApp, resetAll, signInAs, tokens, user } from './fixtures';
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({ useFocusEffect: jest.fn(), useRouter: () => mockRouter }));
 
 const ar = resources.ar.mobile;
 const en = resources.en.mobile;

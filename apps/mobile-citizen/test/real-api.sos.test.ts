@@ -1,7 +1,7 @@
 // S5: the app's own SOS layer (sosApi, myReportsApi, shared client) against Track A's real S5 backend
 // (no API mocks). Opt-in: start Laravel (migrated + seeded), then
-//   REAL_API_URL=http://127.0.0.1:8000/api/v1 pnpm --filter mobile-citizen exec jest test/real-api.sos.test.ts
-// Registers one new citizen per run (unique email/phone). The SOS limit is 3 per minute and 10 per hour
+//   REAL_API_URL=http://127.0.0.1:8018/api/v1 pnpm --filter mobile-citizen exec jest test/real-api.sos.test.ts
+// Registers one new citizen per run (unique email/phone). The SOS limit is 5 per minute plus the shared 15/hour and 45/day
 // per user; every non-replay request counts, including 400 and 422 (`throttle:sos` runs before
 // validation), so the cases run in order and one case waits out the minute window (Retry-After).
 // Contract: openapi.yaml createSosReport, CONTRACT_NOTES_TRACK_B.md "S5".
@@ -10,6 +10,7 @@ import type * as Api from '../src/lib/api';
 import type * as MyReportsApi from '../src/features/my-reports/api/myReports.api';
 import type * as SosApi from '../src/features/sos/api/sos.api';
 
+import { registration } from '../../../packages/mobile-auth/test/registration.cjs';
 const REAL_API_URL = process.env.REAL_API_URL;
 const run = REAL_API_URL ? describe : describe.skip;
 
@@ -66,6 +67,7 @@ run('S5 citizen SOS against the real backend', () => {
     await mod.auth.session.register({
       full_name: 'S5 Citizen',
       email: `s5-citizen-${stamp}@example.com`,
+      ...(await registration(REAL_API_URL, `s5-citizen-${stamp}@example.com`)),
       phone: `+9639${String(stamp).slice(-8)}`,
       password: 'secret-123',
     });
@@ -94,7 +96,11 @@ run('S5 citizen SOS against the real backend', () => {
     expect(error.code).toBe('malformed_request');
   });
 
-  it('FR-006 NFR-011 the 4th SOS request in a minute → 429 rate_limited with Retry-After', async () => {
+  it('FR-006 NFR-011 the 6th SOS request in a minute → 429 rate_limited with Retry-After', async () => {
+    // Three rejected requests above. Use two more without creating spurious reports.
+    for (let i = 0; i < 2; i += 1) {
+      expect((await failure(rawSos({ location: DAMASCUS }))).status).toBe(400);
+    }
     const error = await failure(mod.sosApi.create({ location: DAMASCUS }, mod.newIdempotencyKey()));
     expect(error.status).toBe(429);
     expect(error.code).toBe('rate_limited');

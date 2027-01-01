@@ -291,7 +291,36 @@ describe('FR-016 FR-017 H1 Confirm leads to the first field that blocks it', () 
 describe('FR-015 FR-016 H2 a look at the severity when the type was missing or changed', () => {
   const hint = () => screen.queryByTestId('review-check');
 
-  it('FR-015 an untouched type shows no hint', async () => {
+  it('FR-015 FR-016 reminds on an unchanged type and offers a direct return after a severity edit', async () => {
+    get.mockResolvedValue(draft({ extracted_severity: 'medium' }));
+    await renderReview();
+    expect(
+      screen.getByText(fill(ar.checkSeveritySuggested, { severity: sevAr.medium })),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: ar.goToSeverity }));
+    await fireEvent.press(screen.getByRole('radio', { name: sevAr.high }));
+    expect(screen.getByText(fill(ar.checkSeverity, { severity: sevAr.high }))).toBeTruthy();
+    const back = jest.spyOn(ScrollView.prototype, 'scrollToEnd');
+    await fireEvent.press(screen.getByTestId('review-return'));
+    expect(back).toHaveBeenCalledWith({ animated: true });
+    back.mockRestore();
+    expect(update).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+    await fireEvent.press(confirmButton());
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(update).toHaveBeenCalledWith(DRAFT_ID, { extracted_severity: 'high' });
+  });
+
+  it('FR-015 unchanged type and unknown severity remain submittable without guessing', async () => {
+    get.mockResolvedValue(draft({ extracted_severity: null }));
+    await renderReview();
+    expect(screen.getByText(ar.checkSeverityNone)).toBeTruthy();
+    await fireEvent.press(confirmButton());
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('FR-015 an untouched type shows no type correction hint', async () => {
     await renderReview();
     expect(hint()).toBeNull();
   });
@@ -384,6 +413,22 @@ describe('FR-014 FR-016 H3 the original of a voice draft', () => {
     expect(update).toHaveBeenCalledWith(DRAFT_ID, { extracted_location_text: 'مدخل سوق الحميدية' });
     expect(confirm).toHaveBeenCalledWith(DRAFT_ID, {});
     expect(JSON.stringify([update.mock.calls, confirm.mock.calls])).not.toContain('input_text');
+  });
+
+  it('FR-014 FR-016 a long original expands in full and never overwrites the edited description', async () => {
+    const long = heard.repeat(12);
+    get.mockResolvedValue(voice({ input_text: long, extracted_description: long }));
+    await renderReview();
+    const toggle = screen.getByTestId('review-original-toggle');
+    expect(toggle.props.accessibilityState.expanded).toBe(false);
+    expect(screen.getByTestId('review-original-text').props.numberOfLines).toBe(2);
+    await fireEvent.changeText(screen.getByLabelText(ar.description), 'عدّلت الوصف');
+    await fireEvent.press(toggle);
+    expect(screen.getByTestId('review-original-text')).toHaveTextContent(long);
+    expect(screen.getByTestId('review-original-text').props.numberOfLines).toBeUndefined();
+    await fireEvent.press(toggle);
+    expect(screen.getByDisplayValue('عدّلت الوصف')).toBeTruthy();
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   it('FR-016 a corrected description leaves the original to compare with', async () => {

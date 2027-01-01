@@ -32,7 +32,13 @@ function UnknownSeverityBadge({ label }: { label: string }) {
   );
 }
 
-export function ExtractedDraftCard({ draft, onReview }: { draft: AiDraft; onReview: () => void }) {
+export function ExtractedDraftCard({
+  draft,
+  onReview,
+}: {
+  draft: AiDraft;
+  onReview: (() => void) | undefined;
+}) {
   const { t } = useTranslation();
   const tokens = useTokens();
   const type = present(draft.extracted_type?.name);
@@ -74,7 +80,7 @@ export function ExtractedDraftCard({ draft, onReview }: { draft: AiDraft; onRevi
           {location ?? t('mobile:aiDraft.card.locationUnknown')}
         </Text>
       </View>
-      <Button label={t('mobile:aiDraft.card.review')} onPress={onReview} />
+      {onReview ? <Button label={t('mobile:aiDraft.card.review')} onPress={onReview} /> : null}
     </View>
   );
 }

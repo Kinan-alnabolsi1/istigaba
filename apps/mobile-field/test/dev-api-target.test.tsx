@@ -22,6 +22,21 @@ describe('NFR-022 dev API target badge (API_ENVIRONMENTS.md)', () => {
     expect(await screen.findByText(label)).toBeTruthy();
   });
 
+  it('NFR-022 leaves the real API screen clear even during development', async () => {
+    const original = apiTarget.target;
+    try {
+      apiTarget.target = 'api';
+      await render(
+        <AppProviders>
+          <DevApiTargetBadge visible />
+        </AppProviders>,
+      );
+      expect(screen.queryByTestId('dev-api-target')).toBeNull();
+    } finally {
+      apiTarget.target = original;
+    }
+  });
+
   it('NFR-022 renders nothing in release builds', async () => {
     await render(
       <AppProviders>

@@ -154,6 +154,7 @@ function ReviewForm({ draft }: { draft: AiDraft }) {
 
   // H2: against the draft as it was opened; a saved edit replaces `draft` but not what was proposed.
   const [opened] = useState(draft);
+  const [returnVisible, setReturnVisible] = useState(false);
   const type = watch('type');
   const severity = watch('severity');
   const typeNeedsCheck = !opened.extracted_type || type?.id !== opened.extracted_type.id;
@@ -323,6 +324,15 @@ function ReviewForm({ draft }: { draft: AiDraft }) {
                   />
                 )}
               />
+              {returnVisible ? (
+                <Button
+                  variant="outline"
+                  testID="review-return"
+                  label={t('mobile:aiDraft.review.returnToConfirm')}
+                  disabled={working}
+                  onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
+                />
+              ) : null}
             </View>
             <View
               ref={fieldRef('location_text')}
@@ -398,16 +408,18 @@ function ReviewForm({ draft }: { draft: AiDraft }) {
             </View>
           </View>
           <View className="flex-1" />
-          {typeNeedsCheck ? (
-            <ReviewCheck
-              typeMissing={type === null}
-              severity={severity}
-              suggested={severityIsSuggested}
-              onSeverity={() => reveal('severity')}
-              onDescription={() => reveal('description')}
-              disabled={working}
-            />
-          ) : null}
+          <ReviewCheck
+            typeNeedsCheck={typeNeedsCheck}
+            typeMissing={type === null}
+            severity={severity}
+            suggested={severityIsSuggested}
+            onSeverity={() => {
+              setReturnVisible(true);
+              reveal('severity');
+            }}
+            onDescription={() => reveal('description')}
+            disabled={working}
+          />
           {invalid.length > 0 ? (
             <FormMessage
               tone="danger"

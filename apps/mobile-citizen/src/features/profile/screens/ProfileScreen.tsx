@@ -8,7 +8,7 @@ import { auth } from '../../../lib/api';
 import { useMessageText } from '../../../lib/messages';
 import { LogoutButton } from '../components/LogoutButton';
 import { PreferencesSection } from '../components/PreferencesSection';
-import { ProfileInfo } from '../components/ProfileInfo';
+import { IdentityStatus } from '../components/IdentityStatus';
 
 /** Account screen (field design language): identity card, settings list, logout at the bottom. */
 export function ProfileScreen() {
@@ -21,7 +21,7 @@ export function ProfileScreen() {
       <AppBar title={t('mobile:profile.title')} />
       <Screen header>
         {me.data ? (
-          <ProfileInfo user={me.data} />
+          <IdentityStatus key={me.data.id} user={me.data} />
         ) : me.error ? (
           <View className="gap-3">
             <FormMessage

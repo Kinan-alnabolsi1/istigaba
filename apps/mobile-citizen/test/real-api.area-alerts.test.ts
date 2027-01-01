@@ -2,7 +2,7 @@
 // shared client) against Track A's real backend (no API mocks).
 //
 // Opt-in: skipped unless all three variables are set:
-//   REAL_API_URL=http://127.0.0.1:8000/api/v1
+//   REAL_API_URL=http://127.0.0.1:8018/api/v1
 //   REAL_API_DISPATCHER_EMAIL=…  REAL_API_DISPATCHER_PASSWORD=…  (a seeded Dispatcher with alert.send)
 // then: pnpm --filter mobile-citizen exec jest test/real-api.area-alerts.test.ts
 //
@@ -20,6 +20,7 @@ import type * as AlertsApi from '../src/features/area-alerts/api/areaAlerts.api'
 import type * as Mark from '../src/features/area-alerts/hooks/useMarkAlertNotificationRead';
 import type * as Schema from '../src/features/area-alerts/schemas/areaAlert.schema';
 
+import { registration } from '../../../packages/mobile-auth/test/registration.cjs';
 const REAL_API_URL = process.env.REAL_API_URL;
 const DISPATCHER_EMAIL = process.env.REAL_API_DISPATCHER_EMAIL;
 const DISPATCHER_PASSWORD = process.env.REAL_API_DISPATCHER_PASSWORD;
@@ -90,6 +91,15 @@ run('S10 citizen area alerts against the real backend', () => {
     return false;
   }
 
+  let consentEnabled = false;
+  afterAll(async () => {
+    if (consentEnabled) {
+      await citizen.api.request('put', '/me/location-consent', {
+        body: { location_consent: false },
+      });
+    }
+  });
+
   beforeAll(async () => {
     process.env.EXPO_PUBLIC_API_TARGET = 'api';
     process.env.EXPO_PUBLIC_API_BASE_URL = REAL_API_URL;
@@ -106,11 +116,13 @@ run('S10 citizen area alerts against the real backend', () => {
     await citizen.auth.session.register({
       full_name: 'S10 Citizen',
       email: `s10-citizen-${stamp}@example.com`,
+      ...(await registration(REAL_API_URL, `s10-citizen-${stamp}@example.com`)),
       phone: `+9639${String(stamp).slice(-8)}`,
       password: 'secret-123',
     });
     // Eligible (FR-027): consent on and a fresh last known location inside the circle.
     await citizen.api.request('put', '/me/location-consent', { body: { location_consent: true } });
+    consentEnabled = true;
     await citizen.api.request('put', '/me/location', { body: { location: DAMASCUS } });
   });
 
@@ -152,6 +164,7 @@ run('S10 citizen area alerts against the real backend', () => {
     await other.auth.session.register({
       full_name: 'S10 Citizen Off',
       email: `s10-off-${stamp}@example.com`,
+      ...(await registration(REAL_API_URL, `s10-off-${stamp}@example.com`)),
       phone: `+9638${String(stamp).slice(-8)}`,
       password: 'secret-123',
     });

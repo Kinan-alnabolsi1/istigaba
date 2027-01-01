@@ -383,6 +383,25 @@ describe('FR-014 voice draft handed back to the assistant (S8 P3, Q2)', () => {
     expect(isDisabled(voiceButton())).toBe(true);
   });
 
+  it('FR-014 NFR-003 long voice has one review action outside the transcript, never auto-sends', async () => {
+    mockParams = { draftId: DRAFT_ID };
+    const transcript = 'عند جسر المشاة '.repeat(34).trim();
+    jest
+      .spyOn(aiDraftsApi, 'get')
+      .mockResolvedValue(draft({ input_mode: 'voice', input_text: transcript }));
+    await renderApp(<AssistantScreen />);
+    const footer = await screen.findByTestId('ai-voice-review-footer');
+    expect(footer).toHaveTextContent(ar.card.review);
+    expect(screen.getByText(transcript)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: ar.card.review })).toHaveLength(1);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: ar.card.review }));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/ai-draft/[draftId]',
+      params: { draftId: DRAFT_ID },
+    });
+  });
+
   it('FR-014 a voice draft without a transcript shows no invented user bubble', async () => {
     mockParams = { draftId: DRAFT_ID };
     const noTranscript = draft({ input_mode: 'voice' });

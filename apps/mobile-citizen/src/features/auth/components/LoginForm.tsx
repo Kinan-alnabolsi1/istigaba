@@ -6,7 +6,7 @@ import {
   type LoginForm as LoginValues,
   type Message,
 } from '@istigaba/mobile-auth';
-import { Button, FormMessage, TextField } from '@istigaba/ui';
+import { Button, FormMessage, TextField, Lock } from '@istigaba/ui';
 import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -44,7 +44,7 @@ export function LoginForm() {
   });
 
   return (
-    <View className="gap-4">
+    <View className="gap-5">
       {formError ? <FormMessage tone="danger" message={text(formError)} /> : null}
       <Controller
         control={control}
@@ -57,6 +57,8 @@ export function LoginForm() {
             onBlur={field.onBlur}
             error={fieldState.error?.message}
             autoCapitalize="none"
+            autoCorrect={false}
+            placeholder="name@example.com"
             autoComplete="email"
             keyboardType="email-address"
             textContentType="emailAddress"
@@ -74,6 +76,10 @@ export function LoginForm() {
             onBlur={field.onBlur}
             error={fieldState.error?.message}
             autoComplete="current-password"
+            returnKeyType="go"
+            onSubmitEditing={() => {
+              if (!login.isPending) void onSubmit();
+            }}
             textContentType="password"
             secure={{
               showLabel: t('mobile:auth.showPassword'),
@@ -82,7 +88,12 @@ export function LoginForm() {
           />
         )}
       />
-      <Button label={t('mobile:auth.loginButton')} onPress={onSubmit} loading={login.isPending} />
+      <Button
+        icon={Lock}
+        label={t('mobile:auth.loginButton')}
+        onPress={onSubmit}
+        loading={login.isPending}
+      />
     </View>
   );
 }

@@ -1,25 +1,32 @@
 // Guidance on the draft review (Huawei follow-up H2, H3; no design, needs review). Both only show what
 // is already there: nothing is changed, compared, inferred or sent.
-// - ReviewCheck: above Confirm when the type was missing or was changed. It repeats the severity as it
+// - ReviewCheck: above Confirm on every draft. It repeats the severity as it
 //   stands and leads to it and to the description. It never blocks Confirm (Q8).
 // - VoiceOriginal: the transcript of a voice draft (`input_text`, visible to its author only) beside the
 //   location and the description, which are corrected separately.
 import { Info, Mic, Text, useTokens } from '@istigaba/ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { textDirection } from '../../notifications';
 import type { SeverityLevel } from '../schemas/review.schema';
 
+// Layout only. Neither the editable description nor the original text is shortened.
+export function isLongTranscript(text: string) {
+  return text.trim().length > 160 || text.split('\n').length > 3;
+}
+
 function JumpLink({
   label,
+  color,
   onPress,
   disabled,
 }: {
   label: string;
+  color: string;
   onPress: () => void;
   disabled: boolean;
 }) {
-  const tokens = useTokens();
   return (
     <Pressable
       accessibilityRole="button"
@@ -29,12 +36,7 @@ function JumpLink({
       onPress={onPress}
       className="min-h-11 justify-center"
     >
-      <Text
-        variant="label"
-        weight={700}
-        className="text-start underline"
-        style={{ color: tokens['callout-info-fg'] }}
-      >
+      <Text variant="label" weight={700} className="text-start underline" style={{ color }}>
         {label}
       </Text>
     </Pressable>
@@ -43,6 +45,7 @@ function JumpLink({
 
 export function ReviewCheck({
   typeMissing,
+  typeNeedsCheck,
   severity,
   suggested,
   onSeverity,
@@ -51,6 +54,7 @@ export function ReviewCheck({
 }: {
   /** No type is chosen yet; otherwise the citizen chose another one than the draft had. */
   typeMissing: boolean;
+  typeNeedsCheck: boolean;
   severity: SeverityLevel | null;
   /** The severity is still the assistant's own proposal. */
   suggested: boolean;
@@ -60,7 +64,8 @@ export function ReviewCheck({
 }) {
   const { t } = useTranslation();
   const tokens = useTokens();
-  const color = tokens['callout-info-fg'];
+  const warn = suggested && severity !== null;
+  const color = tokens[warn ? 'callout-warning-fg' : 'callout-info-fg'];
   const severityLine =
     severity === null
       ? t('mobile:aiDraft.review.checkSeverityNone')
@@ -72,11 +77,11 @@ export function ReviewCheck({
         );
   return (
     <View
-      testID="review-check"
+      testID={typeNeedsCheck ? 'review-check' : 'review-severity-summary'}
       className="flex-row items-start gap-3 rounded-input-m border p-3"
       style={{
-        backgroundColor: tokens['callout-info-bg'],
-        borderColor: tokens['callout-info-border'],
+        backgroundColor: tokens[warn ? 'callout-warning-bg' : 'callout-info-bg'],
+        borderColor: tokens[warn ? 'callout-warning-border' : 'callout-info-border'],
       }}
     >
       <Info size={20} color={color} strokeWidth={2} />
@@ -84,23 +89,38 @@ export function ReviewCheck({
         <Text variant="label" weight={700} className="text-start" style={{ color }}>
           {t('mobile:aiDraft.review.checkTitle')}
         </Text>
-        <Text variant="body" className="text-start" style={{ color }}>
-          {t(
-            typeMissing
-              ? 'mobile:aiDraft.review.checkTypeMissing'
-              : 'mobile:aiDraft.review.checkTypeChanged',
-          )}
-        </Text>
-        <Text variant="body" weight={700} className="text-start" style={{ color }}>
+        {typeNeedsCheck ? (
+          <Text variant="body" className="text-start" style={{ color }}>
+            {t(
+              typeMissing
+                ? 'mobile:aiDraft.review.checkTypeMissing'
+                : 'mobile:aiDraft.review.checkTypeChanged',
+            )}
+          </Text>
+        ) : null}
+        <Text
+          accessibilityLiveRegion="polite"
+          variant="body-lg"
+          weight={700}
+          className="text-start"
+          style={{ color }}
+        >
           {severityLine}
         </Text>
+        {warn ? (
+          <Text variant="body" className="text-start" style={{ color }}>
+            {t('mobile:aiDraft.review.severityReminder')}
+          </Text>
+        ) : null}
         <View className="flex-row flex-wrap gap-x-6">
           <JumpLink
+            color={color}
             label={t('mobile:aiDraft.review.goToSeverity')}
             onPress={onSeverity}
             disabled={disabled}
           />
           <JumpLink
+            color={color}
             label={t('mobile:aiDraft.review.goToDescription')}
             onPress={onDescription}
             disabled={disabled}
@@ -112,6 +132,8 @@ export function ReviewCheck({
 }
 
 export function VoiceOriginal({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = isLongTranscript(text);
   const { t } = useTranslation();
   const tokens = useTokens();
   return (
@@ -131,10 +153,33 @@ export function VoiceOriginal({ text }: { text: string }) {
         testID="review-original-text"
         variant="body"
         selectable
+        numberOfLines={long && !expanded ? 2 : undefined}
         style={{ writingDirection: textDirection(text) }}
       >
         {text}
       </Text>
+      {long ? (
+        <Pressable
+          testID="review-original-toggle"
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded(!expanded)}
+          className="min-h-11 justify-center"
+        >
+          <Text
+            variant="label"
+            weight={700}
+            className="text-start underline"
+            style={{ color: tokens.primary }}
+          >
+            {t(
+              expanded
+                ? 'mobile:aiDraft.review.collapseOriginal'
+                : 'mobile:aiDraft.review.expandOriginal',
+            )}
+          </Text>
+        </Pressable>
+      ) : null}
       <Text variant="caption" className="text-start" style={{ color: tokens['text-secondary'] }}>
         {t('mobile:aiDraft.review.originalNote')}
       </Text>

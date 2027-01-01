@@ -1,7 +1,7 @@
 // S8 J6 (docs/plans/S8-mobile.md §21.2): the citizen AI text draft against Track A's real backend
 // (no API mocks). Track A confirmed on 2026-12-21 that `'!'.repeat(4600)` reaches 422 `input_too_long`
 // with `errors.input_text`. Opt-in: with the backend Track A runs for the joint test reachable here,
-//   REAL_API_URL=http://127.0.0.1:8000/api/v1 pnpm --filter mobile-citizen exec jest test/real-api.ai-drafts.test.ts
+//   REAL_API_URL=http://127.0.0.1:8018/api/v1 pnpm --filter mobile-citizen exec jest test/real-api.ai-drafts.test.ts
 // Registers one new citizen per run (unique email/phone), so its report list starts empty.
 // There is no draft list endpoint: "no draft" is shown by the 422 body (no draft, no id) and "no
 // report" by the citizen's report list, which stays empty.
@@ -11,6 +11,7 @@ import type * as AiDraftsApi from '../src/features/ai-draft/api/aiDrafts.api';
 import type * as MyReportsApi from '../src/features/my-reports/api/myReports.api';
 import type * as Api from '../src/lib/api';
 
+import { registration } from '../../../packages/mobile-auth/test/registration.cjs';
 const REAL_API_URL = process.env.REAL_API_URL;
 const run = REAL_API_URL ? describe : describe.skip;
 
@@ -54,6 +55,7 @@ run('S8 J6 citizen AI text draft against the real backend', () => {
     await mod.auth.session.register({
       full_name: 'J6 Citizen',
       email: `j6-citizen-${stamp}@example.com`,
+      ...(await registration(REAL_API_URL, `j6-citizen-${stamp}@example.com`)),
       phone: `+9639${String(stamp).slice(-8)}`,
       password: 'secret-123',
     });

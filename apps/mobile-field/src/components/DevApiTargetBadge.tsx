@@ -1,5 +1,4 @@
-// Development builds only: shows which API target this bundle talks to (Prism mock or real API),
-// as API_ENVIRONMENTS.md asks. Renders nothing in release builds.
+// Only warn on Prism in development. Keep real report controls clear.
 import { Badge } from '@istigaba/ui';
 import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,9 +10,9 @@ export function DevApiTargetBadge({ visible = __DEV__ }: { visible?: boolean }) 
   const { t } = useTranslation();
   // Context (not the hook) so the badge also renders without a SafeAreaProvider, e.g. in tests.
   const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
-  if (!visible) return null;
+  if (!visible || apiTarget.target !== 'mock') return null;
   const label = t('mobile:dev.apiTargetBadge', {
-    target: t(`mobile:dev.apiTargets.${apiTarget.target}`),
+    target: t('mobile:dev.apiTargets.mock'),
   });
   return (
     <View

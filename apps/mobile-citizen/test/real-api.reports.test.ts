@@ -1,6 +1,6 @@
 // S3 B01/B02: the citizen report API layer (reportsApi, myReportsApi, shared client, toFormErrors)
 // against Track A's real S3 backend (no API mocks). Opt-in: start Laravel (migrated + seeded), then
-//   REAL_API_URL=http://127.0.0.1:8000/api/v1 pnpm --filter mobile-citizen exec jest test/real-api.reports.test.ts
+//   REAL_API_URL=http://127.0.0.1:8018/api/v1 pnpm --filter mobile-citizen exec jest test/real-api.reports.test.ts
 // Registers one new citizen per run (unique email/phone) and uses up its manual-report hourly budget
 // (the last case checks the 429), so a second run needs a new citizen, which it creates itself.
 import { isApiError, type ApiError } from '@istigaba/api-client';
@@ -10,6 +10,7 @@ import type * as MyReportsApi from '../src/features/my-reports/api/myReports.api
 import type * as ReportsApi from '../src/features/reports/api/reports.api';
 import type { LocalAttachment } from '../src/features/reports/attachment-limits';
 
+import { registration } from '../../../packages/mobile-auth/test/registration.cjs';
 const REAL_API_URL = process.env.REAL_API_URL;
 const run = REAL_API_URL ? describe : describe.skip;
 
@@ -98,6 +99,7 @@ run('S3 citizen reports against the real backend (B01, B02)', () => {
     await mod.auth.session.register({
       full_name: 'B01 Citizen',
       email: `b01-citizen-${stamp}@example.com`,
+      ...(await registration(REAL_API_URL, `b01-citizen-${stamp}@example.com`)),
       phone: `+9639${String(stamp).slice(-8)}`,
       password: 'secret-123',
     });
@@ -248,22 +250,19 @@ run('S3 citizen reports against the real backend (B01, B02)', () => {
     expect(error.status).toBe(404);
   });
 
-  it('NFR-020 B01 the 11th manual report in an hour → 429 rate_limited with Retry-After', async () => {
-    let limited: ApiError | undefined;
-    for (let i = 0; i < 12 && !limited; i += 1) {
-      try {
-        await mod.reportsApi.create({
-          report_type_id: typeId,
-          description: `B01 rate ${i}`,
-          is_anonymous: false,
-        });
-      } catch (error) {
-        if (!isApiError(error)) throw error;
-        limited = error;
-      }
+  it('NFR-011 NFR-020 B01 the 16th manual report attempt in an hour → 429 rate_limited with Retry-After', async () => {
+    // Six previous requests reached the limiter, including two rejected uploads.
+    // Exercise the remaining slots without filling the operations room with reports.
+    const attempt = () =>
+      failure(
+        mod.reportsApi.create({ report_type_id: typeId, description: '', is_anonymous: false }),
+      );
+    for (let i = 7; i <= 15; i += 1) {
+      expect((await attempt()).status).toBe(422);
     }
-    expect(limited?.status).toBe(429);
-    expect(limited?.code).toBe('rate_limited');
-    expect(limited?.retryAfterSeconds).toBeGreaterThan(0);
+    const limited = await attempt();
+    expect(limited.status).toBe(429);
+    expect(limited.code).toBe('rate_limited');
+    expect(limited.retryAfterSeconds).toBeGreaterThan(0);
   });
 });
