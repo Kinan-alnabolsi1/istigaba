@@ -4,11 +4,13 @@ The audio goes to a private temp file that is deleted in `finally` on every path
 abandoned request. Any other form field or a second file is rejected before anything is written.
 """
 
+import asyncio
 import contextlib
 import os
 import shutil
 import tempfile
 from pathlib import Path
+from threading import Event
 from typing import Annotated, BinaryIO
 
 from fastapi import Depends, Request
@@ -52,6 +54,14 @@ def _discard(path: Path | None) -> None:
             os.remove(path)
 
 
+async def _watch_disconnect(request: Request, cancelled: Event) -> None:
+    # The multipart body has already been consumed. No competing receive loop.
+    while True:
+        if (await request.receive())["type"] == "http.disconnect":
+            cancelled.set()
+            return
+
+
 async def _run(
     request: Request,
     settings: Settings,
@@ -73,8 +83,18 @@ async def _run(
             raise ServiceError(400, "malformed_request")
         path = await run_in_threadpool(_store, upload.file, settings)
 
-        async with slots.admit():
-            result = await run_in_threadpool(transcriber.transcribe, path)
+        cancelled = Event()
+        watcher = asyncio.create_task(_watch_disconnect(request, cancelled))
+        try:
+            async with slots.admit():
+                result = await run_in_threadpool(transcriber.transcribe, path, cancelled=cancelled)
+                if cancelled.is_set():
+                    raise ServiceError(503, "inference_failed")
+        finally:
+            cancelled.set()
+            watcher.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await watcher
         if not result.text.strip():
             raise ServiceError(422, "no_speech")
         return TranscribeResponse(text=result.text, stt_model_version=result.stt_model_version)

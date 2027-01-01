@@ -6,6 +6,7 @@ Tests use fakes from tests/fakes.py, never weights.
 
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Event
 from typing import Protocol
 
 
@@ -69,7 +70,7 @@ class AudioDecodeError(InferenceError):
 
 
 class Transcriber(Protocol):
-    def transcribe(self, path: Path) -> TranscriptResult: ...
+    def transcribe(self, path: Path, *, cancelled: Event | None = None) -> TranscriptResult: ...
 
 
 class IncidentExtractor(Protocol):

@@ -100,6 +100,7 @@ it('FR-015 scopes the version and one ephemeral shared key to the two local serv
   expect(a.php.AI_SERVICE_URL).toBe('http://127.0.0.1:8001');
   expect(a.ai.AI_INTERNAL_KEY === a.php.AI_INTERNAL_KEY).toBe(true);
   expect(a.ai.AI_INTERNAL_KEY === settings().ai.AI_INTERNAL_KEY).toBe(false);
+  expect(a.ai.AI_LOCAL_STT_WARMUP).toBe('1');
   expect(a.ai.AI_MODEL_VERSION).toBe('s8b-camelbert-mix-v1-critical-dev');
   expect(a.php.APP_DEBUG).toBe('false');
 });

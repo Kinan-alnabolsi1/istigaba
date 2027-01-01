@@ -5,6 +5,7 @@ They live in tests/ only: no fake ever serves citizens.
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from threading import Event
 
 from app.services.interfaces import (
     AudioDecodeError,
@@ -27,7 +28,7 @@ class FakeTranscriber:
     seen_paths: list[Path] = field(default_factory=list)
     seen_bytes: list[bytes] = field(default_factory=list)
 
-    def transcribe(self, path: Path) -> TranscriptResult:
+    def transcribe(self, path: Path, *, cancelled: Event | None = None) -> TranscriptResult:
         self.seen_paths.append(path)
         self.seen_bytes.append(path.read_bytes())
         if self.error is not None:

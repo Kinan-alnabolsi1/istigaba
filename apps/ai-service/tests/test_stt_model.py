@@ -2,16 +2,152 @@
 
 import hashlib
 import json
+import sys
+from collections.abc import Iterator
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
+from starlette.types import Message
 
 from app.core.config import Settings, get_settings
 from app.main import create_app, default_routers
 from app.services import whisper
+from app.services.interfaces import InferenceError
 from tests.conftest import TEST_KEY
+
+
+@pytest.mark.parametrize(
+    ("device", "enabled", "expected"), [("cuda", "1", 1), ("cuda", "0", 0), ("cpu", "1", 0)]
+)
+def test_nfr003_warm_only_local_cuda_before_first_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, device: str, enabled: str, expected: int
+) -> None:
+    _model(tmp_path)
+    started: list[object] = []
+    engine = object()
+    monkeypatch.setenv("AI_LOCAL_STT_WARMUP", enabled)
+    monkeypatch.setattr(whisper, "_open_model", lambda *_: engine)
+    monkeypatch.setattr(whisper, "_warm_decoder", started.append)
+    settings = Settings.model_validate(
+        {"stt_enabled": True, "models_dir": tmp_path, "stt_device": device}
+    )
+    assert isinstance(whisper.load_transcriber(settings), whisper.FasterWhisperTranscriber)
+    assert started == [engine] * expected
+
+
+def test_nfr003_warmup_consumes_one_lazy_step_on_silence(monkeypatch: pytest.MonkeyPatch) -> None:
+    silence = object()
+    steps: list[int] = []
+
+    def zeros(length: int, *, dtype: object) -> object:
+        assert length == 16_000
+        assert dtype is float
+        return silence
+
+    class Engine:
+        def transcribe(self, audio: object, **options: object) -> tuple[object, object]:
+            assert audio is silence
+            assert options["max_new_tokens"] == 1
+            assert options["vad_filter"] is False
+
+            def decode() -> Iterator[int]:
+                steps.append(1)
+                yield 1
+                pytest.fail("startup must not consume additional segments")
+
+            return decode(), None
+
+    monkeypatch.setitem(sys.modules, "numpy", SimpleNamespace(zeros=zeros, float32=float))
+    whisper._warm_decoder(Engine())
+    assert steps == [1]
+
+
+def test_nfr003_optional_warmup_failure_keeps_loaded_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _model(tmp_path)
+    monkeypatch.setenv("AI_LOCAL_STT_WARMUP", "1")
+    engine = object()
+    monkeypatch.setattr(whisper, "_open_model", lambda *_: engine)
+
+    def fail(_: object) -> None:
+        raise RuntimeError("unavailable")
+
+    monkeypatch.setattr(whisper, "_warm_decoder", fail)
+    settings = Settings.model_validate(
+        {"stt_enabled": True, "models_dir": tmp_path, "stt_device": "cuda"}
+    )
+    stt = whisper.load_transcriber(settings)
+    assert isinstance(stt, whisper.FasterWhisperTranscriber)
+    assert stt.engine is engine
+
+
+def test_nfr003_disconnected_voice_stops_before_next_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The caller has timed out. Do not decode further windows or return partial words."""
+    disconnected = Event()
+    extra = Event()
+
+    class Engine:
+        def transcribe(self, path: str, **options: object) -> tuple[object, object]:
+            def segments() -> Iterator[SimpleNamespace]:
+                yield SimpleNamespace(text="part")
+                extra.set()
+                yield SimpleNamespace(text="more")
+
+            return segments(), SimpleNamespace(duration=59)
+
+    original = Request.receive
+
+    async def drop() -> Message:
+        disconnected.set()
+        return {"type": "http.disconnect"}
+
+    def receive(request: Request) -> object:
+        if getattr(request, "_stream_consumed", False):
+            return drop
+        return original.__get__(request, Request)
+
+    settings = Settings(stt_enabled=True, internal_key=TEST_KEY, audio_tmp_dir=tmp_path)
+    monkeypatch.setattr(Request, "receive", property(receive))
+    monkeypatch.setattr(
+        "app.main.load_transcriber", lambda _: whisper.FasterWhisperTranscriber(Engine())
+    )
+    app = create_app(default_routers())
+    app.dependency_overrides[get_settings] = lambda: settings
+    with TestClient(app) as client:
+        response = client.post(
+            "/transcribe",
+            files={"audio": ("test", b"fixture")},
+            headers={"X-Internal-Key": TEST_KEY},
+        )
+    assert disconnected.is_set()
+    assert not extra.is_set()
+    assert response.status_code == 503
+    assert not list(tmp_path.iterdir())
+
+
+def test_nfr003_stop_between_segments_never_returns_partial_transcript(tmp_path: Path) -> None:
+    stopped = Event()
+    extra = Event()
+
+    class Engine:
+        def transcribe(self, path: str, **options: object) -> tuple[object, object]:
+            def segments() -> Iterator[SimpleNamespace]:
+                stopped.set()
+                yield SimpleNamespace(text="partial")
+                extra.set()
+
+            return segments(), SimpleNamespace(duration=59)
+
+    with pytest.raises(InferenceError):
+        whisper.FasterWhisperTranscriber(Engine()).transcribe(tmp_path / "fake", cancelled=stopped)
+    assert not extra.is_set()
 
 
 @pytest.mark.parametrize("mode", ["off", "on", "filter_error"])

@@ -134,6 +134,7 @@ export function settings() {
       AI_INTERNAL_KEY: key,
       AI_STT_ENABLED: 'true',
       AI_STT_DEVICE: 'cuda',
+      AI_LOCAL_STT_WARMUP: '1',
       AI_EXTRACTION_ENABLED: 'true',
       AI_MODELS_DIR: models,
       AI_MODEL_VERSION: version,

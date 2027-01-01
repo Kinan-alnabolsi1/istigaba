@@ -4,6 +4,7 @@ Every call is 503 `model_not_loaded`, and no inference runs.
 """
 
 from pathlib import Path
+from threading import Event
 
 from app.services.interfaces import (
     Extraction,
@@ -14,7 +15,7 @@ from app.services.interfaces import (
 
 
 class UnavailableTranscriber:
-    def transcribe(self, path: Path) -> TranscriptResult:
+    def transcribe(self, path: Path, *, cancelled: Event | None = None) -> TranscriptResult:
         raise ModelNotLoadedError
 
 
