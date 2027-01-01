@@ -2,6 +2,69 @@
 
 28 December 2026 · Track A · Started on `efbc394` with local launcher changes. **Physical acceptance in progress.** Synced `2f2e7b8` before J8 and the exact J6 exercise. [S9 follow-up](track-a-graduation-audit.md#s9-mobile-review). Record the final SHA, client builds, device models and elapsed times. Use fictional incidents only. Do not attach credentials, identities, exact coordinates, audio or raw transcripts.
 
+## 31 December · Follow-up to the registration pause
+
+The owner authorized both tracks in this checkout. The Samsung was disconnected. Pixel 8 x86_64 ran a standalone debug build, with the physical phone untouched. Used a synthetic citizen, local SMTP accepting only the test recipient, two generated test cards and no optional portrait. Sent a code and used the normal resend after cooldown. Android's changing countdown prevented a stable UI dump on the first pass. Registered with the replacement code, reached Home and saw **Under review**. An authorized admin read both different synthetic images and approved revision 1 through the real local API. Returning to My account showed **Verified**. Audit contained one view and one decision. Signed out, removed the two generated gallery files after checking hashes and restored the emulator's API mapping to the development server. No Gmail delivery or physical-device claim from this exercise.
+
+The previously interrupted checks are now covered. The first local attempts ran into the actual shared IP limit and a login window. No limiter was disabled or reset. Ran the remaining requests on the dedicated test database. The isolated API initially returned 503 for J6 because its AI key was unavailable. With an ephemeral matched loopback inference process running frozen Attempt 2, the real request returned 422 `input_too_long` on `input_text` without creating a report. Across separate final runs, real Citizen 32/32 including S10, Field 4/4 and mobile-auth 12/12. A focused UI rerun also verified pending status and switching location sharing back off. Synthetic fixtures remain in local databases. No production changes. Earlier voice timing and safety limitations still apply.
+
+### Owner mailbox and profile follow-up
+
+In a separate local development run the owner confirmed delivery to a second mailbox, used the Gmail code on Pixel 8 and registered with three test images. The citizen created one identified fictional report without GPS or attachments to exercise the Ops profile. The dispatcher API showed the pending status, portrait and one identified report. After the owner-authorized admin API approval of revision 1, the same profile showed approval without identity documents. The rebuilt citizen app displayed one photo and the verified badge under the name in a single card. Admin and Ops checks used the actual local endpoints and separate web component tests. Live browser rendering was not verified.
+
+With permission, signed out after checking the card. Inspected Arabic login and all three registration steps on the Pixel 8 emulator. With generated images and a fictional address, entered verification using the existing-code link. Confirm was disabled with an empty code. Android Back retained both selections, then returned to details and login. Removed only the two generated gallery images after matching hashes. No further Gmail request or account was needed for this screen check. The full account creation on the redesigned form uses an isolated SMTP test in the integration suite.
+
+### Isolated registration and identity review
+
+31 December 2026, working tree based on 6b3f3cd. Pixel 8 only by owner request. A fictional user registered through the redesigned Arabic Citizen screens against the local test database. The in-memory SMTP receiver accepted a synthetic address only. The countdown prevented a stable accessibility dump during the first code attempt. Used the normal resend after the cooldown and finished registration. This exercise sent no external email.
+
+Created an identified and an anonymous fictional report over REST. Standalone Chromium ran the actual local Admin and Ops web builds in isolated contexts with requests directed to the test Laravel instance. Web checks covered Arabic light and English dark, at 1,320 and 390 CSS px. Neither dialog overflowed horizontally. This is request and rendering evidence, not a realtime latency test. The anonymous detail had no profile button or citizen name. The identified report opened a one-entry history and portrait, with no document fields. Verified the restriction both before and after approval.
+
+Rejected the first pair from Admin. On revisiting My account the citizen saw the replacement request. One selected image left the submit button disabled. Uploading two new sample images restored pending status. The administrator saw both new images and approved revision 2. The audit contained one rejection for revision 1 and one approval for revision 2. The verified badge appeared in the citizen account and the Ops dialog. Checked the account in Arabic and English with light and dark appearances. Restored Arabic, the system appearance and the original ADB forwarding. Signed out, removed the four hash-matched synthetic gallery files and stopped the temporary services. Test records remain in the isolated database. The prior development account's approval was unchanged.
+
+## 31 December long voice review follow-up
+
+**Owner-approved scope (FR-014–018, NFR-003).** Same local Samsung and standalone development package, updated in place. For long voice transcripts (more than 160 trimmed characters or three lines), the chat keeps one review action above the bottom inset. The original remains available in full. On the review form, long originals expand from two lines. The editable description is neither shortened nor silently corrected. Every draft shows the current severity immediately before confirmation. A suggested level has a warning, including when the incident type is unchanged. Two links take the citizen to severity and back to confirmation. Choosing a level is optional and sending still needs an explicit tap.
+
+**Local speech path.** The demo launcher requests one startup decoder step on in-memory silence before serving reports on CUDA. It is best effort. Normal speech still uses the frozen Arabic configuration, VAD and beam 5. On an HTTP disconnect after upload, the service signals the decoder to stop at the next available boundary, discards partial text and cleans up the temp file. This cannot interrupt an active GPU kernel, reserve GPU memory or guarantee lower inference time. No model, data, time limit or production change.
+
+**Verification.** The updated APK passed signature and embedded bundle checks. Regression tests cover a long transcript, original expansion, unchanged type with a suggested severity, review navigation, preserving choices, cancellation, cleanup, opt-in CUDA warmup and startup failure recovery. The joint launcher passed its loopback extraction and silent-audio readiness checks. The readiness check alone does not measure transcription speed.
+
+**Physical recheck.** One new owner-spoken recording on the same Samsung with the updated app. Android measured 59.116 s of microphone use. Following the same timing method as [the earlier set](#31-december-standalone-citizen-and-j9), the linked draft appeared about 73 s from start and the report at about 104 s. The owner saw the warning and deliberately kept Medium. The draft and report both say Medium. This was an identified demo report without a GPS point. Private recording counts went from zero to one to zero, remained zero on recheck, and no app-private audio files or server temporary audio remained. The jump to change a level and return is covered by component tests, not separately confirmed by the owner on the device.
+
+| Time from the recording and API timestamps | Earlier successful long report | Follow-up |
+| --- | ---: | ---: |
+| Recording end to draft, approximate | 19 s | 14 s |
+| Draft to report, including human review | 123 s | 31 s |
+| Recording start to report | 201 s | 104 s |
+
+The follow-up finished below 120 s. The 97 s difference includes 92 s during review. These were separate recordings with different review choices and competing GPU activity. The observations do not establish a causal speedup or a change in model accuracy. Keep the original J9 failure and timing set. A single follow-up is not a new three-duration result.
+
+## 31 December standalone Citizen and J9
+
+**Device and method.** Samsung SM-A065F, Android 15, Arabic. Local ARM64 debug APK based on `6b3f3cd` and the badge change. Embedded JS with developer support off, debug signing and `run-as` retained for testing. The APK does not require Expo Go or Metro. It needs the local demo API over USB. No native files, credentials or APK in Git. Same frozen text model and Whisper large-v3 on the laptop GPU. The owner spoke fictional reports and reviewed and confirmed manually.
+
+**FR-014, FR-018, H7.** Sampled only the private recording directory counts through ADB. Each exercise started at zero, showed a file while recording and returned to zero after the request. Rechecked after two seconds. On the first long attempt, the app showed 00:58 during conversion, not a zero reset at that observation. Android measured 59.101 s of microphone use. The manual form appeared, without an automatic report. Both audio directories and the wider app-private audio filename check were clear. This verifies file removal on these paths, not secure erasure or all crash cases.
+
+**J9, NFR-003.** Approximate elapsed times from first nonzero file observation on the laptop to database report creation, including review, excluding the owner's reply in chat. Counts were polled at subsecond intervals, report timestamps have second precision. Android microphone durations are approximate and distinct from submitted audio duration. One speaker and one phone, not an independent speech evaluation.
+
+| Exercise | Android mic | Draft | Report | Outcome |
+| --- | ---: | ---: | ---: | --- |
+| Short | 10.7 s | ~39 s | ~58 s | One linked report. The owner left anonymity off. The first file count briefly returned to zero and back to one. Timing includes that interval. |
+| Around 30 s | 27.6 s | ~41 s | ~61 s | One anonymous traffic report. |
+| Long, first attempt | 59.1 s | None | None | Manual fallback after ~103 s. No automatic report. |
+| Long, new recording | 59.1 s | ~78 s | ~201 s | One identified fire report. The reviewed draft and report agree on Medium and the market location. High and a bridge landmark were intended in the exercise. The discrepancy cannot be attributed to any single step from the final values. |
+
+**Result.** The three confirmations took approximately 58, 61 and 201 s. Median 61 s, worst 201 s. The target requires **both** below 120 s. J9 did not pass. The successful long request spent approximately 123 s between draft creation and confirmation, including manual review. The first long failure is recorded separately, not counted as a success or substituted silently. This is a recheck on a different phone, not a controlled speed comparison.
+
+All three confirmed reports had no device point. Anonymity matched the owner's choices in both the reviewed draft and linked report. Only the middle one was anonymous. The owner confirmed leaving it off in the short and long runs. The new recording was not a replay of the failed request. Final private audio and server temporary file counts were zero.
+
+**Long-clip failure.** A second local GPU workload began shortly before the first long recording. The GPU had only 17–49 MiB free during follow-up. The AI temporary file was present after Laravel returned the fallback. It cleared automatically by 16:53:48 local time, after the competing workload ended. Laravel's 40 s transcription cap limits waiting while inference can continue (S8 §3.6). The timing is consistent with contention and a timeout. No captured response code proves the precise cause. No change to limits, weights, or concurrent jobs. For the demonstration, leave the GPU available for Whisper. The earlier Huawei misses remain in the record. Another GPU process was seen during the retry. The machine was not isolated.
+
+## 31 December foreground chat outage
+
+**FR-025, Samsung SM-A065F, Expo Go 57.0.9, 6b3f3cd.** The anonymous test report stayed open on the same chat screen. Observed a live reference message, then interrupted only the phone's Reverb tunnel through a temporary loopback relay. REST, Web Ops and the device network remained available. Two dispatcher sends returned 201 during the interruption. Neither was visible until the direct tunnel was restored. Both appeared once in visual order without a manual read or navigation. Sent a fourth message after recovery and verified all four rows in order, without duplicates. No claim about complete internet loss or maximum reconnect time. Restored the original USB forwarding.
+
 ## 31 December immediate field action and location review
 
 **FR-033.** After the correction, used a separate fictional anonymous report without GPS. A dispatcher assigned it in Web Ops. An authenticated Field API client moved the unit en route and on site and submitted one text action (201). On the already open detail page, one `field_action.created` event triggered one field-action read. The text was visible 1.480 s from starting the POST, before mission completion, without a navigation or reload. One copy remained after completion and both status events. Closed the drill. This local measurement includes request and rendering time. The Field submission used the real API, not a new handset run.

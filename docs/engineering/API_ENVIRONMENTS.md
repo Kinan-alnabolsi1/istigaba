@@ -46,7 +46,7 @@ The mobile apps read `process.env.EXPO_PUBLIC_API_BASE_URL` in `src/lib/api.ts`.
   - `EXPO_PUBLIC_MOCK_API_BASE_URL` (Prism, **no** `/api/v1`).
 - An explicit selector, `EXPO_PUBLIC_API_TARGET=mock|api`, is set by two scripts, e.g. `start:mock` and `start:api`. Expo loads only `.env`, `.env.local` and `.env.<NODE_ENV>` files, so the scripts set the variable themselves.
 - `src/lib/api.ts` picks the URL from `EXPO_PUBLIC_API_TARGET`. If the selected URL is empty, it fails loudly with a dev-only message instead of silently falling back to the other target.
-- The app shows the active target in development builds. For example, log it once at start-up, or show a small dev-only badge with i18n text.
+- Development builds show a localized badge only for Prism. The real API has no overlay in either app (owner decision, 31 December 2026). The explicit API selector and release guard are unchanged.
 
 Host addresses from a phone or emulator:
 

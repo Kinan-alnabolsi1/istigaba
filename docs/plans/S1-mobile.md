@@ -2,6 +2,10 @@
 
 Status: **Approved by the owner on 2026-11-27.** Progress is logged in `docs/progress-mobile.md` (append-only); `docs/progress.md` is never edited by Track B.
 
+**31 December 2026.** Owner-authorized citizen registration extension implemented in this checkout. See [S1 registration](S1.md#registration-extension--31-december-2026-fr-001-fr-009-fr-023-fr-034-nfr-011-nfr-014) and [Android evidence](../verification/joint-acceptance.md). Email OTP and both document sides are mandatory for new accounts. Portrait is optional. Status is shown on focus and rejected document pairs can be replaced. Existing users can sign in normally.
+
+**31 December · UI follow-up (FR-001, FR-009).** One registration route keeps credentials and images out of navigation parameters. Separate screens collect account details, both identity images and the email code. Sending the code advances to verification. Returning to documents preserves the selections. Editing the address invalidates the previous code in the form. The account header uses a single portrait or initial and places the current status alongside the role. Rejected users retain the replacement action.
+
 ## Context
 
 S0 is complete (CI green; dev env verified on this machine 2026-11-27). S1 Identity (FR-001..004) runs in parallel on `main`:

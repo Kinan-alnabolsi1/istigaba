@@ -30,7 +30,9 @@ Red first, IDs in the names: `ai-review-guidance.test.tsx`, `attachments.test.ts
 
 ## 4. Status
 
-Implemented on 2026-12-29; not committed (waiting for the owner's review). Results and counts: `docs/progress-mobile.md`, section 2026-12-29.
+Published in `f71b481`. The table below records the original 29 December test state. See [joint evidence](../verification/joint-acceptance.md) for subsequent physical checks.
+
+On 29–31 December, Huawei covered H3 with human speech and H4 with both media types. Samsung covered H1 and H2 and [foreground reconnection](../verification/joint-acceptance.md#31-december-foreground-chat-outage). The denied-read count for H6 is an automated regression check. A reconnect does not force a 403. H5 was not provoked, H7 retained a nonzero timer during conversion on the [Samsung build](../verification/joint-acceptance.md#31-december-standalone-citizen-and-j9) and H8 has emulator evidence. No frame-by-frame observation or Huawei timer retest is claimed.
 
 | Id | Jest / Prism | Emulator (Pixel_8, API 37, local real API) | Physical Huawei |
 |---|---|---|---|

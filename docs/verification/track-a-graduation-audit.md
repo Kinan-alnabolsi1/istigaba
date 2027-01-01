@@ -4,6 +4,12 @@
 
 Track A published the five corrections in the release ending at `e5e8fc6`. Track B published six commits through `efbc394`. [All four CI jobs passed](https://github.com/Kinan-alnabolsi1/istigaba/actions/runs/52013377368). Track A fast-forwarded with no overlap and verified identical hashes for all seven local files, including the untracked START-HERE update. The local PHP launcher and these notes are outside that CI run. The four S10 failures from 26 December are closed. The [S9 review](#s9-mobile-review) records the original findings and their follow-up.
 
+## 31 December local addendum
+
+The [registration follow-up](joint-acceptance.md#31-december--follow-up-to-the-registration-pause) records the resumed 48 real-API checks, Pixel 8 signup and verification badge. [S1](../plans/S1.md) records the change in scope and mail setup. The owner configured Gmail locally. The owner confirmed Gmail delivery to a second mailbox and completed registration on the Pixel 8 emulator. After the authorized admin API approval, the citizen account and dispatcher profile API both showed the updated status. These results are local and do not extend published CI, device evidence or production acceptance.
+
+The later [isolated registration test](joint-acceptance.md#isolated-registration-and-identity-review) covered the redesigned screens, document rejection and replacement, approval and anonymous history isolation on Pixel 8 and local web clients. Physical signup with this revision was excluded by the owner. Use the December 31 device notes for the current chat, map and voice evidence.
+
 ## S9 mobile review
 
 **28 December update.** Track B published the denial and retry fixes in `478a050` and notes in `2f2e7b8`. [CI passed 4/4](https://github.com/Kinan-alnabolsi1/istigaba/actions/runs/52168044796). Track A fast-forwarded and verified identical contents of all 14 local files. The same five external checks passed. The three changed chat suites passed 85/85 on recheck. In the first combined run with real J6, the initial-denial test in `chat-realtime.test.tsx` observed six list calls against a maximum of two. It passed in isolation and in the three-suite recheck. Preserve the assertion and investigate the timing sensitivity if reproduced. No unauthorized read was observed. Joint reconnect remains open.
@@ -96,10 +102,10 @@ The [SRS](../srs.md) defines the requirements. Later approved decisions and exec
 
 | Requirement | Slice | Status | Evidence and remaining boundary | Tagged files / example |
 |---|---|---|---|---|
-| NFR-001 | S3 | Joint | Manual report under 60 s. No tagged timing test or signed device measurement found. Time from opening the manual flow to the received state. | 0 |
+| NFR-001 | S3 | Joint | The Samsung drill reached receipt by 50.895 s for a manual report without attachments. One local observation under 60 s. No general device acceptance claimed. | 0 |
 | NFR-002 | S6–7 | A + Joint | [Local Chrome map](joint-acceptance.md#local-map-timing) passed 3/3. Worst POST start to visible matching marker was 1.499 s. Phone and deployment conditions remain separate. | 16 · [ReportEvents](../../apps/api/tests/Feature/Realtime/ReportEventsTest.php) |
 | NFR-003 | S8 | Decision | Huawei guided J9 missed 120 s. Median ~196 s and worst ~410 s including review and waiting. Formal production-class timing deferred to deployment. | 8 · [test_speech_eval.py](../../apps/ai-service/tests/test_speech_eval.py) |
-| NFR-004 | S6–10 | A + Joint | Live lists verified with local Web Ops. Check mobile reconnect and foreground catch-up with the published client. | 11 · [ReportEvents](../../apps/api/tests/Feature/Realtime/ReportEventsTest.php) |
+| NFR-004 | S6–10 | A + Joint | Live lists verified with local Web Ops. Samsung recovered both missed messages after a foreground Reverb interruption, once each and in order. | 11 · [ReportEvents](../../apps/api/tests/Feature/Realtime/ReportEventsTest.php) |
 | NFR-005 | S8 | Decision | Synthetic type target passed. Broad local-dialect emergency generalization remains open under G-METRICS. | 5 · [test_gp7.py](../../apps/ai-service/tests/test_gp7.py) |
 | NFR-006 | S1 | A | Expiring access and refresh tokens, rotation, reuse detection and revocation. Row retention is separate. | 34 · [Login](../../apps/api/tests/Feature/Identity/LoginTest.php) |
 | NFR-007 | S1–11 | A | Route permissions, policies, role denials and private channels. See route parity evidence. | 49 · [RevealReporterIdentity](../../apps/api/tests/Feature/Admin/RevealReporterIdentityTest.php) |
@@ -113,7 +119,7 @@ The [SRS](../srs.md) defines the requirements. Later approved decisions and exec
 | NFR-015 | S8 | A + Joint | Temporary audio deletion on success and failure. Verify phone storage behavior during the joint pass. | 6 · [CreateAiDraftFromAudio](../../apps/api/tests/Feature/AiDrafts/CreateAiDraftFromAudioTest.php) |
 | NFR-016 | S1–11 | A + B | Role-specific responses and protected media. Verify expired-session clearing on mobile. Existing open socket risk below. | 8 · [RevealAndReportPrivacy](../../apps/api/tests/Privacy/RevealAndReportPrivacyTest.php) |
 | NFR-017 | S1/6/8 | A | AI purge and health, read notification cleanup and permanent records documented. Refresh pruning and interrupted probe recovery tested. | 7 · [RefreshRetention](../../apps/api/tests/Feature/Identity/RefreshRetentionTest.php) |
-| NFR-018 | S0–11 | Joint | Responsive bilingual screens, loading and keyboard evidence. Owner and device usability review remains qualitative. | 3 · [statistics](../../apps/web-ops/test/statistics.test.tsx) |
+| NFR-018 | S0–11 | Joint | Bilingual account and review screens checked on the emulator and web. Owner and device usability review remains qualitative. | 3 · [statistics](../../apps/web-ops/test/statistics.test.tsx) |
 | NFR-019 | S3/8 | A + Joint | Voice input and recovery exist. Physical microphone and accessibility walkthrough pending. No participant study claimed. | 3 · [ai-voice](../../apps/mobile-citizen/test/ai-voice.test.tsx) |
 | NFR-020 | S8 | A + Joint | Real 503 text and voice fallback passed on emulator. Retain physical J7. | 14 · [AiErrorRendering](../../apps/api/tests/Feature/AiDrafts/AiErrorRenderingTest.php) |
 | NFR-021 | S0–11 | A + Decision | Module boundaries, queues, pagination and aggregation support expansion. No throughput claim. Spatial indexes deferred. | 1 · [Modules](../../apps/api/tests/Architecture/ModulesTest.php) |
@@ -166,7 +172,7 @@ The previous test setup issue is closed by [B's independent dispatcher client](.
 
 The [device and Ops evidence](joint-acceptance.md) supersedes the historical handoff below. The Huawei picker, chat denial regression, background recovery, Field recovery and attachment, Samsung GPS, SOS, geographic alerts, report review, analytics and audit have local evidence. The dispatcher received a new field action before completion after the FR-033 fix. The owner authorized a Citizen review correction to remove an attached fix. The original audio, training and deployment restrictions remain in force.
 
-The guided J9 median and worst exceeded 120 seconds. Physical proof of private recording deletion requires a device build. A continuous foreground chat outage on a phone and a standalone marker timing remain distinct from the observed background recovery and cluster timing. Production-class tests and a multi-speaker evaluation are deferred to deployment. No production activation.
+The earlier guided J9 median and worst exceeded 120 seconds. The [standalone Samsung recheck](joint-acceptance.md#31-december-standalone-citizen-and-j9) verified private file removal. Its median was ~61 s and the worst was ~201 s. The original timing set missed its target. A [single long follow-up](joint-acceptance.md#31-december-long-voice-review-follow-up) took ~104 s after the review changes. It does not replace the three-duration result. The subsequent [phone chat interruption](joint-acceptance.md#31-december-foreground-chat-outage) passed. The map timing measures the selectable cluster, not the standalone marker. Production-class tests and a multi-speaker evaluation are deferred to deployment. No production activation.
 
 ## Historical handoff from 28 December
 
