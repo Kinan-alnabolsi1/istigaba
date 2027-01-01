@@ -92,6 +92,19 @@ Table role_permissions {
   }
 }
 
+Table citizen_identities {
+  user_id uuid [pk, ref: > users.id]
+  email_verified_at timestamptz [not null]
+  portrait text [note: 'Encrypted optional profile image']
+  id_front text [not null, note: 'Encrypted, administrator review only']
+  id_back text [not null, note: 'Encrypted, administrator review only']
+  review_status varchar(16) [not null, default: 'pending']
+  reviewed_by uuid [ref: > users.id]
+  reviewed_at timestamptz
+  submitted_at timestamptz [not null, default: `now()`]
+  revision int [not null, default: 1]
+}
+
 Table users {
   id uuid [pk, default: `gen_random_uuid()`]
   role_id int [not null, ref: > roles.id]

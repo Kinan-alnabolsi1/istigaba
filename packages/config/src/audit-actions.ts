@@ -3,6 +3,8 @@
 // has a label in @istigaba/i18n `web.admin.audit.actions`.
 
 export const AUDIT_ACTIONS = [
+  'citizen.documents_view',
+  'citizen.documents_review',
   'auth.lockout',
   'user.create',
   'user.update',

@@ -126,7 +126,14 @@ describe('session controller', () => {
 
   it('FR-001 register then logs in with the same credentials', async () => {
     const { api, session } = setup();
-    const body = { full_name: 'Sara Ahmad', phone: '+963900000000', ...credentials };
+    const body = {
+      full_name: 'Sara Ahmad',
+      phone: '+963900000000',
+      otp: '123456',
+      id_front: 'YQ==',
+      id_back: 'Yg==',
+      ...credentials,
+    };
 
     const me = await session.register(body);
 

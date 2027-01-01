@@ -532,6 +532,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/registration-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** [FR-001] Send a single-use code to the signup email */
+        post: operations["sendRegistrationCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** [FR-001] Show my identity review status */
+        get: operations["getMyIdentityStatus"];
+        put?: never;
+        /** [FR-001] Resubmit both sides of a rejected document */
+        post: operations["replaceMyIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{userId}/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** [FR-034] Read both encrypted document images for manual review. Access is audited. */
+        get: operations["getCitizenDocuments"];
+        put?: never;
+        /** [FR-034] Approve or reject the submitted revision */
+        post: operations["reviewCitizenDocuments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operations/reports/{reportId}/citizen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** [FR-023, FR-009] Only identified reports open this view. Ten identified reports per page. Never returns document images. */
+        get: operations["getOperationsCitizenProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/register": {
         parameters: {
             query?: never;
@@ -543,7 +613,7 @@ export interface paths {
         put?: never;
         /**
          * [FR-001] Register a citizen account
-         * @description Creates a **Citizen** account only. Staff accounts (Dispatcher, Field Unit Representative, System Administrator) are created through `createUser`. Prevents duplicate accounts by unique email and phone.
+         * @description Creates a **Citizen** account only. Staff accounts (Dispatcher, Field Unit Representative, System Administrator) are created through `createUser`. Requires a six-digit email code and both document sides. A portrait is optional. Manual review does not block reporting. Prevents duplicate accounts by unique email and phone. Registration attempts have a separate limit of 15 per hour and 45 per 24 hours per IP.
          *
          *     **Authorization**
          *     - Public (no authentication).
@@ -914,7 +984,7 @@ export interface paths {
          *     - Low confidence: `extracted_type` and/or `extracted_severity` are `null`. That is the only low-confidence signal; no confidence score or model information is returned by any operation.
          *     - 503 `ai_component_unavailable` with `fallback: manual_report`: the assistant is not activated, the AI component is unavailable or busy, inference failed or produced an unusable answer, or the server's time budget ran out. No draft is stored; switch to the manual report. **Until the assistant is activated, every create request returns this 503 quickly.**
          *     - 500 `internal_error`: a server fault after the AI answered; no draft is shown to the client. Retrying creates a new draft (this operation has no idempotency key); a draft the client never saw is never exposed and expires after 7 days.
-         *     - Quota: text and voice drafts share the 10 per hour per user limit (429 `rate_limited`). Only requests in which AI processing ran or may have run count. Requests rejected before any AI call (400, 413, 422, a 503 before the call) and the 429 itself don't.
+         *     - Quota: text and voice drafts share one citizen allowance with manual reports and new SOS requests (15 per hour and 45 per 24 hours) (429 `rate_limited`). Only requests in which AI processing ran or may have run count. Requests rejected before any AI call (400, 413, 422, a 503 before the call) and the 429 itself don't.
          *     - The draft expires 168 hours (7 days) after its creation, its last successful edit or its first cancellation, and returns 404 from that moment (see `getAiDraft`).
          *     - Audio: m4a, mp3 or wav, at most 5 MiB and at most 60 seconds of playable audio (measured without rounding, D-24); otherwise 422 `validation_failed` with `errors.audio`. A file that can't be checked in time is not called invalid: that case is a 503 with the fallback.
          *     - Request body over 6 MiB (6291456 bytes): 413 `payload_too_large`. A 413 sent by a proxy may have a non-JSON body; treat any 413 as "file too large".
@@ -952,7 +1022,7 @@ export interface paths {
          *     - Low confidence: `extracted_type` and/or `extracted_severity` are `null`. That is the only low-confidence signal; no confidence score or model information is returned by any operation.
          *     - 503 `ai_component_unavailable` with `fallback: manual_report`: the assistant is not activated, the AI component is unavailable or busy, inference failed or produced an unusable answer, or the server's time budget ran out. No draft is stored; switch to the manual report. **Until the assistant is activated, every create request returns this 503 quickly.**
          *     - 500 `internal_error`: a server fault after the AI answered; no draft is shown to the client. Retrying creates a new draft (this operation has no idempotency key); a draft the client never saw is never exposed and expires after 7 days.
-         *     - Quota: text and voice drafts share the 10 per hour per user limit (429 `rate_limited`). Only requests in which AI processing ran or may have run count. Requests rejected before any AI call (400, 413, 422, a 503 before the call) and the 429 itself don't.
+         *     - Quota: text and voice drafts share one citizen allowance with manual reports and new SOS requests (15 per hour and 45 per 24 hours) (429 `rate_limited`). Only requests in which AI processing ran or may have run count. Requests rejected before any AI call (400, 413, 422, a 503 before the call) and the 429 itself don't.
          *     - The draft expires 168 hours (7 days) after its creation, its last successful edit or its first cancellation, and returns 404 from that moment (see `getAiDraft`).
          *     - Request body over 32 KiB (32768 bytes): 413 `payload_too_large`. The text is never truncated; keep it in the composer.
          *     - Text the assistant can't process in full: 422 `input_too_long` with `errors.input_text`, checked before any AI processing and not counted in the quota. There is no published character limit (`input_text` has no `maxLength`).
@@ -1062,7 +1132,7 @@ export interface paths {
          *     - The body may be `{}` or empty; `location` (device location) is the report's only map point. Text locations are never geocoded.
          *     - Request body over 32 KiB (32768 bytes): 413 `payload_too_large`.
          *     - 404 for a missing, foreign, expired or purged draft (expiry is checked after the row lock). 409 `invalid_state_transition` for a cancelled draft.
-         *     - Quota: shares the manual-report limit (10 per hour and 30 per day per user); a replay of an already confirmed draft isn't counted. A confirmed draft never expires.
+         *     - Quota: the draft was counted at inference. Neither confirmation nor replay uses a second slot in the citizen report allowance. A confirmed draft never expires.
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1286,7 +1356,9 @@ export interface paths {
         put?: never;
         /**
          * [FR-007, FR-008, FR-009] Create a manual report
-         * @description Creates a report with `source = manual`, `current_status = received`, `reporter_id` = caller, plus the first `report_timeline` row (changed_by null = system). The report type must not be the SOS type (422 `sos_type_not_allowed`, D-25). `is_anonymous = true` hides identity from operators and field units only; the caller still tracks and chats about the report. Attachments (images, video, short voice note) are stored as `report_attachments`; the manual voice note is a normal attachment and is NOT subject to the AI-voice deletion rule. The report and its first timeline row are created in one transaction and the `report.created` event is broadcast to `private-operations` after commit (REALTIME_EVENTS §3.1). Clients must not automatically replay this POST. If the outcome is uncertain, check My Reports before submitting again (S3 manual reporting exception to D-10).
+         * @description Manual attempts share the citizen allowance of 15 per hour and 45 per 24 hours with new SOS requests and AI draft processing. Attempts reaching the report limiter count even if validation fails.
+         *
+         *     Creates a report with `source = manual`, `current_status = received`, `reporter_id` = caller, plus the first `report_timeline` row (changed_by null = system). The report type must not be the SOS type (422 `sos_type_not_allowed`, D-25). `is_anonymous = true` hides identity from operators and field units only; the caller still tracks and chats about the report. Attachments (images, video, short voice note) are stored as `report_attachments`; the manual voice note is a normal attachment and is NOT subject to the AI-voice deletion rule. The report and its first timeline row are created in one transaction and the `report.created` event is broadcast to `private-operations` after commit (REALTIME_EVENTS §3.1). Clients must not automatically replay this POST. If the outcome is uncertain, check My Reports before submitting again (S3 manual reporting exception to D-10).
          *
          *     **Authorization**
          *     - Authentication required (Bearer JWT).
@@ -1323,7 +1395,7 @@ export interface paths {
          *     - A replay returns the report's current state (its status may have moved on), never a second report.
          *     - A second request with the same key while the first is still running waits for the first and then replays it. If it cannot wait long enough it gets 500 and a retry with the same key replays.
          *     - Only successful creations are remembered. After a 4xx, 429 or 500 the same key can be used again.
-         *     - Replays do not count toward the SOS rate limit (3 per minute and 10 per hour per user).
+         *     - New SOS requests have a burst limit of 5 per minute per user. They share the citizen allowance of 15 per hour and 45 per 24 hours with manual reports and AI draft processing. Replays of a stored key use neither allowance.
          *     - The report gets `priority_score = 495`, the highest value in the queue score table, so an open SOS is listed first in the dispatcher queue (FR-022).
          *
          *     **Authorization**
@@ -2115,7 +2187,54 @@ export interface components {
             /** Format: uri */
             download_url: string;
         };
+        /** @description Base64-encoded JPEG, PNG or WebP, maximum 4 MiB decoded and 16 megapixels. Responses use JPEG. */
+        CitizenImage: string;
+        RegistrationCodeRequest: {
+            /** Format: email */
+            email: string;
+        };
+        IdentityReplacement: {
+            revision: number;
+            id_front: components["schemas"]["CitizenImage"];
+            id_back: components["schemas"]["CitizenImage"];
+        };
+        IdentityDecision: {
+            revision: number;
+            /** @enum {string} */
+            decision: "approved" | "rejected";
+        };
+        CitizenStatus: {
+            /** @enum {string} */
+            status: "legacy" | "pending" | "approved" | "rejected";
+            revision: number;
+            portrait: string | null;
+        };
+        CitizenDocuments: components["schemas"]["CitizenStatus"] & {
+            id_front: string;
+            id_back: string;
+        };
+        OperationsCitizenProfile: {
+            /** @enum {string} */
+            status: "legacy" | "pending" | "approved" | "rejected";
+            revision: number;
+            portrait: string | null;
+            full_name: string;
+            phone: string | null;
+            has_more: boolean;
+            reports: {
+                /** Format: uuid */
+                id: string;
+                type: string;
+                status: string;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
         RegisterRequest: {
+            otp: string;
+            id_front: components["schemas"]["CitizenImage"];
+            id_back: components["schemas"]["CitizenImage"];
+            portrait?: components["schemas"]["CitizenImage"];
             full_name: string;
             /** Format: email */
             email: string;
@@ -3851,6 +3970,182 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    sendRegistrationCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Completed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMyIdentityStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized, non-cacheable response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitizenStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    replaceMyIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityReplacement"];
+            };
+        };
+        responses: {
+            /** @description Completed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCitizenDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized, non-cacheable response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitizenDocuments"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reviewCitizenDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityDecision"];
+            };
+        };
+        responses: {
+            /** @description Completed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getOperationsCitizenProfile: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. */
+                page?: components["parameters"]["PageParam"];
+            };
+            header?: never;
+            path: {
+                reportId: components["parameters"]["ReportIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized, non-cacheable response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsCitizenProfile"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];

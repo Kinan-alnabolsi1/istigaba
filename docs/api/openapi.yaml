@@ -1203,6 +1203,207 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
       security: []
+  /auth/registration-code:
+    post:
+      tags: ["Authentication"]
+      operationId: sendRegistrationCode
+      summary: "[FR-001] Send a single-use code to the signup email"
+      x-fr: [FR-001]
+      x-nfr: [NFR-007, NFR-014]
+      x-entities: [users]
+      x-mechanism: endpoint
+      x-rate-limited: true
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationCodeRequest"
+      responses:
+        "204": {description: Completed.}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /me/identity:
+    get:
+      tags: ["Current User"]
+      operationId: getMyIdentityStatus
+      summary: "[FR-001] Show my identity review status"
+      x-fr: [FR-001]
+      x-nfr: [NFR-007, NFR-014]
+      x-entities: [users, citizen_identities]
+      x-mechanism: endpoint
+      x-rate-limited: true
+      x-required-roles: ["Citizen"]
+      responses:
+        "200":
+          description: Authorized, non-cacheable response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CitizenStatus"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: ["Current User"]
+      operationId: replaceMyIdentity
+      summary: "[FR-001] Resubmit both sides of a rejected document"
+      x-fr: [FR-001]
+      x-nfr: [NFR-007, NFR-014]
+      x-entities: [users, citizen_identities]
+      x-mechanism: endpoint
+      x-rate-limited: true
+      x-required-roles: ["Citizen"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentityReplacement"
+      responses:
+        "204": {description: Completed.}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /admin/users/{userId}/identity:
+    get:
+      tags: ["User Management"]
+      operationId: getCitizenDocuments
+      summary: "[FR-034] Read both encrypted document images for manual review. Access is audited."
+      x-fr: [FR-034]
+      x-nfr: [NFR-007, NFR-014]
+      x-entities: [users, citizen_identities]
+      x-mechanism: endpoint
+      x-rate-limited: true
+      x-required-roles: ["System Administrator"]
+      x-required-permissions: [user.manage]
+      parameters:
+        - $ref: "#/components/parameters/UserIdPath"
+      responses:
+        "200":
+          description: Authorized, non-cacheable response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CitizenDocuments"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: ["User Management"]
+      operationId: reviewCitizenDocuments
+      summary: "[FR-034] Approve or reject the submitted revision"
+      x-fr: [FR-034]
+      x-nfr: [NFR-007, NFR-014]
+      x-entities: [users, citizen_identities]
+      x-mechanism: endpoint
+      x-rate-limited: true
+      x-required-roles: ["System Administrator"]
+      x-required-permissions: [user.manage]
+      parameters:
+        - $ref: "#/components/parameters/UserIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentityDecision"
+      responses:
+        "204": {description: Completed.}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /operations/reports/{reportId}/citizen:
+    get:
+      tags: ["Operations Room"]
+      operationId: getOperationsCitizenProfile
+      summary: "[FR-023, FR-009] Only identified reports open this view. Ten identified reports per page. Never returns document images."
+      x-fr: [FR-023, FR-009]
+      x-nfr: [NFR-007, NFR-014]
+      x-entities: [users, citizen_identities, reports]
+      x-mechanism: endpoint
+      x-rate-limited: true
+      x-required-roles: ["Dispatcher"]
+      x-required-permissions: [report.view]
+      parameters:
+        - $ref: "#/components/parameters/ReportIdPath"
+        - $ref: "#/components/parameters/PageParam"
+      responses:
+        "200":
+          description: Authorized, non-cacheable response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationsCitizenProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /auth/register:
     post:
       tags:
@@ -1210,7 +1411,7 @@ paths:
       operationId: registerCitizen
       summary: "[FR-001] Register a citizen account"
       description: |-
-        Creates a **Citizen** account only. Staff accounts (Dispatcher, Field Unit Representative, System Administrator) are created through `createUser`. Prevents duplicate accounts by unique email and phone.
+        Creates a **Citizen** account only. Staff accounts (Dispatcher, Field Unit Representative, System Administrator) are created through `createUser`. Requires a six-digit email code and both document sides. A portrait is optional. Manual review does not block reporting. Prevents duplicate accounts by unique email and phone. Registration attempts have a separate limit of 15 per hour and 45 per 24 hours per IP.
 
         **Authorization**
         - Public (no authentication).
@@ -2225,7 +2426,7 @@ paths:
         - Low confidence: `extracted_type` and/or `extracted_severity` are `null`. That is the only low-confidence signal; no confidence score or model information is returned by any operation.
         - 503 `ai_component_unavailable` with `fallback: manual_report`: the assistant is not activated, the AI component is unavailable or busy, inference failed or produced an unusable answer, or the server's time budget ran out. No draft is stored; switch to the manual report. **Until the assistant is activated, every create request returns this 503 quickly.**
         - 500 `internal_error`: a server fault after the AI answered; no draft is shown to the client. Retrying creates a new draft (this operation has no idempotency key); a draft the client never saw is never exposed and expires after 7 days.
-        - Quota: text and voice drafts share the 10 per hour per user limit (429 `rate_limited`). Only requests in which AI processing ran or may have run count. Requests rejected before any AI call (400, 413, 422, a 503 before the call) and the 429 itself don't.
+        - Quota: text and voice drafts share one citizen allowance with manual reports and new SOS requests (15 per hour and 45 per 24 hours) (429 `rate_limited`). Only requests in which AI processing ran or may have run count. Requests rejected before any AI call (400, 413, 422, a 503 before the call) and the 429 itself don't.
         - The draft expires 168 hours (7 days) after its creation, its last successful edit or its first cancellation, and returns 404 from that moment (see `getAiDraft`).
         - Audio: m4a, mp3 or wav, at most 5 MiB and at most 60 seconds of playable audio (measured without rounding, D-24); otherwise 422 `validation_failed` with `errors.audio`. A file that can't be checked in time is not called invalid: that case is a 503 with the fallback.
         - Request body over 6 MiB (6291456 bytes): 413 `payload_too_large`. A 413 sent by a proxy may have a non-JSON body; treat any 413 as "file too large".
@@ -2304,7 +2505,7 @@ paths:
         - Low confidence: `extracted_type` and/or `extracted_severity` are `null`. That is the only low-confidence signal; no confidence score or model information is returned by any operation.
         - 503 `ai_component_unavailable` with `fallback: manual_report`: the assistant is not activated, the AI component is unavailable or busy, inference failed or produced an unusable answer, or the server's time budget ran out. No draft is stored; switch to the manual report. **Until the assistant is activated, every create request returns this 503 quickly.**
         - 500 `internal_error`: a server fault after the AI answered; no draft is shown to the client. Retrying creates a new draft (this operation has no idempotency key); a draft the client never saw is never exposed and expires after 7 days.
-        - Quota: text and voice drafts share the 10 per hour per user limit (429 `rate_limited`). Only requests in which AI processing ran or may have run count. Requests rejected before any AI call (400, 413, 422, a 503 before the call) and the 429 itself don't.
+        - Quota: text and voice drafts share one citizen allowance with manual reports and new SOS requests (15 per hour and 45 per 24 hours) (429 `rate_limited`). Only requests in which AI processing ran or may have run count. Requests rejected before any AI call (400, 413, 422, a 503 before the call) and the 429 itself don't.
         - The draft expires 168 hours (7 days) after its creation, its last successful edit or its first cancellation, and returns 404 from that moment (see `getAiDraft`).
         - Request body over 32 KiB (32768 bytes): 413 `payload_too_large`. The text is never truncated; keep it in the composer.
         - Text the assistant can't process in full: 422 `input_too_long` with `errors.input_text`, checked before any AI processing and not counted in the quota. There is no published character limit (`input_text` has no `maxLength`).
@@ -2541,7 +2742,7 @@ paths:
         - The body may be `{}` or empty; `location` (device location) is the report's only map point. Text locations are never geocoded.
         - Request body over 32 KiB (32768 bytes): 413 `payload_too_large`.
         - 404 for a missing, foreign, expired or purged draft (expiry is checked after the row lock). 409 `invalid_state_transition` for a cancelled draft.
-        - Quota: shares the manual-report limit (10 per hour and 30 per day per user); a replay of an already confirmed draft isn't counted. A confirmed draft never expires.
+        - Quota: the draft was counted at inference. Neither confirmation nor replay uses a second slot in the citizen report allowance. A confirmed draft never expires.
 
         **Authorization**
         - Authentication required (Bearer JWT).
@@ -3004,6 +3205,8 @@ paths:
       operationId: createManualReport
       summary: "[FR-007, FR-008, FR-009] Create a manual report"
       description: |-
+        Manual attempts share the citizen allowance of 15 per hour and 45 per 24 hours with new SOS requests and AI draft processing. Attempts reaching the report limiter count even if validation fails.
+
         Creates a report with `source = manual`, `current_status = received`, `reporter_id` = caller, plus the first `report_timeline` row (changed_by null = system). The report type must not be the SOS type (422 `sos_type_not_allowed`, D-25). `is_anonymous = true` hides identity from operators and field units only; the caller still tracks and chats about the report. Attachments (images, video, short voice note) are stored as `report_attachments`; the manual voice note is a normal attachment and is NOT subject to the AI-voice deletion rule. The report and its first timeline row are created in one transaction and the `report.created` event is broadcast to `private-operations` after commit (REALTIME_EVENTS §3.1). Clients must not automatically replay this POST. If the outcome is uncertain, check My Reports before submitting again (S3 manual reporting exception to D-10).
 
         **Authorization**
@@ -3160,7 +3363,7 @@ paths:
         - A replay returns the report's current state (its status may have moved on), never a second report.
         - A second request with the same key while the first is still running waits for the first and then replays it. If it cannot wait long enough it gets 500 and a retry with the same key replays.
         - Only successful creations are remembered. After a 4xx, 429 or 500 the same key can be used again.
-        - Replays do not count toward the SOS rate limit (3 per minute and 10 per hour per user).
+        - New SOS requests have a burst limit of 5 per minute per user. They share the citizen allowance of 15 per hour and 45 per 24 hours with manual reports and AI draft processing. Replays of a stored key use neither allowance.
         - The report gets `priority_score = 495`, the highest value in the queue score table, so an open SOS is listed first in the dispatcher queue (FR-022).
 
         **Authorization**
@@ -5733,6 +5936,69 @@ components:
         download_url:
           type: string
           format: uri
+    CitizenImage:
+      type: string
+      description: Base64-encoded JPEG, PNG or WebP, maximum 4 MiB decoded and 16 megapixels. Responses use JPEG.
+      minLength: 4
+      maxLength: 5592408
+    RegistrationCodeRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: {type: string, format: email, maxLength: 255}
+    IdentityReplacement:
+      type: object
+      additionalProperties: false
+      required: [revision, id_front, id_back]
+      properties:
+        revision: {type: integer, minimum: 1}
+        id_front: { $ref: "#/components/schemas/CitizenImage" }
+        id_back: { $ref: "#/components/schemas/CitizenImage" }
+    IdentityDecision:
+      type: object
+      additionalProperties: false
+      required: [revision, decision]
+      properties:
+        revision: {type: integer, minimum: 1}
+        decision: {type: string, enum: [approved, rejected]}
+    CitizenStatus:
+      type: object
+      required: [status, revision, portrait]
+      properties:
+        status: {type: string, enum: [legacy, pending, approved, rejected]}
+        revision: {type: integer, minimum: 0}
+        portrait: {type: [string, "null"]}
+    CitizenDocuments:
+      allOf:
+        - $ref: "#/components/schemas/CitizenStatus"
+        - type: object
+          required: [id_front, id_back]
+          properties:
+            id_front: {type: string}
+            id_back: {type: string}
+    OperationsCitizenProfile:
+      type: object
+      additionalProperties: false
+      required: [status, revision, portrait, full_name, phone, reports, has_more]
+      properties:
+        status: {type: string, enum: [legacy, pending, approved, rejected]}
+        revision: {type: integer}
+        portrait: {type: [string, "null"]}
+        full_name: {type: string}
+        phone: {type: [string, "null"]}
+        has_more: {type: boolean}
+        reports:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, type, created_at, status]
+            properties:
+              id: {type: string, format: uuid}
+              type: {type: string}
+              status: {type: string}
+              created_at: {type: string, format: date-time}
     RegisterRequest:
       type: object
       required:
@@ -5740,8 +6006,15 @@ components:
         - email
         - phone
         - password
+        - otp
+        - id_front
+        - id_back
       additionalProperties: false
       properties:
+        otp: {type: string, pattern: '^[0-9]{6}$', writeOnly: true}
+        id_front: { $ref: "#/components/schemas/CitizenImage" }
+        id_back: { $ref: "#/components/schemas/CitizenImage" }
+        portrait: { $ref: "#/components/schemas/CitizenImage" }
         full_name:
           type: string
           minLength: 1

@@ -141,6 +141,7 @@ export function createMobileAuth(options: MobileAuthOptions): MobileAuth {
     useRegister() {
       const queryClient = useQueryClient();
       return useMutation({
+        gcTime: 0,
         mutationFn: (body: RegisterRequest) => session.register(body),
         onSuccess: (user) => queryClient.setQueryData(ME_QUERY_KEY, user),
       });

@@ -34,6 +34,9 @@ describe.skipIf(!PRISM_URL)('Prism contract smoke', () => {
 
   it('FR-001 register returns the created citizen', async () => {
     const created = await auth.register({
+      otp: '123456',
+      id_front: 'YQ==',
+      id_back: 'Yg==',
       full_name: 'Sara Ahmad',
       email: 'sara@example.com',
       phone: '+963900000000',

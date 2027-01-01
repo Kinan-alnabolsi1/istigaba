@@ -400,7 +400,7 @@ Track A closed S3. All six S3 report operations and both attachment downloads ar
 
 **What B01–B03 should verify on real Laravel:**
 - Multipart: `is_anonymous` `1`/`0`, `location[latitude]`/`location[longitude]`, repeated `attachments[]`. The server checks real bytes, so the part MIME and file name do not matter.
-- Errors: 422 `errors.attachments` (more than 5) and `errors.attachments.N` (bad item, localized), 413 `payload_too_large`, 429 after 10/hour or 30/day.
+- Errors: 422 `errors.attachments` (more than 5) and `errors.attachments.N` (bad item, localized), 413 `payload_too_large`, 429 after 15/hour or 45/24 hours per citizen across manual attempts, new SOS requests and AI draft processing.
 - Reads: `status` as a comma list (`status=open` works), attachment metadata with `download_url` (Bearer still required, link valid 5 minutes).
 - Local dev server: start Laravel with the `api (dev DB)` entry in `.claude/launch.json` (`php -S` with 51M/253M/6). `php artisan serve` on Windows cannot stage uploads.
 
@@ -420,7 +420,7 @@ Track A closed S3. All six S3 report operations and both attachment downloads ar
   - A replay returns the report's **current** state (status may have moved on).
   - A second request with the same key while the first is still running waits and then replays. If it cannot wait long enough it gets 500; retry with the same key.
   - Only successful creations are remembered: after 4xx, 429 or 500 the same key may be reused.
-  - Replays do not count toward the SOS limit (3 per minute, 10 per hour per user). 429 carries `Retry-After`.
+  - Replays use neither the SOS burst limit (5/minute) nor the shared report allowance (15/hour and 45/24 hours per citizen). 429 carries `Retry-After`.
 - **Body:** `{ "location": GeoPoint | null }` or `{}`. `is_anonymous` with any value (also `false`) → 422 `anonymous_sos_not_allowed` with `errors.is_anonymous`. Any other key → 422 `validation_failed`.
 - **Response:** `CitizenReport` with `source: "sos"`, type `SOS عام`, `is_anonymous: false`, `severity: "critical"`, `description: null`, `location_text: null`, `attachments: []`, one `received` timeline row.
 - **Examples added (answers S5-G2):** SOS 201 (with and without location), 200 replay, 422 `anonymous_sos_not_allowed`, and `PublicSettings` `{ "sos_cancel_timeout_seconds": 5 }`. Prism now returns these instead of generated values. No schema changed; `packages/api-types` regenerated (doc comments only).
@@ -655,7 +655,7 @@ All six draft operations are implemented, contract-tested and available to authe
 - **S8-G8:** a draft expires 168 h after its creation, last successful edit or first cancellation; from then on get, update, cancel and confirm return 404 even before the row is deleted. Show "draft expired". A confirmed draft never expires.
 - **S8-G9:** confirm accepts `{}` or an empty body (`location` optional, the report's only map point).
 - **Review screen (PC-1, P1):** show, next to the Confirm button and **before** confirmation, that the confirmed description will be shared with the operations room and the assigned field unit. Editing is optional; the text is never changed automatically. This is checked on your screen before activation.
-- Quota: text and voice drafts share 10 per hour; only requests where AI processing ran or may have run count. Confirm shares the manual-report limit (10 per hour, 30 per day); a replay isn't counted.
+- Quota: text and voice share the citizen report allowance with manual and SOS requests (15/hour, 45/24 hours). Only requests where AI processing ran or may have run count. Confirmation and replay use no extra slot.
 
 ### AI draft operations — what the app shows (S8 A6, 2026-12-15)
 
@@ -664,7 +664,7 @@ All six operations are implemented (Citizen role only; Bearer token). Outside th
 **General rules for every operation:**
 - **503 `ai_component_unavailable`, `fallback: "manual_report"`:** the assistant can't help right now. Open the manual report form and carry the citizen's text over (voice: nothing to carry). Don't retry automatically. No draft exists. Read it from `ApiError.fallback`.
 - **404 `not_found`:** the draft doesn't exist for this citizen, belongs to someone else, or **has expired**. Show "This draft has expired or is no longer available" and go back to the start of the assistant. Don't retry.
-- **429 `rate_limited`:** wait the `Retry-After` seconds; show the wait. The creates have their own 10 per hour (only requests where the AI ran count); confirm shares the manual-report limit (10 per hour, 30 per day).
+- **429 `rate_limited`:** wait the `Retry-After` seconds; show the wait. If the citizen allowance is exhausted, switching to manual or SOS cannot bypass it. A pending draft can still be confirmed. Registration uses separate IP counters (15/hour, 45/24 hours).
 - **413 `payload_too_large`** (any body, also a non-JSON 413 from a proxy): "too large". Text create: keep the text; audio: ask for a shorter recording.
 - **500 `internal_error`:** generic error. A retry of a create makes a new draft (there's no idempotency key); a draft the citizen never saw is never shown and expires.
 - **Expiry (G8):** a draft that isn't confirmed expires **168 hours (7 days) after its creation, its last successful edit or its first cancellation**. From that moment get, update, cancel and confirm answer **404**, even before the server deletes the row. A confirmed draft never expires. There is no list endpoint: keep the draft id while the review screen is open.
@@ -753,3 +753,11 @@ Dispatcher Web Ops only. No mobile routes, dependencies, models, environment cha
 | getStatisticsOverview | Yes | Yes | Yes |
 | getStatisticsHeatmap | Yes | Yes | Yes |
 | exportReports | Yes | Yes | Yes |
+
+## 31 December 2026 · New citizen registration and identity review
+
+Owner approved the mobile changes in this checkout too. Sync the generated API types, i18n, config and both clients together. Existing sign-in is unchanged. The old signup payload is incompatible. Request a six-digit code over `POST /auth/registration-code` (204), then include `otp`, `id_front`, `id_back` and optionally `portrait` in `POST /auth/register`. The images are bare base64, not data URIs. Each source must be JPEG, PNG or WebP, up to 4 MiB and 16 megapixels. No automatic replay. Request and registration limits each apply per IP (15/hour and 45/day). A code lasts ten minutes with five guesses and a 60-second resend cooldown.
+
+Use `GET /me/identity` for legacy, pending, approved or rejected. A rejected user may replace both sides with `POST /me/identity` using the current revision. A stale decision returns 409. Reporting stays enabled after registration independently of the administrator's decision. Only the authorized admin reads the document images and decides via `/admin/users/{userId}/identity`. Use `GET /operations/reports/{reportId}/citizen` for an identified report only, never for Field or anonymous reports. This returns a profile with status, optional portrait and paginated identified report history, without ID sides. Do not put this material into persistent stores, analytics or error reports.
+
+Run the additive migration before serving the updated clients. See [S1 local verification setup](../plans/S1.md#local-verification-setup--31-december-2026) for the private SMTP test fixture and owner mail setup. No secrets or real images in tests.

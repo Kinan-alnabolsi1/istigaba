@@ -1,12 +1,13 @@
 // End-to-end check of the mobile session flow against Track A's real S1 backend.
-// Opt-in: start Laravel (`pnpm dev:api`, migrated + seeded), then
-//   API_URL=http://127.0.0.1:8000/api/v1 pnpm --filter @istigaba/mobile-auth test
+// Opt-in: start the isolated SMTP test server described in docs/plans/S1.md, then
+//   API_URL=http://127.0.0.1:8018/api/v1 pnpm --filter @istigaba/mobile-auth test
 // Each run registers one new citizen (unique email/phone) and makes 5 login attempts, staying
-// under the approved limits (register 5/hour, login 10/min). Lockout is not exercised here: it
+// under the approved limits (registration 15/hour and 45/day per IP, login 10/min). Lockout is not exercised here: it
 // would lock the test account for 15 minutes.
 import { createApiClient, isApiError, type ApiError } from '@istigaba/api-client';
 import { describe, expect, it } from 'vitest';
 import { createMobileAuth, toFormErrors, type MobileAuth } from '../src';
+import { registration } from './registration.cjs';
 import { memoryStorage } from './fakes';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env;
@@ -36,6 +37,7 @@ describe.skipIf(!API_URL)('real S1 backend (Track A)', () => {
   const stamp = Date.now();
   const email = `s1-mobile-${stamp}@example.com`;
   const phone = `+9639${String(stamp).slice(-8)}`;
+  let proof: Awaited<ReturnType<typeof registration>>;
   let password = 'secret-123';
   const storage = memoryStorage();
   const make = (role: 'Citizen' | 'Field Unit Representative', s = storage): MobileAuth =>
@@ -58,7 +60,9 @@ describe.skipIf(!API_URL)('real S1 backend (Track A)', () => {
   });
 
   it('FR-001 registers a citizen, then signs in and stores the refresh token', async () => {
+    proof = await registration(API_URL, email);
     const me = await citizen.session.register({
+      ...proof,
       full_name: 'S1 Mobile Test',
       email,
       phone,
@@ -74,7 +78,13 @@ describe.skipIf(!API_URL)('real S1 backend (Track A)', () => {
 
   it('FR-001 a duplicate email returns 409 email_taken on the email field', async () => {
     const error = await apiErrorOf(
-      citizen.authApi.register({ full_name: 'Dup', email, phone: '+963911111111', password }),
+      citizen.authApi.register({
+        ...proof,
+        full_name: 'Dup',
+        email,
+        phone: '+963911111111',
+        password,
+      }),
     );
     expect(error.status).toBe(409);
     expect(error.code).toBe('email_taken');

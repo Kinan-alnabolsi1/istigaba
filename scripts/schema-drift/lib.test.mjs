@@ -22,8 +22,9 @@ function matchingDatabase() {
 }
 
 describe('S0 schema-drift: DBML parsing', () => {
-  it('S0 reads all 19 tables and 8 enums from erd_v1.1.dbml', () => {
-    expect(Object.keys(expected.tables)).toHaveLength(19);
+  it('S0 reads all 20 tables and 8 enums from erd_v1.1.dbml', () => {
+    expect(Object.keys(expected.tables)).toHaveLength(20);
+    expect(expected.tables).toHaveProperty('citizen_identities');
     expect(Object.keys(expected.enums)).toHaveLength(8);
     expect(expected.enums.mission_status).toEqual([
       'assigned',
